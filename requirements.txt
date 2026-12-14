@@ -37,3 +37,10 @@ streamlit>=1.30,<=1.60   # newer versions need protobuf>=5 (clashes with mediapi
 starlette>=0.40,<1.0      # Starlette 1.x breaks Streamlit 1.60 image serving ("Expected ASGI message http.response.start")
 gTTS>=2.5                # text -> speech
 openai-whisper           # speech -> text (installs its own torch if missing)
+
+# --- Signer labelling by face clustering (src/signers/) ---
+# Install together with the pins above so protobuf stays < 5 (mediapipe):
+#   pip install insightface onnxruntime "protobuf==4.25.9" "numpy<2"
+# The buffalo_s model (128 MB) downloads on first use; it is for non-commercial research only.
+insightface>=0.7
+onnxruntime>=1.16

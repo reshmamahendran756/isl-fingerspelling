@@ -26,3 +26,7 @@ venv/
 *.log
 wandb/
 data/cache/
+
+# Images that show faces (interpreters / volunteers): local only
+results/signer_labels/*.jpg
+results/keypoints/overlays/

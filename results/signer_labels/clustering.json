@@ -1,0 +1,73 @@
+{
+ "threshold": 0.6,
+ "n_segments": 1308,
+ "agglomerative": {
+  "n_clusters": 4,
+  "sizes": {
+   "1": 537,
+   "2": 496,
+   "3": 268,
+   "4": 7
+  },
+  "silhouette": 0.7699
+ },
+ "threshold_sweep": {
+  "0.3": 6,
+  "0.4": 4,
+  "0.5": 4,
+  "0.6": 4,
+  "0.7": 4,
+  "0.8": 3,
+  "0.9": 2
+ },
+ "last_merge_distances": [
+  0.2946,
+  0.3026,
+  0.3082,
+  0.733,
+  0.8604,
+  0.9474
+ ],
+ "hdbscan": {
+  "n_clusters": 3,
+  "sizes": {
+   "-1": 2,
+   "0": 268,
+   "1": 537,
+   "2": 501
+  },
+  "noise": 2,
+  "silhouette_without_noise": 0.7807,
+  "adjusted_rand_vs_agglomerative": 0.9937
+ },
+ "flags": {
+  "any": 66,
+  "far_from_centre": 66
+ },
+ "far_from_centre_cutoff": 0.1528,
+ "cluster_names": {
+  "1": "S1",
+  "2": "S3",
+  "3": "S2",
+  "4": "C4"
+ },
+ "manual_labels_per_cluster": {
+  "1": {
+   "S1": 6
+  },
+  "2": {
+   "S3": 3
+  },
+  "3": {
+   "S2": 6
+  },
+  "4": {}
+ },
+ "frames_with_several_faces": 46,
+ "max_distance_to_centre_per_cluster": {
+  "1": 0.2584,
+  "2": 0.2307,
+  "3": 0.1527,
+  "4": 0.0921
+ }
+}

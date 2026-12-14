@@ -1,0 +1,5 @@
+signer,cluster,segments,source_videos,minutes,train,test,flagged,manual
+S1,1,537,185,30.05,443,94,51,6
+S3,2,496,198,27.87,427,69,15,3
+S2,3,268,114,12.6,230,38,0,6
+C4,4,7,2,0.33,4,3,0,0

@@ -1,257 +1,258 @@
-"""Signer-labelling tool for ISL-FS (Streamlit app, runs in your browser).
+"""Signer-label verification app for ISL-FS (Streamlit, runs in your browser).
 
-Why: the released ISL-FS has no signer ids, but our signer-independent split
-(leave-one-signer-out) needs them. We label each of the 499 source YouTube
-videos by looking at one frame.
+The labels were first made automatically by face clustering
+(src/signers/cluster_faces.py). This app lets you check and correct them.
 
-Two pages:
-  1. Label videos     - one frame per source video, click the signer.
-  2. Consistency check - 20 random videos with several segments. Frames from the
-                         start, middle and end of the video are shown so you can
-                         check that the interpreter does not change inside a video.
-                         If it does change, you label every segment of that video.
+Pages:
+  Clusters  one section per cluster. Thumbnails (one frame per segment) are sorted
+            with the LEAST typical segments first, so mistakes show up at the top.
+            Each thumbnail has a dropdown to move it to another signer or "unsure".
+            "Rename cluster" and "Merge cluster into..." change the AUTO labels of a
+            whole cluster (manual labels are never touched).
+  Flagged   segments the clustering was unsure about, with their 3 frames side by
+            side. Pick the signer, or press "Confirm" if the label is right.
+  Summary   segments and minutes per signer, and counts of manual / auto / unsure.
 
-Every click is saved immediately, so you can stop and continue later:
-  data/splits/signer_labels.csv             uid, video_id, signer, source
-        source = "video"   -> label came from the video-level frame
-        source = "segment" -> label set per segment (videos marked "different")
-  data/splits/signer_consistency_check.csv  video_id, n_segments, result
+Every change is saved immediately to data/splits/signer_labels.csv
+(columns: uid, video_id, signer, label_source, cluster_id, flagged_reason).
+A label you set or confirm by hand becomes label_source = "manual".
 
 Run from the repo root:
     streamlit run tools/label_signers.py
 """
 import os
-import random
 from pathlib import Path
 
-import cv2
+import numpy as np
 import pandas as pd
 import streamlit as st
+from PIL import Image
 
-RAW_DIR = Path("data/raw/isl_fs")
-VIDEO_DIR = RAW_DIR / "videos"
-THUMB_DIR = Path("data/cache/signer_thumbs")          # small jpgs, not in git
-# The output path can be changed with an environment variable (used for testing)
 LABELS_PATH = Path(os.environ.get("SIGNER_LABELS_PATH", "data/splits/signer_labels.csv"))
-CHECK_PATH = LABELS_PATH.with_name("signer_consistency_check.csv")
-
-N_CHECK_VIDEOS = 20      # how many multi-segment videos to check
-CHECK_SEED = 0           # fixed seed -> the same 20 videos every time
-DEFAULT_SIGNERS = ["S1", "S2", "S3"]
-UNCLEAR = "unsure"
-COLUMNS = 5              # thumbnails per row on page 1
-
-
-# ---------------------------------------------------------------- data helpers
-@st.cache_data
-def load_segments() -> pd.DataFrame:
-    """All segments with their source video id and segment index, sorted."""
-    df = pd.read_csv(RAW_DIR / "fingerspelling_annotations.csv")
-    df["video_id"] = df["uid"].str[:11]            # YouTube ids are 11 characters
-    df["seg_index"] = df["uid"].str[-3:].astype(int)
-    return df.sort_values(["video_id", "seg_index"]).reset_index(drop=True)
+FRAME_DIR = Path("data/cache/signer_frames")
+EMB_FILE = Path("data/cache/signer_faces/embeddings.npz")
+PER_SEGMENT = Path("results/dataset_summary/per_segment.csv")
+UNSURE = "unsure"
+COLUMNS = 6
+PER_PAGE = 36
 
 
-def read_frame(uid: str, position: str):
-    """Return one frame (BGR image) from a segment video: start, middle or end."""
-    cap = cv2.VideoCapture(str(VIDEO_DIR / f"{uid}.mp4"))
-    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    # The very last frame of an mp4 sometimes fails to decode, so stay 3 frames before it
-    index = {"start": 0, "middle": n // 2, "end": max(n - 3, 0)}[position]
-    cap.set(cv2.CAP_PROP_POS_FRAMES, index)
-    ok, frame = cap.read()
-    if not ok:                                     # fall back to the first frame
-        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-        ok, frame = cap.read()
-    cap.release()
-    return frame if ok else None
-
-
-def thumbnail(uid: str, position: str = "middle") -> str | None:
-    """Path to a cached small jpg of the frame (created the first time it is needed)."""
-    path = THUMB_DIR / f"{uid}_{position}.jpg"
+# ----------------------------------------------------------------- loading
+@st.cache_data(max_entries=2000)
+def thumbnail(uid: str, k: int = 1, width: int = 170) -> np.ndarray | None:
+    """Frame k of a segment as a small RGB numpy array (shown with st.image)."""
+    path = FRAME_DIR / f"{uid}_{k}.jpg"
     if not path.exists():
-        frame = read_frame(uid, position)
-        if frame is None:
-            return None
-        THUMB_DIR.mkdir(parents=True, exist_ok=True)
-        h, w = frame.shape[:2]
-        frame = cv2.resize(frame, (int(w * 260 / h), 260))   # 260 px high, keep aspect
-        cv2.imwrite(str(path), frame)
-    return str(path)
+        return None
+    img = Image.open(path).convert("RGB")
+    img.thumbnail((width, 10_000))                     # keep aspect ratio
+    return np.asarray(img)
 
 
 @st.cache_data
-def pick_check_videos(segments: pd.DataFrame) -> list[str]:
-    """Randomly (fixed seed) choose the videos for the consistency check."""
-    counts = segments["video_id"].value_counts()
-    multi = sorted(counts[counts >= 2].index)
-    return random.Random(CHECK_SEED).sample(multi, min(N_CHECK_VIDEOS, len(multi)))
+def distance_to_centre(uids: tuple, clusters: tuple) -> dict:
+    """Cosine distance of each segment's face embedding to its cluster centre."""
+    if not EMB_FILE.exists():
+        return {}
+    d = np.load(EMB_FILE)
+    index = {u: i for i, u in enumerate(d["uid"].astype(str))}
+    emb = d["seg_emb"]
+    rows = np.array([index[u] for u in uids])
+    cl = np.array(clusters)
+    out = {}
+    for c in set(clusters):
+        e = emb[rows[cl == c]]
+        centre = e.mean(axis=0)
+        centre /= np.linalg.norm(centre)
+        for u, dist in zip(np.array(uids)[cl == c], 1 - e @ centre):
+            out[u] = float(dist)
+    return out
 
 
-# ------------------------------------------------------------- saving/loading
-def load_state(segments: pd.DataFrame) -> None:
-    """Load saved labels into st.session_state (only once per browser session)."""
-    if "video_labels" in st.session_state:
+@st.cache_data
+def minutes_per_uid() -> dict:
+    """Segment duration in minutes (from the Phase 1 inspection)."""
+    if not PER_SEGMENT.exists():
+        return {}
+    seg = pd.read_csv(PER_SEGMENT)
+    return dict(zip(seg["uid"], seg["duration_s"] / 60))
+
+
+def load_labels() -> None:
+    """Read the labels csv into session state once per browser session."""
+    if "df" not in st.session_state:
+        df = pd.read_csv(LABELS_PATH, keep_default_na=False)
+        df["cluster_id"] = df["cluster_id"].astype(int)
+        st.session_state.df = df
+        st.session_state.ver = 0       # bumps after bulk changes so dropdowns refresh
+
+
+def save() -> None:
+    """Write the labels to disk (called after every change)."""
+    st.session_state.df.to_csv(LABELS_PATH, index=False)
+
+
+def signer_options() -> list[str]:
+    """All signer names in use, plus 'unsure'."""
+    names = sorted(set(st.session_state.df["signer"]) - {UNSURE})
+    return names + [UNSURE]
+
+
+def cluster_name(cluster_id: int) -> str:
+    """The name of a cluster = most common signer among its AUTO rows."""
+    df = st.session_state.df
+    auto = df[(df["cluster_id"] == cluster_id) & (df["label_source"] == "auto")]["signer"]
+    return auto.mode().iloc[0] if len(auto) else f"C{cluster_id}"
+
+
+# ------------------------------------------------------------------ actions
+def set_label(uid: str, key: str) -> None:
+    """Dropdown callback: store the chosen signer as a manual label."""
+    df = st.session_state.df
+    df.loc[df["uid"] == uid, ["signer", "label_source"]] = [st.session_state[key], "manual"]
+    save()
+
+
+def confirm(uid: str) -> None:
+    """'Confirm' button: the current label is right -> make it manual."""
+    df = st.session_state.df
+    df.loc[df["uid"] == uid, "label_source"] = "manual"
+    save()
+
+
+def rename_cluster(cluster_id: int, new_name: str) -> None:
+    """Give every AUTO row of a cluster a new signer name."""
+    new_name = new_name.strip()
+    if not new_name:
         return
-    video_labels, segment_labels, checks = {}, {}, {}
-    if LABELS_PATH.exists():
-        saved = pd.read_csv(LABELS_PATH)
-        for r in saved.itertuples():
-            if r.source == "video":
-                video_labels[r.video_id] = r.signer
-            else:
-                segment_labels[r.uid] = r.signer
-    if CHECK_PATH.exists():
-        checks = dict(pd.read_csv(CHECK_PATH)[["video_id", "result"]].values)
-    st.session_state.video_labels = video_labels      # video_id -> signer
-    st.session_state.segment_labels = segment_labels  # uid -> signer (overrides video label)
-    st.session_state.checks = checks                  # video_id -> "same" / "different"
-    used = set(video_labels.values()) | set(segment_labels.values())
-    st.session_state.signers = sorted(set(DEFAULT_SIGNERS) | used - {UNCLEAR})
+    df = st.session_state.df
+    df.loc[(df["cluster_id"] == cluster_id) & (df["label_source"] == "auto"), "signer"] = new_name
+    st.session_state.ver += 1
+    save()
 
 
-def save(segments: pd.DataFrame) -> None:
-    """Write signer_labels.csv (one row per labelled segment) and the check csv."""
-    rows = []
-    for r in segments.itertuples():
-        if r.uid in st.session_state.segment_labels:
-            rows.append((r.uid, r.video_id, st.session_state.segment_labels[r.uid], "segment"))
-        elif r.video_id in st.session_state.video_labels:
-            rows.append((r.uid, r.video_id, st.session_state.video_labels[r.video_id], "video"))
-    LABELS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows, columns=["uid", "video_id", "signer", "source"]).to_csv(LABELS_PATH, index=False)
-
-    n_seg = segments["video_id"].value_counts()
-    checks = [(v, int(n_seg[v]), res) for v, res in st.session_state.checks.items()]
-    pd.DataFrame(checks, columns=["video_id", "n_segments", "result"]).to_csv(CHECK_PATH, index=False)
-
-
-def signer_radio(key: str, current: str | None, on_change, args) -> None:
-    """A row of one-click buttons: the signer ids + "unsure"."""
-    options = st.session_state.signers + [UNCLEAR]
-    st.radio("signer", options, key=key, horizontal=True, label_visibility="collapsed",
-             index=options.index(current) if current in options else None,
-             on_change=on_change, args=args)
-
-
-# --------------------------------------------------------------------- pages
-def page_label_videos(segments: pd.DataFrame) -> None:
-    """Page 1: one frame per source video."""
-    st.header("1. Label each source video")
-    st.write("Click the signer under each frame. Use the same id for the same person "
-             "everywhere. Pick **unsure** if you cannot tell. Saved automatically.")
-
-    def on_change(video_id):
-        st.session_state.video_labels[video_id] = st.session_state[f"v_{video_id}"]
-        save(segments)
-
-    first = segments.groupby("video_id").first()            # first segment of each video
-    n_seg = segments["video_id"].value_counts()
-    videos = list(first.index)
-    if st.checkbox("Show only unlabelled videos", value=True):
-        videos = [v for v in videos if v not in st.session_state.video_labels]
-    if not videos:
-        st.success("All videos are labelled. Now do page 2 (consistency check).")
-        return
-
-    per_page = st.select_slider("Videos per page", [10, 20, 30, 50], value=20)
-    n_pages = (len(videos) - 1) // per_page + 1
-    page = st.number_input(f"Page (1-{n_pages})", 1, n_pages, 1) - 1
-    shown = videos[page * per_page:(page + 1) * per_page]
-
-    for start in range(0, len(shown), COLUMNS):
-        for col, video_id in zip(st.columns(COLUMNS), shown[start:start + COLUMNS]):
+# -------------------------------------------------------------------- pages
+def labelled_grid(rows: pd.DataFrame, dist: dict) -> None:
+    """Thumbnail grid with a signer dropdown under each image."""
+    options = signer_options()
+    for start in range(0, len(rows), COLUMNS):
+        for col, r in zip(st.columns(COLUMNS), rows.iloc[start:start + COLUMNS].itertuples()):
             with col:
-                img = thumbnail(first.loc[video_id, "uid"], "middle")
-                if img:
+                img = thumbnail(r.uid)
+                if img is not None:
                     st.image(img)
-                st.caption(f"{video_id} · {n_seg[video_id]} segment(s)")
-                if st.session_state.checks.get(video_id) == "different":
-                    st.warning("Interpreter changes: labelled per segment on page 2")
-                else:
-                    signer_radio(f"v_{video_id}", st.session_state.video_labels.get(video_id),
-                                 on_change, (video_id,))
+                tag = "✋ manual" if r.label_source == "manual" else "auto"
+                st.caption(f"{r.uid} · {tag} · d={dist.get(r.uid, float('nan')):.2f}"
+                           + (f" · ⚑ {r.flagged_reason}" if r.flagged_reason else ""))
+                key = f"sel_{r.uid}_{st.session_state.ver}"
+                st.selectbox("signer", options, key=key, label_visibility="collapsed",
+                             index=options.index(r.signer) if r.signer in options else None,
+                             on_change=set_label, args=(r.uid, key))
 
 
-def page_consistency(segments: pd.DataFrame) -> None:
-    """Page 2: does the interpreter stay the same within a source video?"""
-    st.header("2. Consistency check")
-    check_videos = pick_check_videos(segments)
-    done = [v for v in check_videos if v in st.session_state.checks]
-    n_diff = sum(st.session_state.checks[v] == "different" for v in done)
-    st.write(f"{len(done)}/{len(check_videos)} videos checked, "
-             f"{n_diff} with a different interpreter. For each video: is it the same "
-             "person in the start, middle and end frames?")
+def page_clusters(dist: dict) -> None:
+    st.header("Clusters")
+    st.write("One section per face cluster. Thumbnails are sorted with the **least typical "
+             "segments first** (largest distance `d` to the cluster centre), so check the top "
+             "of each section carefully. Use the dropdown to move a single segment.")
+    df = st.session_state.df
+    clusters = sorted(df["cluster_id"].unique())
+    for c in clusters:
+        rows = df[df["cluster_id"] == c].copy()
+        rows["d"] = rows["uid"].map(dist)
+        rows = rows.sort_values("d", ascending=False)
+        counts = rows["signer"].value_counts().to_dict()
+        with st.expander(f"Cluster {c} → **{cluster_name(c)}** · {len(rows)} segments · "
+                         f"labels now: {counts}", expanded=len(clusters) <= 4):
+            a, b = st.columns(2)
+            with a:
+                new = st.text_input("New name for this cluster (e.g. S1)", key=f"rn_{c}")
+                if st.button("Rename cluster", key=f"rnb_{c}"):
+                    rename_cluster(c, new); st.rerun()
+            with b:
+                # plain text options, mapped back to the cluster id
+                others = {f"cluster {o} ({cluster_name(o)})": o for o in clusters if o != c}
+                target = st.selectbox("Merge this cluster into", list(others), key=f"mg_{c}")
+                if st.button("Merge cluster into...", key=f"mgb_{c}") and target is not None:
+                    rename_cluster(c, cluster_name(others[target])); st.rerun()
 
-    def on_check(video_id):
-        st.session_state.checks[video_id] = st.session_state[f"c_{video_id}"]
-        save(segments)
+            n_pages = (len(rows) - 1) // PER_PAGE + 1
+            page = st.number_input(f"Page (1-{n_pages})", 1, n_pages, 1, key=f"pg_{c}") - 1
+            labelled_grid(rows.iloc[page * PER_PAGE:(page + 1) * PER_PAGE], dist)
 
-    def on_segment(uid):
-        st.session_state.segment_labels[uid] = st.session_state[f"s_{uid}"]
-        save(segments)
 
-    for video_id in check_videos:
-        segs = segments[segments["video_id"] == video_id]["uid"].tolist()
-        # start of the first segment, middle of the middle segment, end of the last segment
-        frames = [(segs[0], "start"), (segs[len(segs) // 2], "middle"), (segs[-1], "end")]
-        st.subheader(f"{video_id} ({len(segs)} segments)")
-        for col, (uid, pos) in zip(st.columns(3), frames):
-            with col:
-                img = thumbnail(uid, pos)
-                if img:
-                    st.image(img, width=220)
-                st.caption(f"{pos} of {uid}")
-        st.radio("Same interpreter in all three?", ["same", "different"],
-                 key=f"c_{video_id}", horizontal=True,
-                 index=["same", "different"].index(st.session_state.checks[video_id])
-                 if video_id in st.session_state.checks else None,
-                 on_change=on_check, args=(video_id,))
-
-        if st.session_state.checks.get(video_id) == "different":
-            st.warning("Label every segment of this video:")
-            for start in range(0, len(segs), COLUMNS):
-                for col, uid in zip(st.columns(COLUMNS), segs[start:start + COLUMNS]):
-                    with col:
-                        img = thumbnail(uid, "middle")
-                        if img:
-                            st.image(img)
-                        st.caption(uid)
-                        signer_radio(f"s_{uid}", st.session_state.segment_labels.get(uid),
-                                     on_segment, (uid,))
+def page_flagged(dist: dict) -> None:
+    st.header("Flagged segments")
+    df = st.session_state.df
+    flagged = df[df["flagged_reason"] != ""]
+    todo = flagged[flagged["label_source"] == "auto"]
+    st.write(f"{len(flagged)} flagged segments, **{len(todo)} still to check**. For each: "
+             "pick the right signer, or press **Confirm** if the label is already right. "
+             "Both make it a manual label.")
+    show = todo if st.checkbox("Show only segments still to check", value=True) else flagged
+    if show.empty:
+        st.success("Nothing left to check here.")
+        return
+    n_pages = (len(show) - 1) // 12 + 1
+    page = st.number_input(f"Page (1-{n_pages})", 1, n_pages, 1) - 1
+    options = signer_options()
+    for r in show.iloc[page * 12:(page + 1) * 12].itertuples():
+        st.markdown(f"**{r.uid}** · cluster {r.cluster_id} · now **{r.signer}** ({r.label_source}) "
+                    f"· reason: `{r.flagged_reason}` · d={dist.get(r.uid, float('nan')):.2f}")
+        cols = st.columns([1, 1, 1, 1.2])
+        for k, col in enumerate(cols[:3]):
+            img = thumbnail(r.uid, k, width=220)
+            if img is not None:
+                col.image(img, caption=["20%", "50%", "80%"][k])
+        with cols[3]:
+            key = f"fl_{r.uid}_{st.session_state.ver}"
+            st.selectbox("signer", options, key=key,
+                         index=options.index(r.signer) if r.signer in options else None,
+                         on_change=set_label, args=(r.uid, key))
+            st.button("Confirm", key=f"ok_{r.uid}", on_click=confirm, args=(r.uid,))
         st.divider()
 
 
-def sidebar(segments: pd.DataFrame) -> str:
-    """Progress, signer ids and page selection."""
-    st.sidebar.title("ISL-FS signer labels")
-    page = st.sidebar.radio("Page", ["1. Label videos", "2. Consistency check"])
-
-    n_videos = segments["video_id"].nunique()
-    labels = st.session_state.video_labels
-    st.sidebar.progress(len(labels) / n_videos, f"{len(labels)}/{n_videos} videos labelled")
-    counts = pd.Series(list(labels.values()), dtype=str).value_counts()
-    st.sidebar.write("Videos per signer:", counts.to_dict())
-
-    st.sidebar.write("**Signer ids**: " + ", ".join(st.session_state.signers))
-    new = st.sidebar.text_input("Add a signer id (e.g. S4)")
-    if st.sidebar.button("Add") and new.strip() and new.strip() not in st.session_state.signers:
-        st.session_state.signers.append(new.strip())
-        st.rerun()
-    st.sidebar.caption(f"Saving to {LABELS_PATH}")
-    return page
+def page_summary() -> None:
+    st.header("Summary")
+    df = st.session_state.df.copy()
+    df["minutes"] = df["uid"].map(minutes_per_uid())
+    table = df.groupby("signer").agg(segments=("uid", "count"),
+                                     source_videos=("video_id", "nunique"),
+                                     minutes=("minutes", "sum"))
+    table["minutes"] = table["minutes"].round(2)
+    st.dataframe(table)
+    flagged_todo = ((df["flagged_reason"] != "") & (df["label_source"] == "auto")).sum()
+    st.write(f"- Manual labels: **{(df['label_source'] == 'manual').sum()}**\n"
+             f"- Auto labels: **{(df['label_source'] == 'auto').sum()}**\n"
+             f"- Unsure: **{(df['signer'] == UNSURE).sum()}**\n"
+             f"- Flagged and not yet checked: **{flagged_todo}**")
+    multi = df.groupby("video_id")["signer"].nunique()
+    if (multi > 1).any():
+        st.warning(f"Source videos with more than one signer: {sorted(multi[multi > 1].index)}")
 
 
 def main() -> None:
     st.set_page_config(page_title="ISL-FS signer labels", layout="wide")
-    segments = load_segments()
-    load_state(segments)
-    page = sidebar(segments)
-    if page.startswith("1"):
-        page_label_videos(segments)
+    if not LABELS_PATH.exists():
+        st.error(f"{LABELS_PATH} not found. Run `python -m src.signers.cluster_faces` first.")
+        return
+    load_labels()
+    df = st.session_state.df
+    dist = distance_to_centre(tuple(df["uid"]), tuple(df["cluster_id"]))
+
+    st.sidebar.title("ISL-FS signer labels")
+    page = st.sidebar.radio("Page", ["Clusters", "Flagged", "Summary"])
+    st.sidebar.write(f"Manual: {(df['label_source'] == 'manual').sum()} · "
+                     f"Auto: {(df['label_source'] == 'auto').sum()} · "
+                     f"Unsure: {(df['signer'] == UNSURE).sum()}")
+    st.sidebar.caption(f"Saving every change to {LABELS_PATH}")
+    if page == "Clusters":
+        page_clusters(dist)
+    elif page == "Flagged":
+        page_flagged(dist)
     else:
-        page_consistency(segments)
+        page_summary()
 
 
 main()
