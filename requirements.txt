@@ -28,6 +28,7 @@ huggingface_hub>=0.20    # download ISL-FS from Hugging Face
 
 # --- Metrics + plots ---
 jiwer>=3.0               # Character Error Rate (CER)
+tabulate>=0.9             # markdown tables in reports
 matplotlib>=3.7
 seaborn>=0.12
 

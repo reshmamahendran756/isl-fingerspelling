@@ -41,3 +41,13 @@ beginners in DL research.
 ## Environment notes
 - Local machine: native Ubuntu, no NVIDIA GPU, Python 3.11 via pyenv
   (system Python 3.14 is too new for MediaPipe). Venv at `.venv/`.
+
+## Decisions taken (2026-12-14)
+- Signer ids: released ISL-FS has none. We label them ourselves with
+  `streamlit run tools/label_signers.py` -> `data/splits/signer_labels.csv`
+  (+ consistency check of 20 multi-segment videos). Authors emailed for official ids;
+  if they reply, compare with ours. Stats: `python -m src.data.signer_stats`.
+- Text cleaning: keep only a-z and space (lowercase, strip, collapse double spaces);
+  remove all other characters. Report how many segments were affected.
+- "standard" split = the official ISL-FS split (1,104 train / 204 test, by source video).
+  Validation = ~10% of the train set, split by source video (no video in two sets).
