@@ -1,0 +1,37 @@
+# Real-World ISL Fingerspelling Recognition - Python dependencies
+# Use Python 3.10 or 3.11 (MediaPipe does not support very new Python versions).
+#
+# Local install (CPU-only PyTorch keeps the download small, ~200 MB instead of ~2.5 GB):
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements.txt
+# On Colab/Kaggle, PyTorch with CUDA is already installed, so just:
+#   pip install -r requirements.txt
+
+# --- Deep learning ---
+torch>=2.1
+torchaudio>=2.1          # used for CTC beam-search decoding
+
+# --- Keypoints / video ---
+# MediaPipe Holistic (legacy "solutions" API). The exact working version is
+# checked in Phase 2; tighten this pin then if needed.
+mediapipe>=0.10.14,<0.11
+opencv-python>=4.8
+
+# --- Data + science ---
+numpy>=1.24,<2.0         # mediapipe wheels are built against NumPy 1.x
+pandas>=2.0
+scikit-learn>=1.3
+scipy>=1.10
+pyyaml>=6.0
+tqdm>=4.65
+huggingface_hub>=0.20    # download ISL-FS from Hugging Face
+
+# --- Metrics + plots ---
+jiwer>=3.0               # Character Error Rate (CER)
+matplotlib>=3.7
+seaborn>=0.12
+
+# --- Demo app (Phase 9) ---
+streamlit>=1.30
+gTTS>=2.5                # text -> speech
+openai-whisper           # speech -> text (installs its own torch if missing)
