@@ -34,11 +34,12 @@ Open the notebook in `notebooks/` (added in a later phase). It clones this repo,
 ```bash
 python -m src.data.download              # 1. ISL-FS videos + csv -> data/raw/isl_fs/ (1.8 GB)
 python -m src.data.inspect_dataset       # 2. dataset statistics -> results/dataset_summary/
-streamlit run tools/label_signers.py     # 3. label signers by hand -> data/splits/signer_labels.csv
-python -m src.data.signer_stats          #    segments / minutes per signer
 python -m src.data.make_splits           # 4. standard + leave-one-signer-out splits (with leak check)
 python -m src.data.extract_keypoints     # 5. MediaPipe Holistic keypoints -> data/keypoints/isl_fs/
 python -m src.data.keypoint_report       # 6. missing-hand report + overlay videos -> results/keypoints/
+# Signer labels (done once; result committed in data/splits/signer_labels.csv):
+#   python -m src.signers.sample_frames && python -m src.signers.embed_faces \
+#     && python -m src.signers.cluster_faces && streamlit run tools/label_signers.py
 ```
 Keypoint extraction (step 5) options: `--workers N` (default: half the CPU threads),
 `--model-complexity {0,1,2}` (default 1), `--limit N` (only N random videos, for testing).
@@ -76,7 +77,7 @@ checkpoints/        model weights (not in git)
 |---|-------|--------|
 | 0 | Folder structure, requirements, git init, GPU check | done |
 | 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
-| 2 | Keypoint extraction + missing-landmark report | |
+| 2 | Keypoint extraction + missing-landmark report | done (signer labels by face clustering, 4 signers) |
 | 3 | Dataset class, splits, metrics, tiny overfit test | |
 | 4 | Baselines: MLP-BiLSTM, HandReader-KP | |
 | 5 | Our two-hand-aware Conformer | |

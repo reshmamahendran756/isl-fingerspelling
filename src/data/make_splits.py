@@ -33,6 +33,11 @@ DROPPED_LOG = Path("results/dataset_summary/dropped_digits.txt")
 VAL_FRACTION = 0.10
 SEED = 0
 UNSURE = {"unclear", "unsure"}       # labels that are not a real signer id
+# Decision (2026-12-14): fold k tests on FOLD_TEST_SIGNERS[k-1]. S4 (a 4th signer found
+# by face clustering, only 7 segments) is too small to be a test signer and is always
+# used for training.
+FOLD_TEST_SIGNERS = ["S1", "S2", "S3"]
+PER_SEGMENT = Path("results/dataset_summary/per_segment.csv")
 
 
 def load_segments(raw_dir: Path = RAW_DIR, drop_digits: bool = True) -> pd.DataFrame:
@@ -100,11 +105,15 @@ def make_standard(segments: pd.DataFrame) -> dict:
 
 
 def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict]:
-    """One leave-one-signer-out split per signer (unsure segments excluded)."""
+    """One leave-one-signer-out split per signer in FOLD_TEST_SIGNERS.
+
+    Signers not in that list (S4) are always in train/val. Unsure segments are excluded.
+    """
     df = segments.merge(labels[["uid", "signer"]], on="uid", how="inner")
     df = df[~df["signer"].isin(UNSURE)]
     folds = []
-    for k, test_signer in enumerate(sorted(df["signer"].unique()), start=1):
+    for k, test_signer in enumerate(FOLD_TEST_SIGNERS, start=1):
+        assert test_signer in set(df["signer"]), f"no segments for test signer {test_signer}"
         rest = df[df["signer"] != test_signer]
         train_videos, val_videos = split_videos(rest["video_id"], VAL_FRACTION, SEED)
         val_set = set(val_videos)
@@ -121,12 +130,23 @@ def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict
     return folds
 
 
-def describe(split: dict, segments: pd.DataFrame) -> str:
-    """One line: segments and source videos in each part."""
+def describe(split: dict, segments: pd.DataFrame, signers: dict | None = None) -> str:
+    """One line per part: segments, source videos, minutes (and signers if known)."""
     video_of = dict(zip(segments["uid"], segments["video_id"]))
-    parts = [f"{n} {len(split[n])} seg / {len({video_of[u] for u in split[n]})} videos"
-             for n in ("train", "val", "test")]
-    return f"{split['name']}: " + ", ".join(parts)
+    minutes = {}
+    if PER_SEGMENT.exists():
+        seg = pd.read_csv(PER_SEGMENT)
+        minutes = dict(zip(seg["uid"], seg["duration_s"] / 60))
+    lines = [f"{split['name']}:"]
+    for n in ("train", "val", "test"):
+        uids = split[n]
+        line = (f"  {n:5s} {len(uids):4d} seg / {len({video_of[u] for u in uids}):3d} videos / "
+                f"{sum(minutes.get(u, 0) for u in uids):6.2f} min")
+        if signers:
+            counts = pd.Series([signers[u] for u in uids]).value_counts().sort_index()
+            line += "  signers " + str(counts.to_dict())
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def main(labels_path: Path, out_dir: Path) -> None:
@@ -154,7 +174,7 @@ def main(labels_path: Path, out_dir: Path) -> None:
     for fold in make_signer_folds(segments, labels):
         check_no_leak(fold, segments, signers)
         (out_dir / f"{fold['name']}.json").write_text(json.dumps(fold, indent=1))
-        print("leak check passed ->", describe(fold, segments))
+        print("leak check passed ->", describe(fold, segments, signers))
 
 
 if __name__ == "__main__":

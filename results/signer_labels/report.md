@@ -1,6 +1,14 @@
 # Automatic signer labels for ISL-FS (face clustering)
 
-**Status: these are proposals and still need checking by hand in `tools/label_signers.py`.**
+**Status: verified.** The authors checked every cluster and all 66 flagged segments in
+`tools/label_signers.py` by eye and found no wrong label; cluster 4 was confirmed as a 4th
+signer and renamed S4. Because no label needed changing, those 1,293 rows keep
+`label_source = auto` (only the 15 labels set by clicking are `manual`). Final labels:
+`data/splits/signer_labels.csv`.
+
+**For the paper:** The public release lists 3 signers; face clustering with manual
+verification found a 4th signer in 2 source videos (7 segments).
+
 All numbers come from `clustering.json` and `per_signer.csv` in this folder.
 
 ## Why
@@ -40,19 +48,19 @@ face and then check the groups by eye.
   apart.
 - **Our 15 manual labels agree 100%** with the clusters (S1 -> cluster 1, S2 -> cluster 3,
   S3 -> cluster 2). The clusters were named after them.
-- **Cluster 4 seems to be a 4th interpreter**, not in the dataset paper's count of 3. It is
+- **Cluster 4 is a 4th interpreter (S4)**, not in the dataset paper's count of 3. It is
   exactly 2 complete source videos (4 train + 3 test segments). On the contact sheets she
   looks like a different woman from S1, the videos have no "ISH NEWS" logo, and her
   embedding is far from every other cluster (0.68-0.89 from the other centres, while no
   segment is further than 0.26 from its own centre). Hairstyle alone does not explain it:
-  S1 with her hair down in a different studio stays in cluster 1. **Needs your check.**
+  S1 with her hair down in a different studio stays in cluster 1. **Confirmed by the authors.**
 
-| Proposed signer | Cluster | Segments | Source videos | Minutes | Official train | Official test |
+| Signer | Cluster | Segments | Source videos | Minutes | Official train | Official test |
 |---|---|---|---|---|---|---|
 | S1 | 1 | 537 | 185 | 30.05 | 443 | 94 |
 | S3 | 2 | 496 | 198 | 27.87 | 427 | 69 |
 | S2 | 3 | 268 | 114 | 12.60 | 230 | 38 |
-| C4 | 4 | 7 | 2 | 0.33 | 4 | 3 |
+| S4 | 4 | 7 | 2 | 0.33 | 4 | 3 |
 | total | | 1,308 | 499 | 70.85 | 1,104 | 204 |
 
 ## Flags (segments to check by hand)
@@ -75,9 +83,8 @@ same person, across many outfits and two studio backgrounds; within every segmen
 three frames show one person. One flagged S1 segment (hair down, different make-up) looks
 like the same person but is the kind of case to confirm.
 
-## Things to decide
-- Is cluster 4 a separate signer (rename to S4)? With only 7 segments it is too small to be
-  its own test fold; the simplest choice is 3 folds (S1, S2, S3 as test signer) and S4
-  always in training, or S4 left out.
-- The signer sizes are unbalanced (S2 has about half the data of S1 or S3); fold results
-  should be reported per fold as well as the mean.
+## Decisions taken
+- Cluster 4 = signer **S4**. With only 7 segments it is too small to be a test signer:
+  the signer-independent folds test on S1, S2 and S3, and S4 is always in training.
+- The signer sizes are unbalanced (S2 has about half the data of S1 or S3), so fold
+  results are reported per fold as well as the mean.

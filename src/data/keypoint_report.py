@@ -19,8 +19,10 @@ Measures, from the .npz files made by extract_keypoints.py:
      videos with the most missing hands.
 
 Outputs in results/keypoints/:
-  summary.md, per_video.csv, per_signer.csv, per_letter.csv, wrist_distance.csv,
-  longest_gap_hist.png, per_letter.png, wrist_distance.png, overlays/*.mp4
+  numbers.md (all numbers; summary.md is the hand-written interpretation),
+  per_video.csv, per_signer.csv, per_letter.csv, wrist_distance.csv,
+  pose_hand_distance.csv, longest_gap_hist.png, per_letter.png, wrist_distance.png,
+  pose_hand_distance.png, overlays/*.mp4
 
 Usage (from the repo root):
     python -m src.data.keypoint_report
@@ -51,6 +53,10 @@ L_WRIST, R_WRIST = 0, 21           # hand wrists
 P_L_SHOULDER, P_R_SHOULDER = 42, 43
 P_L_WRIST, P_R_WRIST = 46, 47      # pose wrists
 DIST_BINS = [0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, np.inf]   # in shoulder widths
+# Pose model's own rough hand points (still found when a hand model loses the hand):
+# left side wrist/pinky/index/thumb = 46, 48, 50, 52; right side = 47, 49, 51, 53.
+POSE_LEFT_HAND, POSE_RIGHT_HAND = [46, 48, 50, 52], [47, 49, 51, 53]
+CONTACT_BINS = [0, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, np.inf]  # in shoulder widths
 
 
 # ------------------------------------------------------------------ helpers
@@ -121,9 +127,22 @@ def analyse(kp_dir: Path, signer_of: dict):
         # Shoulder width in pixels (median over the video) to make distances comparable
         shoulder = np.nanmedian(np.linalg.norm(xy[:, P_L_SHOULDER] - xy[:, P_R_SHOULDER], axis=1))
         wrist_dist = np.linalg.norm(xy[:, P_L_WRIST] - xy[:, P_R_WRIST], axis=1) / shoulder
+        # Contact proxy: closest pair of pose hand points (left side vs right side).
+        # Fingertips can touch the other hand while the wrists are still far apart, so
+        # this is a better "are the hands touching?" measure than wrist distance.
+        diff = xy[:, POSE_LEFT_HAND][:, :, None] - xy[:, POSE_RIGHT_HAND][:, None, :]
+        pose_hand_dist = np.sqrt((diff ** 2).sum(-1)).min(axis=(1, 2)) / shoulder
         hand_dist = min_hand_distance(xy) / shoulder
+
+        def wrong_side_frames(hand, same, other):
+            d_same = np.linalg.norm(xy[:, hand] - xy[:, same], axis=1)
+            d_other = np.linalg.norm(xy[:, hand] - xy[:, other], axis=1)
+            return np.nan_to_num(d_other < d_same, nan=0).astype(bool)
+        swapped_frame = (wrong_side_frames(L_WRIST, P_L_WRIST, P_R_WRIST)
+                         | wrong_side_frames(R_WRIST, P_R_WRIST, P_L_WRIST))
         for t in range(T):
-            frames.append((wrist_dist[t], left_miss[t], right_miss[t]))
+            frames.append((wrist_dist[t], pose_hand_dist[t], left_miss[t], right_miss[t],
+                           swapped_frame[t], t, hand_dist[t]))
 
         # Hand-to-hand distance in the last frame before a hand disappears
         lost = (left_miss | right_miss)
@@ -206,7 +225,7 @@ def main(kp_dir: Path, out_dir: Path, overlays: bool, seed: int) -> None:
 
     # Per frame table for overall / per signer rates
     fdf = pd.DataFrame([(v["signer"],) for v in videos for _ in range(v["frames"])], columns=["signer"])
-    fr = pd.DataFrame(frames, columns=["wrist_dist", "left", "right"])
+    fr = pd.DataFrame(frames, columns=["wrist_dist", "hand_dist", "left", "right", "swapped", "t", "hand_model_dist"])
     fdf = pd.concat([fdf, fr], axis=1)
     fdf["all"] = "all"
     overall = rates(fdf, "all")
@@ -218,6 +237,17 @@ def main(kp_dir: Path, out_dir: Path, overlays: bool, seed: int) -> None:
     wd = fdf.dropna(subset=["wrist_dist"]).copy()
     wd["bin"] = pd.cut(wd["wrist_dist"], DIST_BINS, right=False)
     by_dist = rates(wd, "bin"); by_dist.to_csv(out_dir / "wrist_distance.csv")
+
+    # Same, by the pose hand-to-hand contact proxy; also: what share of ALL lost-hand
+    # frames falls in each bin (a high rate in a rare bin explains few losses overall)
+    hd = fdf.dropna(subset=["hand_dist"]).copy()
+    hd["bin"] = pd.cut(hd["hand_dist"], CONTACT_BINS, right=False)
+    hd["any"] = hd["left"] | hd["right"]
+    by_contact = rates(hd, "bin")
+    by_contact["share_of_frames_pct"] = (100 * by_contact["frames"] / by_contact["frames"].sum()).round(2)
+    by_contact["share_of_lost_frames_pct"] = (100 * hd.groupby("bin", observed=False)["any"].sum()
+                                              / hd["any"].sum()).round(2)
+    by_contact.to_csv(out_dir / "pose_hand_distance.csv")
 
     # ----- plots
     fig, ax = plt.subplots(figsize=(5, 3.5))
@@ -238,6 +268,32 @@ def main(kp_dir: Path, out_dir: Path, overlays: bool, seed: int) -> None:
     ax.set_xlabel("pose wrist-to-wrist distance (shoulder widths)"); ax.set_ylabel("% frames")
     ax.tick_params(axis="x", rotation=30); ax.legend()
     fig.tight_layout(); fig.savefig(out_dir / "wrist_distance.png", dpi=150); plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    labels = [str(b) for b in by_contact.index]
+    ax.plot(labels, by_contact["left_missing_pct"], "o-", label="left missing")
+    ax.plot(labels, by_contact["right_missing_pct"], "s-", label="right missing")
+    ax.set_xlabel("closest pose hand points, left vs right (shoulder widths)"); ax.set_ylabel("% frames")
+    ax.tick_params(axis="x", rotation=30); ax.legend()
+    fig.tight_layout(); fig.savefig(out_dir / "pose_hand_distance.png", dpi=150); plt.close(fig)
+
+    # ----- extra numbers used in summary.md
+    anyl = fdf["left"] | fdf["right"]
+    close = fdf["wrist_dist"] < 0.5
+    both_found = fdf["hand_model_dist"].dropna()
+    first = fdf["t"] < 3
+    extra = [
+        f"- Wrists < 0.5 shoulder widths apart: {100 * close.mean():.1f}% of frames, holding "
+        f"{100 * anyl[close].sum() / anyl.sum():.1f}% of all lost-hand frames; missing rate "
+        f"{100 * anyl[close].mean():.2f}% vs {100 * anyl[~close].mean():.2f}% when further apart.",
+        f"- Frames with both hands found: {100 * (both_found < 0.05).mean():.1f}% have the two hands' "
+        f"closest points < 0.05 shoulder widths apart (nearly touching, but still tracked).",
+        f"- Frames where either hand is on the 'wrong' side: {int(fdf['swapped'].sum())} "
+        f"({100 * fdf['swapped'].mean():.2f}% of frames); {100 * close[fdf['swapped']].mean():.1f}% "
+        f"of them have the wrists < 0.5 shoulder widths apart.",
+        f"- Missing rate in the first 3 frames of a clip: {100 * anyl[first].mean():.2f}% vs "
+        f"{100 * anyl[~first].mean():.2f}% later (tracking warm-up).",
+    ]
 
     # ----- overlays
     overlay_uids = []
@@ -274,6 +330,8 @@ def main(kp_dir: Path, out_dir: Path, overlays: bool, seed: int) -> None:
         "## Are hands lost when they are close / touching?",
         "Missing-hand rate by pose wrist-to-wrist distance (in shoulder widths):", "",
         by_dist.to_markdown(), "",
+        "Missing-hand rate by the contact proxy (closest pose hand points, left vs right):", "",
+        by_contact.to_markdown(), "",
         f"- Hand-to-hand distance (closest points, shoulder widths) in normal frames: median "
         f"{np.median(typical_hand_dist):.3f}; in the last frame before a hand disappears: median "
         f"{np.median(before_loss):.3f} (n = {len(before_loss)} losses)."
@@ -288,9 +346,10 @@ def main(kp_dir: Path, out_dir: Path, overlays: bool, seed: int) -> None:
         "## Handedness",
         f"- Frames where a hand's wrist is closer to the OTHER side's pose wrist: "
         f"{int(vdf['handedness_suspect_frames'].sum())} (left+right hand frames counted separately)",
+        "", "## Extra measurements", *extra,
         "", "## Overlay videos (`overlays/`)", *[f"- {u}" for u in overlay_uids],
     ]
-    (out_dir / "summary.md").write_text("\n".join(lines) + "\n")
+    (out_dir / "numbers.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 
