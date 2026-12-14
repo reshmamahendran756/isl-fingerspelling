@@ -7,7 +7,7 @@ import importlib
 import platform
 import sys
 
-PACKAGES = ["torch", "torchaudio", "mediapipe", "cv2", "numpy", "pandas",
+PACKAGES = ["torch", "mediapipe", "cv2", "numpy", "pandas",
             "sklearn", "jiwer", "yaml", "streamlit", "whisper", "gtts"]
 
 

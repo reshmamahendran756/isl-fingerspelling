@@ -2,19 +2,19 @@
 # Use Python 3.10 or 3.11 (MediaPipe does not support very new Python versions).
 #
 # Local install (CPU-only PyTorch keeps the download small, ~200 MB instead of ~2.5 GB):
-#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
 #   pip install -r requirements.txt
 # On Colab/Kaggle, PyTorch with CUDA is already installed, so just:
 #   pip install -r requirements.txt
 
 # --- Deep learning ---
-torch>=2.1
-torchaudio>=2.1          # used for CTC beam-search decoding
+torch>=2.1               # (CTC beam search is our own code in src/utils, no torchaudio needed)
 
 # --- Keypoints / video ---
-# MediaPipe Holistic (legacy "solutions" API). The exact working version is
-# checked in Phase 2; tighten this pin then if needed.
-mediapipe>=0.10.14,<0.11
+# MediaPipe Holistic lives in the legacy "solutions" API, which was REMOVED in
+# mediapipe >= 0.10.30. 0.10.21 is tested and works. It needs protobuf < 5.
+mediapipe==0.10.21
+protobuf>=4.25,<5
 opencv-python>=4.8
 
 # --- Data + science ---
@@ -32,6 +32,6 @@ matplotlib>=3.7
 seaborn>=0.12
 
 # --- Demo app (Phase 9) ---
-streamlit>=1.30
+streamlit>=1.30,<=1.60   # newer versions need protobuf>=5 (clashes with mediapipe)
 gTTS>=2.5                # text -> speech
 openai-whisper           # speech -> text (installs its own torch if missing)

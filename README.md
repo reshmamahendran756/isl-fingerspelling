@@ -21,7 +21,7 @@ Earlier ISL fingerspelling datasets only include 3 news interpreters. This proje
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch
 pip install -r requirements.txt
 sudo apt install ffmpeg      # needed to read some videos and for Whisper
 ```
@@ -55,7 +55,7 @@ checkpoints/        model weights (not in git)
 | # | Phase | Status |
 |---|-------|--------|
 | 0 | Folder structure, requirements, git init, GPU check | done |
-| 1 | Download + inspect ISL-FS | |
+| 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
 | 2 | Keypoint extraction + missing-landmark report | |
 | 3 | Dataset class, splits, metrics, tiny overfit test | |
 | 4 | Baselines: MLP-BiLSTM, HandReader-KP | |
