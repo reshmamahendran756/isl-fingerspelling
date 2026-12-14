@@ -30,6 +30,26 @@ sudo apt install ffmpeg      # needed to read some videos and for Whisper
 Open the notebook in `notebooks/` (added in a later phase). It clones this repo, installs
 `requirements.txt`, and saves checkpoints to Google Drive so a session timeout does not lose work.
 
+## Data pipeline (run from the repo root, with `.venv` active)
+```bash
+python -m src.data.download              # 1. ISL-FS videos + csv -> data/raw/isl_fs/ (1.8 GB)
+python -m src.data.inspect_dataset       # 2. dataset statistics -> results/dataset_summary/
+streamlit run tools/label_signers.py     # 3. label signers by hand -> data/splits/signer_labels.csv
+python -m src.data.signer_stats          #    segments / minutes per signer
+python -m src.data.make_splits           # 4. standard + leave-one-signer-out splits (with leak check)
+python -m src.data.extract_keypoints     # 5. MediaPipe Holistic keypoints -> data/keypoints/isl_fs/
+python -m src.data.keypoint_report       # 6. missing-hand report + overlay videos -> results/keypoints/
+```
+Keypoint extraction (step 5) options: `--workers N` (default: half the CPU threads),
+`--model-complexity {0,1,2}` (default 1), `--limit N` (only N random videos, for testing).
+It is safe to stop and re-run: finished videos are skipped, failures go to
+`results/keypoints/failed.txt`. On this laptop (i5-13420H, 6 workers), the 1,308
+videos are estimated to take about 50 minutes and use about 80 MB.
+
+Each keypoint file holds `kp` (T, 54, 3): left hand 0-20, right hand 21-41, upper-body
+pose 42-53 (MediaPipe pose 11-22). Missing points are NaN in `kp` and 0 in `mask`.
+"Left" always means the signer's own left hand (not the left side of the image).
+
 ## Folder structure
 ```
 configs/            YAML configs, one per experiment

@@ -1,0 +1,150 @@
+"""Create the train / validation / test split files in data/splits/.
+
+Splits (each is a json file listing segment uids):
+  standard.json
+      The official ISL-FS split (1,104 train / 204 test, already separated by
+      source video). We take ~10% of the TRAIN source videos as validation.
+  signer_independent_fold{1,2,3}.json
+      Leave-one-signer-out: test = every segment of one signer, train + val = the
+      other signers (val = ~10% of their source videos). Needs our manual labels in
+      data/splits/signer_labels.csv. Segments labelled "unclear"/"unsure" are left out.
+
+Why split by SOURCE VIDEO: segments cut from the same news video share the same
+person, clothes, lighting and background. If one segment is in train and another in
+test, the test is too easy. So a whole source video always goes into one set.
+
+Every split is checked with `check_no_leak` before it is saved.
+
+Usage (from the repo root):
+    python -m src.data.make_splits
+"""
+import argparse
+import json
+import random
+from pathlib import Path
+
+import pandas as pd
+
+RAW_DIR = Path("data/raw/isl_fs")
+SPLIT_DIR = Path("data/splits")
+VAL_FRACTION = 0.10
+SEED = 0
+UNSURE = {"unclear", "unsure"}       # labels that are not a real signer id
+
+
+def load_segments(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
+    """uid, video_id and official split for every segment."""
+    ann = pd.read_csv(raw_dir / "fingerspelling_annotations.csv")
+    split = pd.read_csv(raw_dir / "split_info.csv")
+    df = ann.merge(split, on="uid", how="left")
+    df["video_id"] = df["uid"].str[:11]          # YouTube ids are 11 characters
+    return df
+
+
+def split_videos(video_ids, fraction: float, seed: int):
+    """Randomly move `fraction` of the source videos to a second group.
+
+    Returns (kept, moved). Sorting first makes the result identical on every machine.
+    """
+    videos = sorted(set(video_ids))
+    rng = random.Random(seed)
+    n_moved = max(1, round(fraction * len(videos)))
+    moved = set(rng.sample(videos, n_moved))
+    return [v for v in videos if v not in moved], sorted(moved)
+
+
+def check_no_leak(split: dict, segments: pd.DataFrame, signers: dict | None = None) -> None:
+    """Assert that train, val and test share no segment, no source video and
+    (for signer-independent splits) no test signer. Raises AssertionError on a leak.
+
+    `signers` maps uid -> signer id (only needed for signer-independent splits).
+    """
+    video_of = dict(zip(segments["uid"], segments["video_id"]))
+    sets = {name: set(split[name]) for name in ("train", "val", "test")}
+    names = list(sets)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            shared_uids = sets[a] & sets[b]
+            assert not shared_uids, f"{a}/{b} share segments: {sorted(shared_uids)[:5]}"
+            shared_videos = {video_of[u] for u in sets[a]} & {video_of[u] for u in sets[b]}
+            assert not shared_videos, f"{a}/{b} share source videos: {sorted(shared_videos)[:5]}"
+    if signers is not None:
+        test_signers = {signers[u] for u in sets["test"]}
+        train_signers = {signers[u] for u in sets["train"] | sets["val"]}
+        assert not test_signers & train_signers, \
+            f"test signer(s) {test_signers & train_signers} also in train/val"
+        assert not (test_signers | train_signers) & UNSURE, "unsure labels inside a split"
+
+
+def make_standard(segments: pd.DataFrame) -> dict:
+    """Official split + validation taken from train, by source video."""
+    train_seg = segments[segments["split"] == "train"]
+    train_videos, val_videos = split_videos(train_seg["video_id"], VAL_FRACTION, SEED)
+    val_set = set(val_videos)
+    return {
+        "name": "standard",
+        "description": "Official ISL-FS train/test split; val = ~10% of train source videos",
+        "seed": SEED,
+        "train": sorted(train_seg.loc[~train_seg["video_id"].isin(val_set), "uid"]),
+        "val": sorted(train_seg.loc[train_seg["video_id"].isin(val_set), "uid"]),
+        "test": sorted(segments.loc[segments["split"] == "test", "uid"]),
+    }
+
+
+def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict]:
+    """One leave-one-signer-out split per signer (unsure segments excluded)."""
+    df = segments.merge(labels[["uid", "signer"]], on="uid", how="inner")
+    df = df[~df["signer"].isin(UNSURE)]
+    folds = []
+    for k, test_signer in enumerate(sorted(df["signer"].unique()), start=1):
+        rest = df[df["signer"] != test_signer]
+        train_videos, val_videos = split_videos(rest["video_id"], VAL_FRACTION, SEED)
+        val_set = set(val_videos)
+        folds.append({
+            "name": f"signer_independent_fold{k}",
+            "description": f"Leave-one-signer-out: test signer {test_signer}; "
+                           f"val = ~10% of the training signers' source videos",
+            "seed": SEED,
+            "test_signer": test_signer,
+            "train": sorted(rest.loc[~rest["video_id"].isin(val_set), "uid"]),
+            "val": sorted(rest.loc[rest["video_id"].isin(val_set), "uid"]),
+            "test": sorted(df.loc[df["signer"] == test_signer, "uid"]),
+        })
+    return folds
+
+
+def describe(split: dict, segments: pd.DataFrame) -> str:
+    """One line: segments and source videos in each part."""
+    video_of = dict(zip(segments["uid"], segments["video_id"]))
+    parts = [f"{n} {len(split[n])} seg / {len({video_of[u] for u in split[n]})} videos"
+             for n in ("train", "val", "test")]
+    return f"{split['name']}: " + ", ".join(parts)
+
+
+def main(labels_path: Path, out_dir: Path) -> None:
+    segments = load_segments()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    std = make_standard(segments)
+    check_no_leak(std, segments)
+    (out_dir / "standard.json").write_text(json.dumps(std, indent=1))
+    print("leak check passed ->", describe(std, segments))
+
+    if not labels_path.exists():
+        print(f"No signer labels at {labels_path}: signer-independent folds NOT created.")
+        return
+    labels = pd.read_csv(labels_path)
+    signers = dict(zip(labels["uid"], labels["signer"]))
+    for fold in make_signer_folds(segments, labels):
+        check_no_leak(fold, segments, signers)
+        (out_dir / f"{fold['name']}.json").write_text(json.dumps(fold, indent=1))
+        print("leak check passed ->", describe(fold, segments))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--labels", type=Path, default=SPLIT_DIR / "signer_labels.csv")
+    parser.add_argument("--out", type=Path, default=SPLIT_DIR)
+    args = parser.parse_args()
+    main(args.labels, args.out)
