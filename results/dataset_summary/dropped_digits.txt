@@ -1,0 +1,12 @@
+# uid	text	official_split  (dropped: text contains digits)
+KbkCJ0pvUq4_seg002	pahalgam -13.7	train
+KbkCJ0pvUq4_seg003	srinagar -5.4	train
+BWxG4I8iGV8_seg000	article 370	train
+jC6VuHNpTLM_seg000	boeing 737 max 8	train
+jC6VuHNpTLM_seg002	boeing 737 max 8	train
+kPsftW-ZI-Q_seg003	gslv mk 3	train
+ZYDuOkkQk5I_seg000	risat-2b	train
+KPw4xi3IZ5w_seg000	z2100	train
+ZmVd0Mpecgg_seg000	risat-2	train
+vmWSdo1bB0A_seg000	chandrayaan 2	test
+pjZl_1NeN4c_seg000	chandrayaan-2	test

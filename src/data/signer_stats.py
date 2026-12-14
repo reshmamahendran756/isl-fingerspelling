@@ -45,7 +45,7 @@ def main(labels_path: Path, checks_path: Path, per_segment_path: Path, out_dir: 
 
     # Coverage checks: every segment should have exactly one usable label
     missing = sorted(set(segments["uid"]) - set(labels["uid"]))
-    unclear = labels[labels["signer"] == "unclear"]
+    unclear = labels[labels["signer"].isin(["unsure", "unclear"])]
     lines = ["# Signer statistics (from our manual labels)", "",
              f"Labels: `{labels_path}`", "",
              table.to_markdown(), "",
@@ -53,7 +53,7 @@ def main(labels_path: Path, checks_path: Path, per_segment_path: Path, out_dir: 
              f"- Segments labelled: {len(labels)} / {len(segments)}",
              f"- Segments without a label: {len(missing)}"
              + (f" (first 10: {missing[:10]})" if missing else ""),
-             f"- Segments labelled 'unclear': {len(unclear)}",
+             f"- Segments labelled 'unsure': {len(unclear)}",
              f"- Segments labelled per segment (video marked 'different'): "
              f"{int((labels['source'] == 'segment').sum())}"]
 

@@ -38,7 +38,7 @@ CHECK_PATH = LABELS_PATH.with_name("signer_consistency_check.csv")
 N_CHECK_VIDEOS = 20      # how many multi-segment videos to check
 CHECK_SEED = 0           # fixed seed -> the same 20 videos every time
 DEFAULT_SIGNERS = ["S1", "S2", "S3"]
-UNCLEAR = "unclear"
+UNCLEAR = "unsure"
 COLUMNS = 5              # thumbnails per row on page 1
 
 
@@ -128,7 +128,7 @@ def save(segments: pd.DataFrame) -> None:
 
 
 def signer_radio(key: str, current: str | None, on_change, args) -> None:
-    """A row of one-click buttons: the signer ids + 'unclear'."""
+    """A row of one-click buttons: the signer ids + "unsure"."""
     options = st.session_state.signers + [UNCLEAR]
     st.radio("signer", options, key=key, horizontal=True, label_visibility="collapsed",
              index=options.index(current) if current in options else None,
@@ -140,7 +140,7 @@ def page_label_videos(segments: pd.DataFrame) -> None:
     """Page 1: one frame per source video."""
     st.header("1. Label each source video")
     st.write("Click the signer under each frame. Use the same id for the same person "
-             "everywhere. Pick **unclear** if you cannot tell. Saved automatically.")
+             "everywhere. Pick **unsure** if you cannot tell. Saved automatically.")
 
     def on_change(video_id):
         st.session_state.video_labels[video_id] = st.session_state[f"v_{video_id}"]

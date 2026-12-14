@@ -25,16 +25,24 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.data.text import has_digit
+
 RAW_DIR = Path("data/raw/isl_fs")
 SPLIT_DIR = Path("data/splits")
+DROPPED_LOG = Path("results/dataset_summary/dropped_digits.txt")
 VAL_FRACTION = 0.10
 SEED = 0
 UNSURE = {"unclear", "unsure"}       # labels that are not a real signer id
 
 
-def load_segments(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """uid, video_id and official split for every segment."""
+def load_segments(raw_dir: Path = RAW_DIR, drop_digits: bool = True) -> pd.DataFrame:
+    """uid, video_id and official split for every segment.
+
+    Segments whose text contains a digit are removed (see text.has_digit).
+    """
     ann = pd.read_csv(raw_dir / "fingerspelling_annotations.csv")
+    if drop_digits:
+        ann = ann[~ann["text"].map(has_digit)]
     split = pd.read_csv(raw_dir / "split_info.csv")
     df = ann.merge(split, on="uid", how="left")
     df["video_id"] = df["uid"].str[:11]          # YouTube ids are 11 characters
@@ -124,6 +132,14 @@ def describe(split: dict, segments: pd.DataFrame) -> str:
 def main(labels_path: Path, out_dir: Path) -> None:
     segments = load_segments()
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Log the segments dropped because their text contains digits
+    everything = load_segments(drop_digits=False)
+    dropped = everything[~everything["uid"].isin(segments["uid"])]
+    DROPPED_LOG.parent.mkdir(parents=True, exist_ok=True)
+    DROPPED_LOG.write_text("# uid\ttext\tofficial_split  (dropped: text contains digits)\n" + "".join(
+        f"{r.uid}\t{r.text}\t{r.split}\n" for r in dropped.itertuples()))
+    print(f"dropped {len(dropped)} segments with digits -> {DROPPED_LOG}")
 
     std = make_standard(segments)
     check_no_leak(std, segments)
