@@ -44,3 +44,6 @@ openai-whisper           # speech -> text (installs its own torch if missing)
 # The buffalo_s model (128 MB) downloads on first use; it is for non-commercial research only.
 insightface>=0.7
 onnxruntime>=1.16
+
+# --- Tests ---
+pytest>=8.0

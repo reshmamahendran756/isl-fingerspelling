@@ -22,3 +22,27 @@ def has_digit(text: str) -> bool:
     removing them from the label would make the label wrong.
     """
     return bool(re.search(r"\d", str(text)))
+
+
+# ---------------------------------------------------------------- vocabulary
+# id 0 = CTC blank ("no new letter in this frame"), then space and a-z.
+BLANK = 0
+ID_TO_CHAR = ["<blank>"] + VOCAB                     # 28 entries
+CHAR_TO_ID = {c: i for i, c in enumerate(ID_TO_CHAR) if i != BLANK}
+NUM_CLASSES = len(ID_TO_CHAR)                        # 28
+
+
+def encode(text: str) -> list[int]:
+    """Clean text -> list of class ids (no blanks). 'ab c' -> [2, 3, 1, 4]"""
+    return [CHAR_TO_ID[c] for c in clean_text(text)]
+
+
+def decode(ids) -> str:
+    """List of class ids -> text (blanks are skipped)."""
+    return "".join(ID_TO_CHAR[i] for i in ids if i != BLANK)
+
+
+def ctc_min_frames(ids) -> int:
+    """Fewest frames CTC needs for this label: one per symbol, plus one blank between
+    two equal neighbours (e.g. 'll' needs l, blank, l)."""
+    return len(ids) + sum(1 for a, b in zip(ids, ids[1:]) if a == b)

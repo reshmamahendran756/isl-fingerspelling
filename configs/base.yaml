@@ -1,0 +1,30 @@
+# Base configuration. Experiment configs copy this and change what they need.
+# Every preprocessing / augmentation step can be switched off here (for ablations).
+
+data:
+  keypoint_dir: data/keypoints/isl_fs
+  annotations: data/raw/isl_fs/fingerspelling_annotations.csv
+  signer_labels: data/splits/signer_labels.csv
+  split_file: data/splits/standard.json      # or signer_independent_fold{1,2,3}.json
+  cache_dir: data/cache/preprocessed
+
+preprocess:
+  swap_fix: true          # put a hand back on its own side if it sits on the other arm
+  interpolate: true       # fill short missing-hand gaps by straight lines
+  max_gap: 5              # longest gap (frames) that is filled; longer gaps stay missing
+  normalize: true         # centre on shoulder midpoint, divide by shoulder width
+  use_z: false            # MediaPipe depth (z) is noisy; x, y only by default
+  two_hand_features: true # wrist-wrist distance, fingertip contacts between hands
+  velocity: true          # change of every point since the previous frame
+
+augment:                   # train set only; each has a probability p of being used
+  speed:        {p: 0.5, min: 0.7, max: 1.3}       # play faster / slower
+  rotate:       {p: 0.5, max_deg: 15}
+  scale:        {p: 0.5, min: 0.8, max: 1.2}
+  shift:        {p: 0.5, max: 0.1}                 # in shoulder widths
+  jitter:       {p: 0.5, std: 0.01}                # in shoulder widths
+  mirror:       {p: 0.5}                           # flip x and swap left/right
+  hand_dropout: {p: 0.3, min_len: 5, max_len: 15, p_right: 0.75}  # right hand lost more often (Phase 2)
+  time_mask:    {p: 0.5, max_spans: 2, max_frac: 0.1}
+
+seed: 0

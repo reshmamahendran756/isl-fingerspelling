@@ -1,0 +1,13 @@
+# Overfit test: can a tiny model memorise 10 training clips? If not, the pipeline has a bug.
+base: configs/base.yaml
+
+overfit:
+  n_samples: 10        # taken from the standard train split (random, fixed seed)
+  max_steps: 2000      # full-batch updates
+  lr: 0.003
+  hidden: 128
+  layers: 2
+  eval_every: 25
+  out_dir: results/overfit
+
+seed: 0

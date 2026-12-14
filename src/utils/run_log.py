@@ -1,0 +1,44 @@
+"""Record what produced a result: config, git commit, environment and metrics.
+
+Every training / test run calls `save_run_info(out_dir, config, metrics)`, which writes
+out_dir/run_info.json. With it, any number in the paper can be traced back to the exact
+code and settings that produced it.
+"""
+import json
+import platform
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import torch
+
+
+def git_info() -> dict:
+    """Current commit hash and whether there are uncommitted changes."""
+    def run(*args):
+        try:
+            return subprocess.check_output(["git", *args], text=True, stderr=subprocess.DEVNULL).strip()
+        except Exception:
+            return "unknown"
+    return {"commit": run("rev-parse", "HEAD"),
+            "uncommitted_changes": run("status", "--porcelain", "--untracked-files=no") != ""}
+
+
+def save_run_info(out_dir, config: dict, metrics: dict) -> Path:
+    """Write run_info.json with config, git state, versions, time and metrics."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    info = {
+        "time": datetime.now().isoformat(timespec="seconds"),
+        "command": " ".join(sys.argv),
+        "git": git_info(),
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "device": "cuda" if torch.cuda.is_available() else "cpu",
+        "config": config,
+        "metrics": metrics,
+    }
+    path = out / "run_info.json"
+    path.write_text(json.dumps(info, indent=1))
+    return path

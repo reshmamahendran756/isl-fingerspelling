@@ -41,6 +41,16 @@ python -m src.data.keypoint_report       # 6. missing-hand report + overlay vide
 #   python -m src.signers.sample_frames && python -m src.signers.embed_faces \
 #     && python -m src.signers.cluster_faces && streamlit run tools/label_signers.py
 ```
+Phase 3 (preprocessing, dataset, metrics):
+```bash
+python -m pytest tests -q                # unit tests: CER, CTC decoding, preprocessing
+python -m src.data.preprocess_report     # feature size, swap fix / interpolation counts -> results/preprocess/
+python -m src.data.augment               # before/after pictures -> results/augment_check/
+python -m src.overfit_test               # tiny BiGRU must memorise 10 clips -> results/overfit/
+```
+All preprocessing and augmentation switches are in `configs/base.yaml`; experiment configs
+start with `base: configs/base.yaml` and list only what they change.
+
 Keypoint extraction (step 5) options: `--workers N` (default: half the CPU threads),
 `--model-complexity {0,1,2}` (default 1), `--limit N` (only N random videos, for testing).
 It is safe to stop and re-run: finished videos are skipped, failures go to
@@ -78,7 +88,7 @@ checkpoints/        model weights (not in git)
 | 0 | Folder structure, requirements, git init, GPU check | done |
 | 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
 | 2 | Keypoint extraction + missing-landmark report | done (signer labels by face clustering, 4 signers) |
-| 3 | Dataset class, splits, metrics, tiny overfit test | |
+| 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
 | 4 | Baselines: MLP-BiLSTM, HandReader-KP | |
 | 5 | Our two-hand-aware Conformer | |
 | 6 | Ablations | |
