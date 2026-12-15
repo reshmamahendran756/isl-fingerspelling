@@ -1,0 +1,2 @@
+epoch,train_loss,val_cer_greedy,lr,seconds_train,seconds_total
+1,169.02623,1.0,0.0001,658.8,673.9

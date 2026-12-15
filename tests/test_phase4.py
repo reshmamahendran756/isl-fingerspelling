@@ -79,3 +79,28 @@ def test_summarise_mean_std_and_fold_average():
     assert si["cer_mean"] == pytest.approx(0.31)            # mean of 0.3, 0.31, 0.32
     assert si["cer_std"] == pytest.approx(0.01)
     assert bool(si["complete"])
+
+
+# ------------------------------------------------------------ HandReader adapter
+HR = pytest.mark.skipif(not __import__("pathlib").Path("baselines/HandReader/src").exists(),
+                        reason="HandReader not cloned into baselines/HandReader")
+
+
+@HR
+def test_handreader_flip_map_is_a_mirror():
+    """Flipping twice = identity; left hand <-> right hand; pose 11 <-> pose 12."""
+    import numpy as np
+    from src.baselines.handreader_kp import HR_NAMES, flip_array
+    fa = flip_array()
+    assert (fa[fa] == np.arange(len(fa))).all()
+    assert HR_NAMES[fa[HR_NAMES.index("left_hand_8")]] == "right_hand_8"
+    assert HR_NAMES[fa[HR_NAMES.index("pose_11")]] == "pose_12"
+
+
+@HR
+def test_handreader_model_output_shape():
+    from src.baselines.handreader_kp import HandReaderKP
+    model = HandReaderKP(54, NUM_CLASSES, fe_out=16, mlp_hidden=32, mlp_out=32, rnn_hidden=16).eval()
+    out = model(torch.randn(2, 30, 54, 3), torch.tensor([30, 20]))
+    assert out.shape == (2, 30, NUM_CLASSES)
+    assert torch.allclose(out.exp().sum(-1), torch.ones(2, 30), atol=1e-5)

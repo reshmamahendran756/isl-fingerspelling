@@ -37,7 +37,7 @@ from src.data.text import BLANK, NUM_CLASSES
 from src.evaluate import predict, scores
 from src.models import build_model
 from src.utils.config import load_config
-from src.utils.run_log import save_run_info
+from src.utils.run_log import git_info, save_run_info
 from src.utils.seed import set_seed
 
 SPLITS = ["standard", "signer_independent_fold1", "signer_independent_fold2",
@@ -123,7 +123,8 @@ def train_one_epoch(model, loader, opt, ctc, device, grad_clip) -> float:
         loss = ctc(lp.transpose(0, 1), batch["y"].to(device), x_lens, batch["y_lens"].to(device))
         opt.zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        if grad_clip:                                             # 0 = no clipping
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         opt.step()
         total += loss.item() * len(x)
         n += len(x)
@@ -142,6 +143,7 @@ def main(args) -> None:
     if args.threads:
         torch.set_num_threads(args.threads)
     device = get_device(args.device)
+    git_at_start = git_info()               # the code that actually runs (logged in run_info.json)
     leak_check(cfg)
     set_seed(args.seed)
 
@@ -227,7 +229,7 @@ def main(args) -> None:
                "train_minutes": round(sum(r["seconds_total"] for r in state["log"]) / 60, 1),
                "test_seconds": round(time.time() - t0, 1), "device": device}
     pd.DataFrame(pred).to_csv(res_dir / "predictions.csv", index=False)
-    save_run_info(res_dir, cfg, metrics)
+    save_run_info(res_dir, cfg, metrics, git=git_at_start)
     json.dump(metrics, open(res_dir / "metrics.json", "w"), indent=1)   # written last = "finished"
     print(json.dumps(metrics, indent=1))
 

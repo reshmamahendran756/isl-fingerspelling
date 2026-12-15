@@ -1,0 +1,47 @@
+# Baseline: HandReader-KP (ai-forever/HandReader, keypoint-only model), trained on OUR splits.
+# Code: src/baselines/handreader_kp.py (loads their model / preprocessing / augmentation files
+# from baselines/HandReader, commit 77d390d).
+#
+# Settings copied from their configs/kp_Znaki.yaml and kp_chicago.yaml:
+#   model sizes, AdamW lr 1e-4 (weight decay = PyTorch default 0.01), MultiStepLR at epochs
+#   25 and 40 (x0.1), CTC loss with reduction "sum", batch size 4, no gradient clipping,
+#   100 epochs (kp_Znaki.yaml), keep the checkpoint with the best validation score.
+# Ours: vocabulary (blank, space, a-z), splits, seeds, val/test with batch size 1 (as their
+#   tester), greedy + beam decoding. No early stopping (they train all epochs).
+base: configs/base.yaml
+
+data:
+  format: handreader      # raw keypoints + HandReader's own preprocessing (none of ours)
+
+handreader:
+  flip_aug: 0.5
+
+model:
+  name: handreader_kp
+  fe_out: 144
+  mlp_hidden: 512
+  mlp_out: 512
+  rnn_hidden: 512
+  rnn_layers: 2
+
+train:
+  batch_size: 4
+  eval_batch_size: 1
+  lr: 0.0001
+  weight_decay: 0.01
+  grad_clip: 0            # none
+  ctc_reduction: sum
+  scheduler: multistep
+  lr_milestones: [25, 40]
+  lr_factor: 0.1
+  max_epochs: 100
+  patience: 1000          # = no early stopping
+  min_epochs: 0
+  num_workers: 0
+  beam_width: 10
+
+out:
+  results_dir: results/runs/handreader_kp
+  ckpt_dir: checkpoints/handreader_kp
+
+seed: 0

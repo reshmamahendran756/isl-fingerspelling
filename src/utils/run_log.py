@@ -25,14 +25,16 @@ def git_info() -> dict:
             "uncommitted_changes": run("status", "--porcelain", "--untracked-files=no") != ""}
 
 
-def save_run_info(out_dir, config: dict, metrics: dict) -> Path:
-    """Write run_info.json with config, git state, versions, time and metrics."""
+def save_run_info(out_dir, config: dict, metrics: dict, git: dict | None = None) -> Path:
+    """Write run_info.json with config, git state, versions, time and metrics.
+    `git`: pass git_info() taken when the run STARTED (a long run may otherwise record a
+    commit made while it was running); default = the git state now."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     info = {
         "time": datetime.now().isoformat(timespec="seconds"),
         "command": " ".join(sys.argv),
-        "git": git_info(),
+        "git": git if git is not None else git_info(),
         "python": platform.python_version(),
         "torch": torch.__version__,
         "device": "cuda" if torch.cuda.is_available() else "cpu",

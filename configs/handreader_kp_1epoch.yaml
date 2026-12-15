@@ -1,0 +1,8 @@
+# 1-epoch check that the HandReader-KP adapter trains and tests end to end (Phase 4, step 4).
+# Not a result: separate output folders so it is never mixed up with the full runs.
+base: configs/handreader_kp.yaml
+train:
+  max_epochs: 1
+out:
+  results_dir: results/runs/handreader_kp_1epoch
+  ckpt_dir: checkpoints/handreader_kp_1epoch

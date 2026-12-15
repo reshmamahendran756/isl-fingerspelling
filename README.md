@@ -48,6 +48,23 @@ python -m src.data.preprocess_report     # feature size, swap fix / interpolatio
 python -m src.data.augment               # before/after pictures -> results/augment_check/
 python -m src.overfit_test               # tiny BiGRU must memorise 10 clips -> results/overfit/
 ```
+Phase 4 (baselines; see `results/phase4_summary.md`):
+```bash
+# one run (saves last.pt every epoch; --resume continues after a crash or timeout)
+python -m src.train --config configs/baseline_mlp.yaml --split standard --seed 0 --resume
+# all 4 splits x 3 seeds, in the background (survives closing the terminal)
+bash scripts/run_background.sh baseline_mlp --config configs/baseline_mlp.yaml --threads 4
+tail -f logs/baseline_mlp.log                       # progress (Ctrl+C = stop watching)
+grep "=====" logs/baseline_mlp.log                  # finished runs
+kill $(cat logs/baseline_mlp.pid)                    # stop; the same command later resumes
+python -m src.aggregate_results --runs results/runs/baseline_mlp --model mlp_bilstm   # -> results/baselines.csv
+# HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader
+#   (commit 77d390d), then the same commands with configs/handreader_kp.yaml
+# GPU: bash scripts/pack_for_colab.sh, then notebooks/train_colab.ipynb
+```
+Run outputs: `results/runs/<model>/<split>/seed<k>/` (log.csv, metrics.json,
+predictions.csv, config.yaml, run_info.json); weights in `checkpoints/` (not in git).
+
 All preprocessing and augmentation switches are in `configs/base.yaml`; experiment configs
 start with `base: configs/base.yaml` and list only what they change.
 
@@ -89,7 +106,7 @@ checkpoints/        model weights (not in git)
 | 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
 | 2 | Keypoint extraction + missing-landmark report | done (signer labels by face clustering, 4 signers) |
 | 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
-| 4 | Baselines: MLP-BiLSTM, HandReader-KP | |
+| 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code done; training runs pending, see results/phase4_summary.md) |
 | 5 | Our two-hand-aware Conformer | |
 | 6 | Ablations | |
 | 7 | Recording app for volunteers | |

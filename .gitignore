@@ -31,3 +31,4 @@ data/cache/
 results/signer_labels/*.jpg
 results/keypoints/overlays/
 logs/
+colab_upload/
