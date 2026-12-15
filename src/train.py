@@ -1,0 +1,250 @@
+"""Train one model on one split with one seed, then test it.
+
+Usage (from the repo root):
+    python -m src.train --config configs/baseline_mlp.yaml --split standard --seed 0
+    python -m src.train ... --resume           # continue from last.pt after a crash / timeout
+    python -m src.train ... --time-epochs 2    # only time 2 epochs (no files kept), for estimates
+
+Splits: standard, signer_independent_fold1, signer_independent_fold2, signer_independent_fold3
+(the json files in data/splits/).
+
+What happens:
+  1. Leak check: train, val and test must share no segment, no source video, and (for
+     signer folds) no signer. The script stops with an error otherwise.
+  2. Every epoch: train on the train set (with augmentation), compute greedy CER on the
+     validation set, save checkpoints/<...>/last.pt (everything needed to resume) and,
+     if the validation CER is the best so far, best.pt.
+  3. Early stopping: stop when the validation CER has not improved for `patience` epochs
+     (never before `min_epochs`).
+  4. Test: load best.pt, decode the test set with greedy AND beam search, save
+     metrics.json, predictions.csv, log.csv, config.yaml, run_info.json in
+     results/runs/<model>/<split>/seed<k>/.
+"""
+import argparse
+import json
+import random
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+import yaml
+
+from src.data.dataset import ISLFSDataset, make_loader
+from src.data.make_splits import check_no_leak
+from src.data.text import BLANK, NUM_CLASSES
+from src.evaluate import predict, scores
+from src.models import build_model
+from src.utils.config import load_config
+from src.utils.run_log import save_run_info
+from src.utils.seed import set_seed
+
+SPLITS = ["standard", "signer_independent_fold1", "signer_independent_fold2",
+          "signer_independent_fold3"]
+
+
+def setup_run(cfg: dict, split: str, seed: int) -> dict:
+    """Fill in the split file, seed and output folders for this run."""
+    cfg = json.loads(json.dumps(cfg))                      # deep copy
+    cfg["seed"] = seed
+    cfg["data"]["split_file"] = f"data/splits/{split}.json"
+    cfg["run"] = {"split": split,
+                  "results_dir": f"{cfg['out']['results_dir']}/{split}/seed{seed}",
+                  "ckpt_dir": f"{cfg['out']['ckpt_dir']}/{split}/seed{seed}"}
+    return cfg
+
+
+def leak_check(cfg: dict) -> None:
+    """Stop if test segments, source videos or signers appear in train/val, or if the
+    data comes from our real-world set (TEST ONLY, never used here)."""
+    for key in ("keypoint_dir", "split_file", "annotations"):
+        assert "realworld" not in cfg["data"][key], f"data/realworld is test only ({key})"
+    split = json.load(open(cfg["data"]["split_file"]))
+    labels = pd.read_csv(cfg["data"]["signer_labels"])
+    signers = dict(zip(labels["uid"], labels["signer"])) if "test_signer" in split else None
+    check_no_leak(split, labels, signers)
+
+
+def make_datasets(cfg: dict):
+    """(train, val, test) datasets. `data.format` chooses the input pipeline:
+    "ours" (src/data/dataset.py, our preprocessing + features) or "handreader"
+    (src/baselines/handreader_kp.py, HandReader's own preprocessing and augmentation)."""
+    fmt = cfg["data"].get("format", "ours")
+    if fmt == "ours":
+        cls = ISLFSDataset
+    elif fmt == "handreader":
+        from src.baselines.handreader_kp import HandReaderKPDataset as cls
+    else:
+        raise ValueError(f"unknown data.format '{fmt}'")
+    return cls(cfg, "train", augment=True), cls(cfg, "val"), cls(cfg, "test")
+
+
+def make_scheduler(opt, tc: dict):
+    """plateau (default): halve the learning rate when the validation CER stops improving.
+    multistep: multiply it by `lr_factor` at fixed epochs (`lr_milestones`), as HandReader."""
+    if tc.get("scheduler", "plateau") == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=tc["lr_factor"],
+                                                          patience=tc["lr_patience"])
+    return torch.optim.lr_scheduler.MultiStepLR(opt, milestones=tc["lr_milestones"], gamma=tc["lr_factor"])
+
+
+def get_device(name: str) -> str:
+    if name == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    return name
+
+
+def rng_state() -> dict:
+    """All random generator states (saved in last.pt so a resumed run continues the same)."""
+    st = {"python": random.getstate(), "numpy": np.random.get_state(),
+          "torch": torch.get_rng_state()}
+    if torch.cuda.is_available():
+        st["cuda"] = torch.cuda.get_rng_state_all()
+    return st
+
+
+def set_rng_state(st: dict) -> None:
+    random.setstate(st["python"])
+    np.random.set_state(st["numpy"])
+    torch.set_rng_state(st["torch"])
+    if "cuda" in st and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(st["cuda"])
+
+
+def train_one_epoch(model, loader, opt, ctc, device, grad_clip) -> float:
+    """One pass over the training set. Returns the mean CTC loss."""
+    model.train()
+    total, n = 0.0, 0
+    for batch in loader:
+        x, x_lens = batch["x"].to(device), batch["x_lens"].to(device)
+        lp = model(x, x_lens)                                     # (B, T, C)
+        # CTCLoss wants (T, B, C)
+        loss = ctc(lp.transpose(0, 1), batch["y"].to(device), x_lens, batch["y_lens"].to(device))
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        opt.step()
+        total += loss.item() * len(x)
+        n += len(x)
+    return total / n
+
+
+def main(args) -> None:
+    cfg = setup_run(load_config(args.config), args.split, args.seed)
+    tc = cfg["train"]
+    if args.max_epochs:
+        tc["max_epochs"] = args.max_epochs
+    res_dir, ckpt_dir = Path(cfg["run"]["results_dir"]), Path(cfg["run"]["ckpt_dir"])
+    if (res_dir / "metrics.json").exists() and not args.time_epochs:
+        print(f"already finished: {res_dir}/metrics.json (delete it to run again)")
+        return
+    if args.threads:
+        torch.set_num_threads(args.threads)
+    device = get_device(args.device)
+    leak_check(cfg)
+    set_seed(args.seed)
+
+    train_ds, val_ds, test_ds = make_datasets(cfg)
+    eval_bs = tc.get("eval_batch_size", tc["batch_size"])
+    val_loader = make_loader(val_ds, eval_bs)
+    model = build_model(cfg["model"], train_ds.feature_dim, NUM_CLASSES).to(device)
+    opt = torch.optim.AdamW(model.parameters(), lr=tc["lr"], weight_decay=tc["weight_decay"])
+    sched = make_scheduler(opt, tc)
+    ctc = torch.nn.CTCLoss(blank=BLANK, zero_infinity=True, reduction=tc.get("ctc_reduction", "mean"))
+    n_params = sum(p.numel() for p in model.parameters())
+    print(f"{args.split} seed {args.seed} | train {len(train_ds)} val {len(val_ds)} "
+          f"test {len(test_ds)} | features {train_ds.feature_dim} | params {n_params:,} | {device}")
+
+    state = {"epoch": 0, "best_cer": float("inf"), "best_epoch": 0, "bad_epochs": 0, "log": []}
+    last = ckpt_dir / "last.pt"
+    if args.resume and last.exists():
+        ck = torch.load(last, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"]); set_rng_state(ck["rng"])
+        state = ck["state"]
+        print(f"resumed from {last} after epoch {state['epoch']}")
+    if not args.time_epochs:
+        res_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        yaml.safe_dump(cfg, open(res_dir / "config.yaml", "w"), sort_keys=False)
+
+    max_epochs = args.time_epochs or tc["max_epochs"]
+    def keep_going() -> bool:
+        # CTC models output only blanks for the first epochs (val CER stays 1.0), so early
+        # stopping may only start after `min_epochs`
+        if state["epoch"] >= max_epochs:
+            return False
+        return state["epoch"] < tc.get("min_epochs", 0) or state["bad_epochs"] < tc["patience"]
+
+    while keep_going():
+        epoch = state["epoch"] + 1
+        t0 = time.time()
+        # a new shuffle order each epoch, fixed by (seed, epoch): also right after a resume
+        loader = make_loader(train_ds, tc["batch_size"], shuffle=True,
+                             num_workers=tc["num_workers"], seed=args.seed * 10_000 + epoch)
+        loss = train_one_epoch(model, loader, opt, ctc, device, tc["grad_clip"])
+        t_train = time.time() - t0
+        val_cer = scores(predict(model, val_loader, device))["cer_greedy"]
+        if isinstance(sched, torch.optim.lr_scheduler.ReduceLROnPlateau):
+            if epoch >= tc.get("min_epochs", 0):          # not during the all-blank phase
+                sched.step(val_cer)
+        else:
+            sched.step()
+        improved = val_cer < state["best_cer"]
+        if improved:
+            state.update(best_cer=val_cer, best_epoch=epoch, bad_epochs=0)
+        else:
+            state["bad_epochs"] += 1
+        state["epoch"] = epoch
+        state["log"].append({"epoch": epoch, "train_loss": round(loss, 5), "val_cer_greedy": round(val_cer, 5),
+                             "lr": opt.param_groups[0]["lr"], "seconds_train": round(t_train, 1),
+                             "seconds_total": round(time.time() - t0, 1)})
+        print(f"epoch {epoch:3d}  loss {loss:.4f}  val CER {val_cer:.4f}{' *' if improved else ''}  "
+              f"lr {opt.param_groups[0]['lr']:.1e}  {time.time() - t0:.1f}s", flush=True)
+        if args.time_epochs:
+            continue
+        if improved:
+            torch.save({"model": model.state_dict(), "epoch": epoch, "val_cer": val_cer}, ckpt_dir / "best.pt")
+        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "rng": rng_state(), "state": state}, last)
+        pd.DataFrame(state["log"]).to_csv(res_dir / "log.csv", index=False)
+
+    if args.time_epochs:
+        secs = [r["seconds_total"] for r in state["log"]]
+        print(json.dumps({"seconds_per_epoch": secs, "device": device,
+                          "threads": torch.get_num_threads()}))
+        return
+
+    # ---- test with the best checkpoint
+    model.load_state_dict(torch.load(ckpt_dir / "best.pt", map_location=device)["model"])
+    t0 = time.time()
+    pred = predict(model, make_loader(test_ds, eval_bs), device, beam_width=tc["beam_width"])
+    metrics = {"split": args.split, "seed": args.seed, **scores(pred),
+               "best_epoch": state["best_epoch"], "best_val_cer_greedy": state["best_cer"],
+               "epochs_run": state["epoch"], "n_params": n_params,
+               "n_train": len(train_ds), "n_val": len(val_ds), "n_test": len(test_ds),
+               "train_minutes": round(sum(r["seconds_total"] for r in state["log"]) / 60, 1),
+               "test_seconds": round(time.time() - t0, 1), "device": device}
+    pd.DataFrame(pred).to_csv(res_dir / "predictions.csv", index=False)
+    save_run_info(res_dir, cfg, metrics)
+    json.dump(metrics, open(res_dir / "metrics.json", "w"), indent=1)   # written last = "finished"
+    print(json.dumps(metrics, indent=1))
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", required=True)
+    p.add_argument("--split", required=True, choices=SPLITS)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--resume", action="store_true", help="continue from last.pt if it exists")
+    p.add_argument("--device", default="auto", help="auto, cpu or cuda")
+    p.add_argument("--threads", type=int, default=0, help="CPU threads for torch (0 = default)")
+    p.add_argument("--max-epochs", type=int, default=0, help="override train.max_epochs")
+    p.add_argument("--time-epochs", type=int, default=0,
+                   help="only run this many epochs to measure the time; saves nothing")
+    return p.parse_args(argv)
+
+
+if __name__ == "__main__":
+    main(parse_args())

@@ -1,0 +1,46 @@
+# Baseline: MLP-BiLSTM + word-level CTC (re-implementation of the ISL-FS-Dense keypoint model).
+#
+# "Baseline mode" preprocessing, so that the later comparison with our two-hand model is
+# fair: only the generic steps are on. Everything that is part of OUR contribution is off:
+#   ON : normalisation (shoulder centre / shoulder width), velocities, generic augmentation
+#        (speed, rotate, scale, shift, jitter, mirror, time mask)
+#   OFF: two-hand features, hand-swap fix, gap interpolation, hand dropout
+# Layer sizes are our own choice: the ISL-FS-Dense paper with the exact sizes is not public yet.
+base: configs/base.yaml
+
+preprocess:
+  swap_fix: false
+  interpolate: false
+  normalize: true
+  two_hand_features: false
+  velocity: true
+
+augment:
+  hand_dropout: {p: 0.0, min_len: 5, max_len: 15, p_right: 0.75}   # OFF
+
+model:
+  name: mlp_bilstm
+  mlp_dim: 256
+  mlp_layers: 2
+  lstm_hidden: 192        # per direction
+  lstm_layers: 2
+  dropout: 0.3
+
+train:
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  max_epochs: 150
+  patience: 20            # early stopping: stop after 20 epochs without a better val CER
+  min_epochs: 30          # ... but never before epoch 30 (CTC first outputs only blanks)
+  lr_patience: 8          # halve the learning rate after 8 epochs without improvement (from min_epochs on)
+  lr_factor: 0.5
+  num_workers: 0
+  beam_width: 10          # beam search at test time
+
+out:
+  results_dir: results/runs/baseline_mlp      # + /<split>/seed<k>/  (logs, metrics, predictions)
+  ckpt_dir: checkpoints/baseline_mlp          # + /<split>/seed<k>/  (last.pt, best.pt)
+
+seed: 0

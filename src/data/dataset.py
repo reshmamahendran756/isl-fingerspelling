@@ -144,5 +144,7 @@ def make_loader(ds: ISLFSDataset, batch_size: int = 32, shuffle: bool = False,
     """DataLoader with our collate function and a seeded shuffle order."""
     g = torch.Generator()
     g.manual_seed(seed)
-    return DataLoader(ds, batch_size=batch_size, shuffle=shuffle, collate_fn=collate,
+    # a dataset may bring its own collate function (e.g. the HandReader adapter)
+    return DataLoader(ds, batch_size=batch_size, shuffle=shuffle,
+                      collate_fn=getattr(ds, "collate_fn", collate),
                       num_workers=num_workers, generator=g)

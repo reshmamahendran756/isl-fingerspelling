@@ -1,0 +1,81 @@
+"""Tests for Phase 4: baseline model, baseline config, leak check, result aggregation."""
+import pandas as pd
+import pytest
+import torch
+
+from src.aggregate_results import summarise
+from src.data.preprocess import PreprocessConfig, feature_dim
+from src.data.text import NUM_CLASSES
+from src.models import build_model
+from src.train import SPLITS, leak_check, setup_run
+from src.utils.config import load_config
+
+
+def test_mlp_bilstm_shapes_and_padding():
+    """Output is (B, T, C) log-probabilities, and padding does not change real frames."""
+    torch.manual_seed(0)
+    cfg = {"name": "mlp_bilstm", "mlp_dim": 32, "mlp_layers": 2, "lstm_hidden": 16,
+           "lstm_layers": 2, "dropout": 0.0}
+    model = build_model(cfg, 10, NUM_CLASSES).eval()
+    x = torch.randn(1, 7, 10)
+    out = model(x, torch.tensor([7]))
+    assert out.shape == (1, 7, NUM_CLASSES)
+    assert torch.allclose(out.exp().sum(-1), torch.ones(1, 7), atol=1e-5)
+    padded = torch.cat([x, torch.zeros(1, 5, 10)], dim=1)          # 5 frames of padding
+    out_pad = model(padded, torch.tensor([7]))
+    assert torch.allclose(out, out_pad[:, :7], atol=1e-5)
+
+
+def test_baseline_config_is_baseline_mode():
+    """Baseline: normalisation on; two-hand features, swap fix, interpolation, hand dropout off."""
+    cfg = load_config("configs/baseline_mlp.yaml")
+    p = cfg["preprocess"]
+    assert p["normalize"] and not p["two_hand_features"]
+    assert not p["swap_fix"] and not p["interpolate"]
+    assert cfg["augment"]["hand_dropout"]["p"] == 0.0
+    # 54 points x 2 (x, y) positions + velocities + 2 hand flags
+    assert feature_dim(PreprocessConfig.from_dict(p)) == 54 * 2 * 2 + 2
+
+
+@pytest.mark.parametrize("split", SPLITS)
+def test_leak_check_passes_on_our_splits(split):
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), split, 0)
+    leak_check(cfg)
+
+
+def test_leak_check_catches_test_signer_in_train(tmp_path):
+    """Put one test segment into train: the check must fail."""
+    import json
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "signer_independent_fold1", 0)
+    split = json.load(open(cfg["data"]["split_file"]))
+    split["train"].append(split["test"][0])
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(split))
+    cfg["data"]["split_file"] = str(bad)
+    with pytest.raises(AssertionError):
+        leak_check(cfg)
+
+
+def test_leak_check_refuses_realworld():
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "standard", 0)
+    cfg["data"]["keypoint_dir"] = "data/realworld/keypoints"
+    with pytest.raises(AssertionError):
+        leak_check(cfg)
+
+
+def test_summarise_mean_std_and_fold_average():
+    rows = []
+    for seed in (0, 1, 2):
+        rows.append({"model": "m", "split": "standard", "seed": seed,
+                     "cer_greedy": 0.1 + 0.01 * seed, "cer_beam": 0.1})
+        for k, fold in enumerate(("signer_independent_fold1", "signer_independent_fold2",
+                                  "signer_independent_fold3")):
+            rows.append({"model": "m", "split": fold, "seed": seed,
+                         "cer_greedy": 0.2 + 0.1 * k, "cer_beam": 0.2 + 0.1 * k + 0.01 * seed})
+    s = summarise(pd.DataFrame(rows)).set_index(["split", "decoding"])
+    assert s.loc[("standard", "greedy"), "cer_mean"] == pytest.approx(0.11)
+    assert s.loc[("standard", "greedy"), "cer_std"] == pytest.approx(0.01)
+    si = s.loc[("signer_independent (mean of 3 folds)", "beam")]
+    assert si["cer_mean"] == pytest.approx(0.31)            # mean of 0.3, 0.31, 0.32
+    assert si["cer_std"] == pytest.approx(0.01)
+    assert bool(si["complete"])
