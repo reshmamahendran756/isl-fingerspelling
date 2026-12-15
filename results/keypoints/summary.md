@@ -75,14 +75,15 @@ mix-up (or a real crossing of the hands), not only a lost hand.
 
 **7. It depends a lot on the signer.**
 
-| Signer | Frames | Any hand missing |
+| Signer (official id) | Frames | Any hand missing |
 |---|---|---|
-| S1 | 53,976 | 8.10% |
-| S2 | 22,656 | 3.94% |
-| S3 | 50,120 | 5.33% |
-| S4 | 596 | 10.91% (only 2 videos, unreliable) |
+| signer_00 | 54,572 | 8.13% |
+| signer_01 | 22,415 | 3.96% |
+| signer_02 | 50,361 | 5.32% |
 
-S1 loses a hand twice as often as S2. Signing style matters, which is one more reason to
+(Updated 2026-12-15 to the official signer ids; before, with our clustering labels, the
+table had S1-S3 plus a 7-segment group "S4" that turned out to be signer_00.)
+signer_00 loses a hand twice as often as signer_01. Signing style matters, which is one more reason to
 test on unseen signers.
 
 **8. By letter (rough).** We have no frame-level letter labels, so each frame is given the

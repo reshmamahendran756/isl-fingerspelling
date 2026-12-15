@@ -5,15 +5,18 @@ Splits (each is a json file listing segment uids):
       The official ISL-FS split (1,104 train / 204 test, already separated by
       source video). We take ~10% of the TRAIN source videos as validation.
   signer_independent_fold{1,2,3}.json
-      Leave-one-signer-out: test = every segment of one signer, train + val = the
-      other signers (val = ~10% of their source videos). Needs our manual labels in
-      data/splits/signer_labels.csv. Segments labelled "unclear"/"unsure" are left out.
+      Leave-one-signer-out: test = every segment of one signer (signer_00, signer_01,
+      signer_02), train + val = the other two (val = ~10% of their source videos).
   official_signer.json
       The authors' signer-independent split (signer_split.csv from the ICPR 2026 paper,
       train = signer_00 + signer_01, test = signer_02). Val = ~10% of its TRAIN source
-      videos. Leak-checked with THEIR signer ids (the json names the file in
-      "signer_labels"). Needs data/raw/isl_fs_official/ (python -m src.data.download
-      --official-only).
+      videos. It contains exactly the same segments as fold 3 (checked below), so the
+      experiments run fold 3 once and report it under both names.
+
+Signer ids (decision 2026-12-15): the OFFICIAL ids from signer_split.csv, written to
+data/splits/signer_labels.csv. Our own face-clustering labels are kept for the record
+in data/splits/signer_labels_clustering.csv (not used for splits).
+Needs data/raw/isl_fs_official/ (python -m src.data.download --official-only).
 
 Why split by SOURCE VIDEO: segments cut from the same news video share the same
 person, clothes, lighting and background. If one segment is in train and another in
@@ -44,10 +47,9 @@ DROPPED_LOG = Path("results/dataset_summary/dropped_digits.txt")
 VAL_FRACTION = 0.10
 SEED = 0
 UNSURE = {"unclear", "unsure"}       # labels that are not a real signer id
-# Decision (2026-12-14): fold k tests on FOLD_TEST_SIGNERS[k-1]. S4 (a 4th signer found
-# by face clustering, only 7 segments) is too small to be a test signer and is always
-# used for training.
-FOLD_TEST_SIGNERS = ["S1", "S2", "S3"]
+# Decision (2026-12-15): official signer ids; fold k tests on FOLD_TEST_SIGNERS[k-1].
+FOLD_TEST_SIGNERS = ["signer_00", "signer_01", "signer_02"]
+LABELS = SPLIT_DIR / "signer_labels.csv"
 PER_SEGMENT = Path("results/dataset_summary/per_segment.csv")
 
 
@@ -119,7 +121,7 @@ def make_standard(segments: pd.DataFrame) -> dict:
 def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict]:
     """One leave-one-signer-out split per signer in FOLD_TEST_SIGNERS.
 
-    Signers not in that list (S4) are always in train/val. Unsure segments are excluded.
+    Signers not in that list would always be in train/val. Unsure segments are excluded.
     """
     df = segments.merge(labels[["uid", "signer"]], on="uid", how="inner")
     df = df[~df["signer"].isin(UNSURE)]
@@ -142,6 +144,19 @@ def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict
     return folds
 
 
+def write_official_labels(out: Path = LABELS) -> pd.DataFrame:
+    """data/splits/signer_labels.csv from the official signer_split.csv:
+    uid, video_id, signer (signer_00 / signer_01 / signer_02), source."""
+    off = pd.read_csv(OFFICIAL_SIGNERS)
+    labels = pd.DataFrame({"uid": off["uid"], "video_id": off["uid"].str[:11],
+                           "signer": off["signer"], "source": "official signer_split.csv"})
+    labels = labels.sort_values("uid").reset_index(drop=True)
+    # one signer per source video (needed for splitting by video)
+    assert (labels.groupby("video_id")["signer"].nunique() == 1).all()
+    labels.to_csv(out, index=False)
+    return labels
+
+
 def make_official_signer(segments: pd.DataFrame, official: pd.DataFrame) -> dict:
     """The authors' signer-independent split; val = ~10% of its train source videos."""
     df = segments.merge(official[["uid", "signer", "split"]].rename(columns={"split": "signer_split"}),
@@ -157,7 +172,6 @@ def make_official_signer(segments: pd.DataFrame, official: pd.DataFrame) -> dict
                        "val = ~10% of its train source videos",
         "seed": SEED,
         "test_signer": sorted(set(test_seg["signer"])),
-        "signer_labels": str(OFFICIAL_SIGNERS),     # leak check uses THEIR signer ids
         "train": sorted(train_seg.loc[~train_seg["video_id"].isin(val_set), "uid"]),
         "val": sorted(train_seg.loc[train_seg["video_id"].isin(val_set), "uid"]),
         "test": sorted(test_seg["uid"]),
@@ -201,28 +215,29 @@ def main(labels_path: Path, out_dir: Path) -> None:
     (out_dir / "standard.json").write_text(json.dumps(std, indent=1))
     print("leak check passed ->", describe(std, segments))
 
-    official = pd.read_csv(OFFICIAL_SIGNERS)
-    off = make_official_signer(segments, official)
-    off_signers = dict(zip(official["uid"], official["signer"]))
-    check_no_leak(off, segments, off_signers)
-    (out_dir / "official_signer.json").write_text(json.dumps(off, indent=1))
-    print("leak check passed ->", describe(off, segments, off_signers))
-
-    if not labels_path.exists():
-        print(f"No signer labels at {labels_path}: signer-independent folds NOT created.")
-        return
-    labels = pd.read_csv(labels_path)
+    labels = write_official_labels(labels_path)
+    print(f"official signer ids -> {labels_path}: {labels['signer'].value_counts().sort_index().to_dict()}")
     signers = dict(zip(labels["uid"], labels["signer"]))
-    for fold in make_signer_folds(segments, labels):
+
+    off = make_official_signer(segments, pd.read_csv(OFFICIAL_SIGNERS))
+    check_no_leak(off, segments, signers)
+    (out_dir / "official_signer.json").write_text(json.dumps(off, indent=1))
+    print("leak check passed ->", describe(off, segments, signers))
+
+    folds = make_signer_folds(segments, labels)
+    for fold in folds:
         check_no_leak(fold, segments, signers)
         (out_dir / f"{fold['name']}.json").write_text(json.dumps(fold, indent=1))
         print("leak check passed ->", describe(fold, segments, signers))
+    same = all(set(folds[2][p]) == set(off[p]) for p in ("train", "val", "test"))
+    assert same, "fold 3 should contain the same segments as official_signer"
+    print("fold 3 (test signer_02) == official_signer: same train, val and test segments")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--labels", type=Path, default=SPLIT_DIR / "signer_labels.csv")
+    parser.add_argument("--labels", type=Path, default=LABELS, help="written from signer_split.csv")
     parser.add_argument("--out", type=Path, default=SPLIT_DIR)
     args = parser.parse_args()
     main(args.labels, args.out)

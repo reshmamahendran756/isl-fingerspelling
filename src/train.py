@@ -16,6 +16,10 @@ What happens:
      if the validation CER is the best so far, best.pt.
   3. Early stopping: stop when the validation CER has not improved for `patience` epochs
      (never before `min_epochs`).
+  Optional frame-level letter loss (train.frame_loss_weight = lambda, default 0 = off):
+     loss = CTC + lambda * cross-entropy(frame head, official letter of each frame).
+     CTC only knows the word; the extra loss tells the model which letter each frame
+     shows (ISL-FS-Dense's "frame + word" training). Frames without a letter are skipped.
   4. Test: load best.pt, decode the test set with greedy AND beam search, save
      metrics.json, predictions.csv, log.csv, config.yaml, run_info.json in
      results/runs/<model>/<split>/seed<k>/.
@@ -43,6 +47,11 @@ from src.utils.seed import set_seed
 
 SPLITS = ["standard", "official_signer", "signer_independent_fold1",
           "signer_independent_fold2", "signer_independent_fold3"]
+# What src.run_experiments runs by default. official_signer is left out because it holds
+# exactly the same segments as fold 3 (asserted in make_splits); aggregate_results
+# reports fold 3 under both names.
+RUN_SPLITS = ["standard", "signer_independent_fold1", "signer_independent_fold2",
+              "signer_independent_fold3"]
 
 
 def setup_run(cfg: dict, split: str, seed: int) -> dict:
@@ -62,14 +71,10 @@ def leak_check(cfg: dict) -> None:
     for key in ("keypoint_dir", "split_file", "annotations"):
         assert "realworld" not in cfg["data"][key], f"data/realworld is test only ({key})"
     split = json.load(open(cfg["data"]["split_file"]))
-    # the segment -> source video table always comes from our labels file (it has every uid)
-    segments = pd.read_csv(cfg["data"]["signer_labels"])
-    signers = None
-    if "test_signer" in split:
-        # our folds use our signer ids; official_signer names its own file (the authors' ids)
-        labels = pd.read_csv(split.get("signer_labels", cfg["data"]["signer_labels"]))
-        signers = dict(zip(labels["uid"], labels["signer"]))
-    check_no_leak(split, segments, signers)
+    # official signer ids (data/splits/signer_labels.csv: uid, video_id, signer)
+    labels = pd.read_csv(cfg["data"]["signer_labels"])
+    signers = dict(zip(labels["uid"], labels["signer"])) if "test_signer" in split else None
+    check_no_leak(split, labels, signers)
 
 
 def make_datasets(cfg: dict):
@@ -118,29 +123,54 @@ def set_rng_state(st: dict) -> None:
         torch.cuda.set_rng_state_all(st["cuda"])
 
 
-def train_one_epoch(model, loader, opt, ctc, device, grad_clip) -> float:
-    """One pass over the training set. Returns the mean CTC loss."""
+def setup_frame_loss(cfg: dict) -> float:
+    """Read train.frame_loss_weight (lambda). If > 0, switch on what it needs: the frame
+    labels in the dataset (data.letter_labels) and the model's frame head."""
+    lam = float(cfg["train"].get("frame_loss_weight", 0.0))
+    if lam > 0:
+        assert cfg["data"].get("format", "ours") == "ours", "frame loss: only for our own models"
+        cfg["data"]["letter_labels"] = True
+        cfg["model"]["frame_head"] = True
+    return lam
+
+
+def train_one_epoch(model, loader, opt, ctc, device, grad_clip, frame_loss_weight: float = 0.0):
+    """One pass over the training set. Returns (mean total loss, mean CTC loss,
+    mean frame loss); the frame loss is 0 when frame_loss_weight is 0."""
     model.train()
-    total, n = 0.0, 0
+    total, total_ctc, total_frame, n = 0.0, 0.0, 0.0, 0
     for batch in loader:
         x, x_lens = batch["x"].to(device), batch["x_lens"].to(device)
-        lp = model(x, x_lens)                                     # (B, T, C)
+        if frame_loss_weight > 0:
+            lp, frame_logits = model(x, x_lens, return_frame=True)        # (B, T, C) each
+        else:
+            lp = model(x, x_lens)                                        # (B, T, C)
         # CTCLoss wants (T, B, C)
-        loss = ctc(lp.transpose(0, 1), batch["y"].to(device), x_lens, batch["y_lens"].to(device))
+        loss_ctc = ctc(lp.transpose(0, 1), batch["y"].to(device), x_lens, batch["y_lens"].to(device))
+        loss_frame = torch.zeros((), device=lp.device)
+        if frame_loss_weight > 0:
+            # one letter per frame; -100 (no label, padding) is skipped
+            loss_frame = torch.nn.functional.cross_entropy(
+                frame_logits.reshape(-1, frame_logits.shape[-1]),
+                batch["frame_y"].to(device).reshape(-1), ignore_index=-100)
+        loss = loss_ctc + frame_loss_weight * loss_frame
         opt.zero_grad()
         loss.backward()
         if grad_clip:                                             # 0 = no clipping
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         opt.step()
         total += loss.item() * len(x)
+        total_ctc += loss_ctc.item() * len(x)
+        total_frame += loss_frame.item() * len(x)
         n += len(x)
-    return total / n
+    return total / n, total_ctc / n, total_frame / n
 
 
 def main(args) -> bool:
     """Train + test one run. Returns True if the run is finished, False if it stopped at
     the --deadline (resume later)."""
     cfg = setup_run(load_config(args.config), args.split, args.seed)
+    frame_w = setup_frame_loss(cfg)
     tc = cfg["train"]
     if args.max_epochs:
         tc["max_epochs"] = args.max_epochs
@@ -200,7 +230,8 @@ def main(args) -> bool:
         # a new shuffle order each epoch, fixed by (seed, epoch): also right after a resume
         loader = make_loader(train_ds, tc["batch_size"], shuffle=True,
                              num_workers=tc["num_workers"], seed=args.seed * 10_000 + epoch)
-        loss = train_one_epoch(model, loader, opt, ctc, device, tc["grad_clip"])
+        loss, loss_ctc, loss_frame = train_one_epoch(model, loader, opt, ctc, device,
+                                                     tc["grad_clip"], frame_w)
         t_train = time.time() - t0
         val_cer = scores(predict(model, val_loader, device))["cer_greedy"]
         if isinstance(sched, torch.optim.lr_scheduler.ReduceLROnPlateau):
@@ -214,10 +245,13 @@ def main(args) -> bool:
         else:
             state["bad_epochs"] += 1
         state["epoch"] = epoch
-        state["log"].append({"epoch": epoch, "train_loss": round(loss, 5), "val_cer_greedy": round(val_cer, 5),
+        state["log"].append({"epoch": epoch, "train_loss": round(loss, 5),
+                             "train_ctc": round(loss_ctc, 5), "train_frame": round(loss_frame, 5),
+                             "val_cer_greedy": round(val_cer, 5),
                              "lr": opt.param_groups[0]["lr"], "seconds_train": round(t_train, 1),
                              "seconds_total": round(time.time() - t0, 1)})
-        print(f"epoch {epoch:3d}  loss {loss:.4f}  val CER {val_cer:.4f}{' *' if improved else ''}  "
+        extra = f" (ctc {loss_ctc:.4f} frame {loss_frame:.4f})" if frame_w else ""
+        print(f"epoch {epoch:3d}  loss {loss:.4f}{extra}  val CER {val_cer:.4f}{' *' if improved else ''}  "
               f"lr {opt.param_groups[0]['lr']:.1e}  {time.time() - t0:.1f}s", flush=True)
         if args.time_epochs:
             continue

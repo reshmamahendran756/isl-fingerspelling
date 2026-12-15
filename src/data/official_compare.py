@@ -5,16 +5,16 @@ Official files (authors' copy, kirandevraj/ISL-Fingerspelling; download with
 
 Checks, all written to results/official_dataset/:
   1. uids:        do the official files list exactly our 1,308 segments (and keypoints)?
-  2. signers:     confusion table of their signer_00-02 against our S1-S4
-                  (signer_confusion.csv)
+  2. signers:     confusion table of their signer_00-02 against our face-clustering
+                  labels (signer_confusion.csv); agreement on the 1,297 segments we use
   3. splits:      their split_info.csv vs ours, vs our standard.json; their signer split
                   vs the standard split
   4. transcripts: every segment whose updated text differs from the original
                   (changed_transcripts.csv), and how many still differ after our cleaning
   5. letters:     the frame-level letter boundaries fit our keypoint files (frame counts,
                   gaps, overlaps, letters outside our vocabulary)
-  6. our signer labels on the official_signer split: does the leak check also pass with
-                  OUR signer ids?
+  6. our clustering labels on the official_signer split (for the record; since
+                  2026-12-15 all splits use the official ids)
 Summary: results/official_dataset/summary.md
 
 Usage (from the repo root):
@@ -34,6 +34,7 @@ from src.utils.metrics import edit_distance
 OUT = Path("results/official_dataset")
 KEYPOINTS = Path("data/keypoints/isl_fs")
 SPLITS = Path("data/splits")
+CLUSTERING = SPLITS / "signer_labels_clustering.csv"     # our face-clustering labels
 
 
 def check_uids(ours: set) -> list[str]:
@@ -57,7 +58,7 @@ def check_uids(ours: set) -> list[str]:
 
 
 def signer_confusion() -> list[str]:
-    ours = pd.read_csv(SPLITS / "signer_labels.csv")[["uid", "signer"]]
+    ours = pd.read_csv(CLUSTERING)[["uid", "signer"]]
     theirs = pd.read_csv(OFFICIAL_DIR / "signer_split.csv")
     df = ours.merge(theirs, on="uid", suffixes=("_ours", "_official"))
     tab = pd.crosstab(df["signer_official"], df["signer_ours"], margins=True, margins_name="total")
@@ -65,7 +66,10 @@ def signer_confusion() -> list[str]:
     # best one-to-one reading: each official signer -> our signer with most segments
     best = tab.drop(index="total", columns="total").idxmax(axis=1)
     agree = sum(tab.loc[o, s] for o, s in best.items())
-    lines = ["## 2. Signers: official (rows) vs ours (columns)", "",
+    lines = ["## 2. Signers: official (rows) vs our face clustering (columns)", "",
+             "Since 2026-12-15 every split uses the official ids (`data/splits/signer_labels.csv`); "
+             "the clustering labels are kept in `data/splits/signer_labels_clustering.csv`. "
+             "The clustering's small extra group 'S4' is NOT a 4th signer: it is signer_00.", "",
              "Segments per pair (`signer_confusion.csv`):", "", "```", tab.to_string(), "```", ""]
     for o, s in best.items():
         lines.append(f"- {o} = mostly our {s} ({tab.loc[o, s]} of {tab.loc[o, 'total']})")
@@ -77,6 +81,22 @@ def signer_confusion() -> list[str]:
     dis.to_csv(OUT / "signer_disagreements.csv", index=False)
     lines.append(f"- segments that do not follow that mapping: {len(dis)} "
                  f"(`signer_disagreements.csv`)")
+    # agreement on the segments we actually use (digit segments are dropped everywhere)
+    text = pd.read_csv(OFFICIAL_DIR / "fingerspelling_annotations_updated.csv")
+    used = set(text.loc[~text["text"].map(has_digit), "uid"])
+    du = df[df["uid"].isin(used)]
+    # "agree" = the clustering label is the one that corresponds to the official signer
+    # (S1 = signer_00, S2 = signer_01, S3 = signer_02; the 'S4' group counts as wrong)
+    mapping = {"signer_00": "S1", "signer_01": "S2", "signer_02": "S3"}
+    n_agree = int((du["signer_ours"] == du["signer_official"].map(mapping)).sum())
+    pct = n_agree / len(du) * 100
+    lines += [f"- **agreement on the {len(du)} segments we use: {n_agree} / {len(du)} ({pct:.1f} %)**; "
+              f"the {len(du) - n_agree} disagreeing segments:", "",
+              "| uid | clustering | official |", "|---|---|---|"]
+    for r in dis.sort_values("uid").itertuples():
+        lines.append(f"| {r.uid} | {r.signer_ours} | {r.signer_official} |")
+    lines += ["", f"For the paper: \"Face clustering agreed with the official labels on "
+              f"{pct:.1f}% of segments.\""]
     split_of = theirs.groupby("signer")["split"].agg(lambda s: ",".join(sorted(set(s))))
     lines.append("- official split per signer: " + ", ".join(f"{k} -> {v}" for k, v in split_of.items()))
     return lines + [""]
@@ -204,17 +224,16 @@ def check_letters() -> list[str]:
 
 def our_signers_on_official_split() -> list[str]:
     off = json.load(open(SPLITS / "official_signer.json"))
-    ours = pd.read_csv(SPLITS / "signer_labels.csv").set_index("uid")["signer"]
+    ours = pd.read_csv(CLUSTERING).set_index("uid")["signer"]
     tr = ours[off["train"] + off["val"]].value_counts().to_dict()
     te = ours[off["test"]].value_counts().to_dict()
     shared = set(tr) & set(te)
-    return ["## 6. official_signer split seen through OUR signer labels", "",
+    return ["## 6. official_signer split seen through our CLUSTERING labels (for the record)", "",
             f"- train+val: {tr}",
             f"- test: {te}",
             f"- our signers on both sides: {sorted(shared) if shared else 'none'}",
-            "- With THEIR ids the split has no signer leak (checked by make_splits and train.py). "
-            "With OUR ids, any signer listed just above appears in train and test; see "
-            "`signer_disagreements.csv` for the segments where the two labelings differ.", ""]
+            "- All splits now use the official ids, with which no split has a signer leak "
+            "(checked by make_splits and train.py).", ""]
 
 
 def main() -> None:

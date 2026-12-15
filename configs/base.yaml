@@ -32,4 +32,10 @@ augment:                   # train set only; each has a probability p of being u
   hand_dropout: {p: 0.3, min_len: 5, max_len: 15, p_right: 0.75}  # right hand lost more often (Phase 2)
   time_mask:    {p: 0.5, max_spans: 2, max_frac: 0.1}
 
+train:
+  # Optional frame-level letter loss: loss = CTC + frame_loss_weight * frame cross-entropy
+  # (official letter boundaries). 0 = off (default, and for all baseline runs). When > 0,
+  # data.letter_labels and model.frame_head are switched on automatically.
+  frame_loss_weight: 0.0
+
 seed: 0

@@ -14,7 +14,9 @@ Written by `python -m src.data.official_compare`. Official files: huggingface.co
 - our keypoint files: 1308 -> MATCH
 - their original `fingerspelling_annotations.csv` is identical to the one we downloaded in Phase 1 (salik2610 copy): True
 
-## 2. Signers: official (rows) vs ours (columns)
+## 2. Signers: official (rows) vs our face clustering (columns)
+
+Since 2026-12-15 every split uses the official ids (`data/splits/signer_labels.csv`); the clustering labels are kept in `data/splits/signer_labels_clustering.csv`. The clustering's small extra group 'S4' is NOT a 4th signer: it is signer_00.
 
 Segments per pair (`signer_confusion.csv`):
 
@@ -32,6 +34,21 @@ total            537  268  496   7   1308
 - signer_02 = mostly our S3 (496 of 498)
 - segments where the official signer and the main matching label agree: 1299 / 1308
 - segments that do not follow that mapping: 9 (`signer_disagreements.csv`)
+- **agreement on the 1297 segments we use: 1288 / 1297 (99.3 %)**; the 9 disagreeing segments:
+
+| uid | clustering | official |
+|---|---|---|
+| hLBwwBac2lk_seg000 | S4 | signer_00 |
+| hLBwwBac2lk_seg001 | S4 | signer_00 |
+| hLBwwBac2lk_seg002 | S4 | signer_00 |
+| jm3Yzwi_Csw_seg000 | S2 | signer_02 |
+| jm3Yzwi_Csw_seg001 | S2 | signer_02 |
+| mImfkNz3pP8_seg000 | S4 | signer_00 |
+| mImfkNz3pP8_seg001 | S4 | signer_00 |
+| mImfkNz3pP8_seg002 | S4 | signer_00 |
+| mImfkNz3pP8_seg003 | S4 | signer_00 |
+
+For the paper: "Face clustering agreed with the official labels on 99.3% of segments."
 - official split per signer: signer_00 -> train, signer_01 -> train, signer_02 -> test
 
 ## 3. Splits
@@ -232,9 +249,9 @@ Every changed transcript (segments we use; cleaned text):
 - frames with a usable label: 125899 of 127348 (98.9 %)
 - loaded by `src/data/letter_labels.py` when `data.letter_labels: true` (default false; no loss uses them yet)
 
-## 6. official_signer split seen through OUR signer labels
+## 6. official_signer split seen through our CLUSTERING labels (for the record)
 
 - train+val: {'S1': 531, 'S2': 263, 'S4': 7}
 - test: {'S3': 494, 'S2': 2}
 - our signers on both sides: ['S2']
-- With THEIR ids the split has no signer leak (checked by make_splits and train.py). With OUR ids, any signer listed just above appears in train and test; see `signer_disagreements.csv` for the segments where the two labelings differ.
+- All splits now use the official ids, with which no split has a signer leak (checked by make_splits and train.py).

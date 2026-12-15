@@ -89,7 +89,7 @@ running; `python -m src.profile_epoch --config configs/baseline_mlp.yaml --threa
 `results/baselines.csv` is written by `python -m src.aggregate_results ...` once runs
 finish.
 
-| Model | Standard CER (greedy / beam) | official_signer CER (greedy / beam) | Our signer folds, mean of 3 (greedy / beam) |
+| Model | Standard CER (greedy / beam) | official_signer (= fold 3) CER (greedy / beam) | Signer folds, mean of 3 (greedy / beam) |
 |---|---|---|---|
 | MLP-BiLSTM (ours, word CTC only), 3 seeds | pending | pending | pending |
 | HandReader-KP, 1 seed for now | pending | pending | not planned yet |
@@ -97,8 +97,9 @@ finish.
 
 Note: the published signer-independent number should be compared with our
 `official_signer` column: it is the same split (`signer_split.csv`, 498 test clips; we drop
-2 digit clips). Our own folds are a second, harder check (each of 3 interpreters is
-left out once).
+2 digit clips). With the official signer ids, our fold 3 (test signer_02) has exactly the
+same train / val / test segments, so it is trained once and reported under both names. The
+mean over the 3 folds is a second, wider check (each of the 3 interpreters is left out once).
 **Transcripts:** since 2026-12-15 all runs use the authors' updated transcripts (see
 `results/official_dataset/summary.md`). The partial laptop run from the morning used the
 old ones; it was moved to `logs/old_partial_run_oldtext/` and is not used.
@@ -120,8 +121,8 @@ Our numbers will probably be **worse**, and not fully comparable:
   202 clips, the official one 204; official_signer 496 instead of 498).
 - **Reference text:** both use the updated transcripts. Their evaluation keeps spaces
   exactly as annotated; we collapse double spaces (our cleaning rule). Small effect.
-- **Signer-independent split:** the paper's split = our `official_signer`. Our own folds
-  (leave-one-signer-out over our labels S1, S2, S3; S4 always in training) are extra.
+- **Signer-independent split:** the paper's split = our `official_signer` = fold 3. Folds 1
+  and 2 (test signer_00, signer_01) are extra.
 
 ## 6. What the gap between signers will tell us (once the folds are done)
 - **Gap = signer-independent CER − standard CER.** In the standard split, test signers
@@ -130,28 +131,32 @@ Our numbers will probably be **worse**, and not fully comparable:
   interpreters already struggles with a new one. Our real-world volunteers will be even
   more different.
 - **Per fold:** each fold tests one interpreter. The folds also differ in training data
-  (testing on S1 leaves 693 training clips; testing on S2 leaves 923). So a hard fold can
+  (testing on signer_00 leaves 675 training clips; on signer_01, 910; on signer_02, 712).
+  So a hard fold can
   mean "this signer is unusual" or "less training data"; we will look at both.
-- Phase 2 hint (not a result of this phase): MediaPipe loses a hand in 8.1 % of S1's
-  frames against 3.9 % for S2 (`results/keypoints/per_signer.csv`). If S1's fold is the
+- Phase 2 hint (not a result of this phase): MediaPipe loses a hand in 8.1 % of
+  signer_00's frames against 4.0 % for signer_01 (`results/keypoints/per_signer.csv`).
+  If signer_00's fold (fold 1) is the
   worst, missing hands may be part of the reason. That is what our two-hand model
   (Phase 5) should help with.
 
 ## 7. Decisions (2026-12-15) and what is still open
-Taken: GPU training on Kaggle (or Colab); MLP-BiLSTM on 5 splits × 3 seeds; HandReader-KP
-1 seed on standard + official_signer; our MLP sizes stay (nothing public); public
-resources only; updated transcripts from now on.
+Taken: GPU training on Kaggle (or Colab); MLP-BiLSTM on standard + 3 folds × 3 seeds
+(12 runs; fold 3 = official_signer); HandReader-KP 1 seed on standard + fold 3; our MLP
+sizes stay (nothing public); public resources only; updated transcripts from now on;
+official signer ids for everything (2026-12-15, evening; our clustering labels are kept
+in `data/splits/signer_labels_clustering.csv` only for the record).
+
+**Signer labels:** Face clustering agreed with the official labels on 99.3% of segments
+(1,288 / 1,297 used segments). The 9 disagreeing segments (3 source videos): 7 in the
+clustering group "S4" (officially signer_00; there is no 4th signer) and 2 in video
+jm3Yzwi_Csw (clustering S2, officially signer_02). List:
+`results/official_dataset/summary.md`, section 2.
 
 Open:
-1. **9 segments where the official signer ids differ from ours** (3 source videos;
-   `results/official_dataset/signer_disagreements.csv`): our "S4" (2 videos, 7 segments)
-   is their signer_00 (= our S1); video jm3Yzwi_Csw (2 segments) is our S2 but their
-   signer_02 (= our S3). Look at them by eye and decide whether to correct our labels.
-   The `official_signer` split is not affected (it uses their ids). If jm3Yzwi_Csw really
-   is S3, our fold 2 (test S2) and fold 3 (test S3) each have 2 clips on the wrong side.
-2. Use the frame-level letter labels as an extra training loss (like ISL-FS-Dense)? Only
+1. Use the frame-level letter labels as an extra training loss (like ISL-FS-Dense)? Only
    for our own model (Phase 5), or also for the baseline?
-3. HandReader-KP: more seeds and the 3 folds, after the first 2 runs?
+2. HandReader-KP: more seeds and folds 1-2, after the first 2 runs?
 
 ## 8. Step by step: training on Kaggle
 You need a Kaggle account with a **verified phone number** (Kaggle only gives GPUs to

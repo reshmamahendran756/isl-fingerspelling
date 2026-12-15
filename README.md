@@ -39,7 +39,8 @@ python -m src.data.inspect_dataset       # 2. dataset statistics -> results/data
 python -m src.data.make_splits           # 4. standard + leave-one-signer-out splits (with leak check)
 python -m src.data.extract_keypoints     # 5. MediaPipe Holistic keypoints -> data/keypoints/isl_fs/
 python -m src.data.keypoint_report       # 6. missing-hand report + overlay videos -> results/keypoints/
-# Signer labels (done once; result committed in data/splits/signer_labels.csv):
+# Signer labels: official ids in data/splits/signer_labels.csv (written by make_splits).
+# Our earlier face clustering (kept for the record in data/splits/signer_labels_clustering.csv):
 #   python -m src.signers.sample_frames && python -m src.signers.embed_faces \
 #     && python -m src.signers.cluster_faces && streamlit run tools/label_signers.py
 ```
@@ -54,7 +55,7 @@ Phase 4 (baselines; see `results/phase4_summary.md`):
 ```bash
 # one run (saves last.pt every epoch; --resume continues after a crash or timeout)
 python -m src.train --config configs/baseline_mlp.yaml --split standard --seed 0 --resume
-# all 5 splits x 3 seeds, in the background (survives closing the terminal)
+# standard + 3 folds x 3 seeds (fold 3 = official_signer), in the background (survives closing the terminal)
 # (--threads 2 is fastest on this laptop, see results/speed/profile_mlp_bilstm.md;
 #  the default is one thread per physical core)
 bash scripts/run_background.sh baseline_mlp --config configs/baseline_mlp.yaml --threads 2
@@ -69,8 +70,9 @@ python -m src.profile_epoch --config configs/baseline_mlp.yaml --threads 1 2 4 8
 # GPU: bash scripts/pack_for_colab.sh, then notebooks/train_kaggle.ipynb (Kaggle, guide in
 #   results/phase4_summary.md) or notebooks/train_colab.ipynb (Colab)
 ```
-Splits: `standard`, `official_signer` (the authors' signer-independent split),
-`signer_independent_fold1-3` (ours, leave-one-signer-out). Optional frame-level letter labels:
+Splits: `standard`, `signer_independent_fold1-3` (leave-one-signer-out with the official
+signer ids signer_00/01/02); `official_signer` (the authors' signer-independent split) holds
+the same segments as fold 3, so it is not trained separately. Optional frame-level letter labels:
 `data.letter_labels: true` in a config (off by default).
 Run outputs: `results/runs/<model>/<split>/seed<k>/` (log.csv, metrics.json,
 predictions.csv, config.yaml, run_info.json); weights in `checkpoints/` (not in git).
@@ -114,7 +116,7 @@ checkpoints/        model weights (not in git)
 |---|-------|--------|
 | 0 | Folder structure, requirements, git init, GPU check | done |
 | 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
-| 2 | Keypoint extraction + missing-landmark report | done (signer labels by face clustering, 4 signers) |
+| 2 | Keypoint extraction + missing-landmark report | done (3 signers; official signer ids since 2026-12-15) |
 | 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
 | 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code + Kaggle notebook done; GPU runs pending, see results/phase4_summary.md) |
 | 5 | Our two-hand-aware Conformer | |

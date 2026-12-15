@@ -13,7 +13,7 @@ Pages:
             side. Pick the signer, or press "Confirm" if the label is right.
   Summary   segments and minutes per signer, and counts of manual / auto / unsure.
 
-Every change is saved immediately to data/splits/signer_labels.csv
+Every change is saved immediately to data/splits/signer_labels_clustering.csv
 (columns: uid, video_id, signer, label_source, cluster_id, flagged_reason).
 A label you set or confirm by hand becomes label_source = "manual".
 
@@ -28,7 +28,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image
 
-LABELS_PATH = Path(os.environ.get("SIGNER_LABELS_PATH", "data/splits/signer_labels.csv"))
+LABELS_PATH = Path(os.environ.get("SIGNER_LABELS_PATH", "data/splits/signer_labels_clustering.csv"))
 FRAME_DIR = Path("data/cache/signer_frames")
 EMB_FILE = Path("data/cache/signer_faces/embeddings.npz")
 PER_SEGMENT = Path("results/dataset_summary/per_segment.csv")

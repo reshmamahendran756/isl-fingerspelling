@@ -11,9 +11,12 @@ What this notebook does (one session = at most about 11 hours of training):
 1. finds the 3 uploaded files (private Kaggle dataset): `isl.bundle`, `isl_fs_data.tgz`, `handreader.tgz`
 2. if you attached the output of an earlier run of this notebook: copies its checkpoints back, so
    unfinished runs **resume** and finished ones are skipped
-3. trains **MLP-BiLSTM**: 5 splits (standard, official_signer, signer folds 1-3) × 3 seeds = 15 runs
-4. trains **HandReader-KP**: 1 seed on standard and official_signer = 2 runs
-5. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
+3. measures the time per epoch of our Phase 5 model (2 epochs only, nothing is trained or kept)
+4. trains **MLP-BiLSTM**: 4 splits (standard, signer folds 1-3) × 3 seeds = 12 runs.
+   Fold 3 (test signer_02) holds exactly the same clips as the official signer split, so
+   it is run once and reported as both.
+5. trains **HandReader-KP**: 1 seed on standard and fold 3 (= official_signer) = 2 runs
+6. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
    `/kaggle/working/results_for_laptop.zip`
 
 It stops by itself (between two epochs) before the 12-hour Kaggle limit. Then run it again
@@ -111,7 +114,15 @@ print('torch', torch.__version__, '| GPU:',
 sh('python -m pytest tests -q 2>&1 | tail -3')
 ''')
 md('''
-## MLP-BiLSTM: 5 splits × 3 seeds
+## Phase 5 model: time per epoch on this GPU (2 epochs, nothing is saved)
+''')
+code('''
+if os.path.exists('configs/twohand_conformer.yaml'):
+    sh('python -u -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 '
+       '--time-epochs 2 2>&1 | tee logs/twohand_conformer_timing_kaggle.log | grep -E "epoch|seconds|Error"')
+''')
+md('''
+## MLP-BiLSTM: standard + folds 1-3, 3 seeds each
 Only lines with a new best validation CER, and the run results, are shown; the full log is
 `/kaggle/working/logs/baseline_mlp_kaggle.log`.
 ''')
@@ -122,12 +133,12 @@ if RUN_MLP:
        f'| (grep --line-buffered -E "=====|epoch .*\\\\*|cer_|time limit|Error" || true)')
 ''')
 md('''
-## HandReader-KP: 1 seed, standard + official_signer
+## HandReader-KP: 1 seed, standard + fold 3 (= official_signer)
 ''')
 code('''
 if RUN_HANDREADER and os.path.isdir('baselines/HandReader') and hours_left() > 0.1:
     sh(f'python -u -m src.run_experiments --config configs/handreader_kp.yaml '
-       f'--splits standard official_signer --seeds 0 --hours {hours_left():.2f} 2>&1 '
+       f'--splits standard signer_independent_fold3 --seeds 0 --hours {hours_left():.2f} 2>&1 '
        f'| tee -a logs/handreader_kaggle.log '
        f'| (grep --line-buffered -E "=====|epoch .*\\\\*|cer_|time limit|Error" || true)')
 else:

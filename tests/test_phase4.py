@@ -146,3 +146,43 @@ def test_dataset_letter_labels_flag():
     for i, n in enumerate(batch["x_lens"].tolist()):
         assert (batch["frame_y"][i, n:] == -100).all()               # padding is ignored
         assert (batch["frame_y"][i, :n] != -100).float().mean() > 0.5
+
+
+def test_summarise_reports_fold3_as_official_signer():
+    rows = [{"model": "m", "split": "signer_independent_fold3", "seed": s,
+             "cer_greedy": 0.3, "cer_beam": 0.29} for s in (0, 1, 2)]
+    out = summarise(pd.DataFrame(rows)).set_index(["split", "decoding"])
+    assert out.loc[("official_signer (= fold 3)", "beam"), "cer_mean"] == pytest.approx(0.29)
+
+
+def test_folds_use_official_signer_ids_and_fold3_is_official_signer():
+    import json
+    labels = pd.read_csv("data/splits/signer_labels.csv")
+    assert set(labels["signer"]) == {"signer_00", "signer_01", "signer_02"}
+    f3 = json.load(open("data/splits/signer_independent_fold3.json"))
+    off = json.load(open("data/splits/official_signer.json"))
+    for part in ("train", "val", "test"):
+        assert set(f3[part]) == set(off[part])
+
+
+@OFFICIAL
+def test_frame_loss_off_by_default_and_runs_when_on():
+    """lambda = 0: baseline unchanged (no frame head, same size). lambda > 0: one training
+    pass works and gives a positive frame loss."""
+    from src.data.dataset import ISLFSDataset, make_loader
+    from src.train import setup_frame_loss, train_one_epoch
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "standard", 0)
+    assert setup_frame_loss(cfg) == 0.0 and not cfg["data"]["letter_labels"]
+    base = build_model(cfg["model"], 218, NUM_CLASSES)
+    assert base.frame_out is None
+    assert sum(p.numel() for p in base.parameters()) == 1_712_668      # as in the earlier runs
+
+    cfg["train"]["frame_loss_weight"] = 0.5
+    assert setup_frame_loss(cfg) == 0.5 and cfg["data"]["letter_labels"] and cfg["model"]["frame_head"]
+    torch.manual_seed(0)
+    ds = ISLFSDataset(cfg, "train", augment=True, uids=ISLFSDataset(cfg, "train").uids[:4])
+    model = build_model(cfg["model"], ds.feature_dim, NUM_CLASSES)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    ctc = torch.nn.CTCLoss(blank=0, zero_infinity=True)
+    total, l_ctc, l_frame = train_one_epoch(model, make_loader(ds, 2), opt, ctc, "cpu", 1.0, 0.5)
+    assert l_frame > 0 and total == pytest.approx(l_ctc + 0.5 * l_frame, rel=1e-4)

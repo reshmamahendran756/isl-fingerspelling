@@ -21,7 +21,8 @@ from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 class MLPBiLSTM(nn.Module):
     def __init__(self, in_dim: int, num_classes: int, mlp_dim: int = 256, mlp_layers: int = 2,
-                 lstm_hidden: int = 192, lstm_layers: int = 2, dropout: float = 0.3):
+                 lstm_hidden: int = 192, lstm_layers: int = 2, dropout: float = 0.3,
+                 frame_head: bool = False):
         super().__init__()
         layers, d = [], in_dim
         for _ in range(mlp_layers):
@@ -32,12 +33,21 @@ class MLPBiLSTM(nn.Module):
                             bidirectional=True, dropout=dropout if lstm_layers > 1 else 0.0)
         self.drop = nn.Dropout(dropout)
         self.out = nn.Linear(2 * lstm_hidden, num_classes)
+        # optional second head for the frame-level letter loss (see src/train.py); created
+        # only when used, so the baseline's weights are initialised exactly as before
+        self.frame_out = nn.Linear(2 * lstm_hidden, num_classes) if frame_head else None
 
-    def forward(self, x: torch.Tensor, x_lens: torch.Tensor) -> torch.Tensor:
-        """x (B, T, F), x_lens (B,) -> log-probabilities (B, T, C)."""
+    def forward(self, x: torch.Tensor, x_lens: torch.Tensor, return_frame: bool = False):
+        """x (B, T, F), x_lens (B,) -> CTC log-probabilities (B, T, C).
+        With return_frame=True: (log-probabilities, frame-letter logits (B, T, C))."""
         h = self.mlp(x)
         # "packing" makes the LSTM skip the zero padding at the end of short clips
         packed = pack_padded_sequence(h, x_lens.cpu(), batch_first=True, enforce_sorted=False)
         h, _ = self.lstm(packed)
         h, _ = pad_packed_sequence(h, batch_first=True, total_length=x.shape[1])
-        return self.out(self.drop(h)).log_softmax(dim=-1)
+        h = self.drop(h)
+        lp = self.out(h).log_softmax(dim=-1)
+        if return_frame:
+            assert self.frame_out is not None, "model.frame_head is off"
+            return lp, self.frame_out(h)
+        return lp

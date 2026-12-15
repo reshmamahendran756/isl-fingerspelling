@@ -46,7 +46,7 @@ def main(labels_path: Path, checks_path: Path, per_segment_path: Path, out_dir: 
     # Coverage checks: every segment should have exactly one usable label
     missing = sorted(set(segments["uid"]) - set(labels["uid"]))
     unclear = labels[labels["signer"].isin(["unsure", "unclear"])]
-    lines = ["# Signer statistics (from our manual labels)", "",
+    lines = ["# Signer statistics (official signer ids)", "",
              f"Labels: `{labels_path}`", "",
              table.to_markdown(), "",
              "## Label coverage",

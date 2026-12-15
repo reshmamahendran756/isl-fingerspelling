@@ -12,7 +12,7 @@ scripts/run_background.sh, which writes everything to a log file.
 import argparse
 import time
 
-from src.train import SPLITS, main as train_main, parse_args as train_args
+from src.train import RUN_SPLITS, SPLITS, main as train_main, parse_args as train_args
 
 SEEDS = [0, 1, 2]
 
@@ -20,7 +20,8 @@ SEEDS = [0, 1, 2]
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", required=True)
-    p.add_argument("--splits", nargs="+", default=SPLITS, choices=SPLITS)
+    p.add_argument("--splits", nargs="+", default=RUN_SPLITS, choices=SPLITS,
+                   help="default: standard + folds 1-3 (fold 3 = official_signer)")
     p.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     p.add_argument("--device", default="auto")
     p.add_argument("--threads", type=int, default=0, help="0 = number of physical cores")

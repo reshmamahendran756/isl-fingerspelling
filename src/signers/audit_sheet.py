@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-LABELS = Path("data/splits/signer_labels.csv")
+LABELS = Path("data/splits/signer_labels_clustering.csv")
 FRAME_DIR = Path("data/cache/signer_frames")
 CROP_DIR = Path("data/cache/signer_faces/crops")
 OUT = Path("results/signer_labels/audit_sheet.jpg")

@@ -8,6 +8,10 @@ Writes two files:
                      plus "signer_independent (mean of 3 folds)" rows
   <out>_runs.csv     every single run (so every number can be traced to its run folder)
 
+official_signer: it holds exactly the same segments as signer_independent_fold3 (checked
+in make_splits), so it is not trained separately; its rows are fold 3's rows, labelled
+"official_signer (= fold 3)".
+
 How the signer-independent average is made: for each seed, average the test CER over the
 3 folds; then report mean +- std of those per-seed averages over the seeds. Only seeds
 that have finished all 3 folds count. std is the sample standard deviation (ddof=1).
@@ -55,6 +59,9 @@ def summarise(runs: pd.DataFrame, n_seeds: int = 3) -> pd.DataFrame:
                          "decoding": dec, "n_seeds": len(v), "cer_mean": v.mean(),
                          "cer_std": v.std(ddof=1) if len(v) > 1 else float("nan"),
                          "complete": len(v) >= n_seeds})
+    # the official signer-independent split = fold 3 (same segments)
+    for r in [r for r in rows if r["split"] == "signer_independent_fold3"]:
+        rows.append({**r, "split": "official_signer (= fold 3)"})
     out = pd.DataFrame(rows)
     out["cer_mean_std"] = [f"{m * 100:.1f} ± {s * 100:.1f} %" if s == s else f"{m * 100:.1f} % (1 seed)"
                            for m, s in zip(out["cer_mean"], out["cer_std"])]

@@ -17,7 +17,7 @@ Flags (a segment can have several, joined with ";"):
   far_from_centre in the top 5% of distance to its own cluster centre
   video_split    segments of the same source video fall in different clusters
 
-Writes data/splits/signer_labels.csv with columns
+Writes data/splits/signer_labels_clustering.csv with columns
   uid, video_id, signer, label_source, cluster_id, flagged_reason
 Rows with label_source == "manual" are NEVER changed (signer and source kept;
 only cluster_id / flagged_reason are filled in for information).
@@ -44,7 +44,7 @@ from sklearn.metrics import adjusted_rand_score, silhouette_score
 
 from src.signers.embed_faces import EMB_FILE
 
-LABELS = Path("data/splits/signer_labels.csv")
+LABELS = Path("data/splits/signer_labels_clustering.csv")
 OUT_DIR = Path("results/signer_labels")
 FAR_PERCENTILE = 95          # top 5% distance to centre -> flagged
 THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)

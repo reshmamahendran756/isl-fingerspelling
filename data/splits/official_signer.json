@@ -5,7 +5,6 @@
  "test_signer": [
   "signer_02"
  ],
- "signer_labels": "data/raw/isl_fs_official/signer_split.csv",
  "train": [
   "-CpDPjXeB2c_seg000",
   "-CpDPjXeB2c_seg001",
