@@ -9,6 +9,9 @@
         batch["y"]        (B, L_max) long        label ids (0-padded; 0 is never a label)
         batch["y_lens"]   (B,)  long             real label lengths
         batch["text"], batch["uid"]              lists of strings
+        batch["frame_y"]  (B, T_max) long        only if data.letter_labels is true: one
+                                                 letter id per frame, -100 = no label
+                                                 (see src/data/letter_labels.py)
 
 Caching: cleaning + normalising (swap fix, interpolation, normalisation) is done once for
 all videos and saved in data/cache/preprocessed/isl_fs_<fingerprint>.npz. The
@@ -29,6 +32,7 @@ from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
 from src.data import preprocess
+from src.data import letter_labels
 from src.data.augment import augment_features, augment_keypoints
 from src.data.preprocess import PreprocessConfig, clean_and_normalize, frame_features
 from src.data.text import clean_text, ctc_min_frames, encode
@@ -96,6 +100,14 @@ class ISLFSDataset(Dataset):
         self.labels = {u: encode(texts[u]) for u in self.uids}
         self._features = {}                       # feature cache for the un-augmented case
 
+        # optional frame-level letter labels (off by default; nothing trains on them yet)
+        self.letters = None
+        if cfg["data"].get("letter_labels", False):
+            ann = letter_labels.load_letter_annotations(
+                cfg["data"].get("letter_labels_file", letter_labels.DEFAULT_PATH))
+            self.letters = {u: letter_labels.frame_targets(ann[u], len(self.cache[u][0]))
+                            for u in self.uids}
+
     def __len__(self):
         return len(self.uids)
 
@@ -114,8 +126,12 @@ class ISLFSDataset(Dataset):
             if uid not in self._features:
                 self._features[uid] = frame_features(coords, mask, self.pcfg)
             feats = self._features[uid]
-        return {"x": torch.from_numpy(feats), "mask": torch.from_numpy(mask.astype(bool)),
+        item = {"x": torch.from_numpy(feats), "mask": torch.from_numpy(mask.astype(bool)),
                 "y": torch.tensor(label, dtype=torch.long), "text": self.text[uid], "uid": uid}
+        if self.letters is not None:
+            # the speed augmentation may have changed the number of frames
+            item["frame_y"] = torch.from_numpy(letter_labels.resample_targets(self.letters[uid], len(feats)))
+        return item
 
     @property
     def feature_dim(self) -> int:
@@ -135,8 +151,14 @@ def collate(batch: list[dict]) -> dict:
         x[i, :len(b["x"])] = b["x"]
         mask[i, :len(b["mask"])] = b["mask"]
         y[i, :len(b["y"])] = b["y"]
-    return {"x": x, "x_lens": x_lens, "mask": mask, "y": y, "y_lens": y_lens,
-            "text": [b["text"] for b in batch], "uid": [b["uid"] for b in batch]}
+    out = {"x": x, "x_lens": x_lens, "mask": mask, "y": y, "y_lens": y_lens,
+           "text": [b["text"] for b in batch], "uid": [b["uid"] for b in batch]}
+    if "frame_y" in batch[0]:
+        frame_y = torch.full((B, T), letter_labels.IGNORE, dtype=torch.long)
+        for i, b in enumerate(batch):
+            frame_y[i, :len(b["frame_y"])] = b["frame_y"]
+        out["frame_y"] = frame_y
+    return out
 
 
 def make_loader(ds: ISLFSDataset, batch_size: int = 32, shuffle: bool = False,

@@ -1,0 +1,165 @@
+uid,split,text_old,text_new,clean_old,clean_new,kind,char_edits,has_digit
+vSuU9VmrWsc_seg000,train,amit shah,amitshah,amit shah,amitshah,spaces only,1,False
+vSuU9VmrWsc_seg001,train,anganwadi,anangawdi,anganwadi,anangawdi,letters,3,False
+vSuU9VmrWsc_seg002,train,piyush goyal,piyush goya,piyush goyal,piyush goya,letters,1,False
+0DeD2bZKyU4_seg004,train,perumal periyerum,preumal periyerum,perumal periyerum,preumal periyerum,letters,2,False
+KbkCJ0pvUq4_seg001,train,polar votex,polar vortex,polar votex,polar vortex,letters,1,False
+KbkCJ0pvUq4_seg002,train,pahalgam -13.7,pahalgam-13.7,pahalgam,pahalgam,punctuation only (same after cleaning),0,True
+KbkCJ0pvUq4_seg003,train,srinagar -5.4,srinagar-5.4,srinagar,srinagar,punctuation only (same after cleaning),0,True
+kES_ZNjFKz8_seg001,train,priyanka chopra jonas,priyanka chopra janos,priyanka chopra jonas,priyanka chopra janos,letters,2,False
+UGkKV6BwIsw_seg001,train,jj colony,jjcolon,jj colony,jjcolon,letters,2,False
+UGkKV6BwIsw_seg002,train,basant bhandari,basant bhandri,basant bhandari,basant bhandri,letters,1,False
+Mp-V65vZbuE_seg001,train,smriti irani,smriti iran,smriti irani,smriti iran,letters,1,False
+ib9amTj-jVU_seg003,train,legelela safaris,legelelasafaris,legelela safaris,legelelasafaris,spaces only,1,False
+rPEVSw1X6GE_seg006,train,mayor of south bend,mayorofsbend,mayor of south bend,mayorofsbend,letters,7,False
+rPEVSw1X6GE_seg012,train,bernie sanders,bernie sanderns,bernie sanders,bernie sanderns,letters,1,False
+6P8QhX5Ct_Q_seg001,train,ram nath kovind,ramnathkovind,ram nath kovind,ramnathkovind,spaces only,2,False
+6P8QhX5Ct_Q_seg002,train,rajiv gandhi khel,rajivgandhi,rajiv gandhi khel,rajivgandhi,letters,6,False
+6P8QhX5Ct_Q_seg003,train,award,ratna,award,ratna,letters,5,False
+Hu6vY9QY0kQ_seg000,train,national aviators guild,naviators guild,national aviators guild,naviators guild,letters,8,False
+WNg4vkMnQBQ_seg000,train,mr sarbananda sonowal,mr.sarbananda sonowal,mr sarbananda sonowal,mrsarbananda sonowal,spaces only,1,False
+XIYVemtyOYQ_seg000,train,prakash javadekar,prakash javaedkar,prakash javadekar,prakash javaedkar,letters,2,False
+tdo0OEPW9dE_seg000,train,oxfordshire,oxshire,oxfordshire,oxshire,letters,4,False
+YrNpgpusPJc_seg003,train,atal bihari vajayee,atal bihari vajpayee,atal bihari vajayee,atal bihari vajpayee,letters,1,False
+3bi7KNSxFuQ_seg003,train,bill gate,billgate,bill gate,billgate,spaces only,1,False
+t-S4rdNOga8_seg001,train,ameeta bhatia,ameet bhatia,ameeta bhatia,ameet bhatia,letters,1,False
+uSQlcebMpow_seg001,train,omar abdullah,omkar abdullah,omar abdullah,omkar abdullah,letters,1,False
+0xG_XhIVARk_seg002,train,adil ahmad dar,adilahmad dar,adil ahmad dar,adilahmad dar,spaces only,1,False
+0xG_XhIVARk_seg006,train,k.j.s. dhillon,k.j.s.dhillon,kjs dhillon,kjsdhillon,spaces only,1,False
+RUosVbUE51M_seg001,train,human wall,humanwall,human wall,humanwall,spaces only,1,False
+9T_BEkBowqE_seg001,train,ram vilas paswan,ramvilas paswan,ram vilas paswan,ramvilas paswan,spaces only,1,False
+PX8-5iT2fgU_seg004,train,metuji,metjuii,metuji,metjuii,letters,2,False
+4DhGy83DK_s_seg002,train,s jaishankar,s jaishnankar,s jaishankar,s jaishnankar,letters,1,False
+JodoevpeyaU_seg000,train,arman ali,armanali,arman ali,armanali,spaces only,1,False
+gqgdlJ7ojzE_seg000,train,p chidambaram,p. chidambaram,p chidambaram,p chidambaram,punctuation only (same after cleaning),0,False
+vOayzlLJkLY_seg000,train,kiran bedi,kian bedi,kiran bedi,kian bedi,letters,1,False
+BWxG4I8iGV8_seg000,train,article 370,article370,article,article,punctuation only (same after cleaning),0,True
+gyPNfKmWJwU_seg000,train,amit shah,amitshah,amit shah,amitshah,spaces only,1,False
+X3el5ECZLFc_seg001,train,vidhana soudha,vindhana soudha,vidhana soudha,vindhana soudha,letters,1,False
+X3el5ECZLFc_seg002,train,h.d kumaraswamy,h.d.kumaraswamy,hd kumaraswamy,hdkumaraswamy,spaces only,1,False
+rcrNTVSx04c_seg001,train,grand slam titles (gst),grand slam titles(gst,grand slam titles gst,grand slam titlesgst,spaces only,1,False
+6qEb7tqcFrE_seg002,train,aman vihar,amanvihar,aman vihar,amanvihar,spaces only,1,False
+Zd0XOmUy4EE_seg001,train,abdul lathief jameel mohamed,abdul latheif jameel mohmed,abdul lathief jameel mohamed,abdul latheif jameel mohmed,letters,3,False
+Zd0XOmUy4EE_seg002,train,hd kumaraswamy,hd kumarasmy,hd kumaraswamy,hd kumarasmy,letters,2,False
+Zd0XOmUy4EE_seg003,train,hd deve gowdha,hd.deve gowadha,hd deve gowdha,hddeve gowadha,letters,2,False
+ZVE_KjrY_po_seg000,train,dhyan chand,dhyan chandd,dhyan chand,dhyan chandd,letters,1,False
+jC6VuHNpTLM_seg000,train,boeing 737 max 8,boeing 737 max8,boeing max,boeing max,punctuation only (same after cleaning),0,True
+jC6VuHNpTLM_seg002,train,boeing 737 max 8,boeing 737 max8,boeing max,boeing max,punctuation only (same after cleaning),0,True
+epYVatSd1Ww_seg001,train,zoji la,zojila,zoji la,zojila,spaces only,1,False
+xvZylsg9EpY_seg002,train,bailey banks biddle,bailey banks and biddle,bailey banks biddle,bailey banks and biddle,letters,4,False
+F9qGDEI3Xzk_seg000,train,repo rate,reporate,repo rate,reporate,spaces only,1,False
+FK7alMJX24I_seg000,train,aarey colony,aareycolony,aarey colony,aareycolony,spaces only,1,False
+06RDoDxrCiY_seg001,train,amit shah,amitshah,amit shah,amitshah,spaces only,1,False
+06RDoDxrCiY_seg003,train,akhhilesh yadav,akhilesh yadav,akhhilesh yadav,akhilesh yadav,letters,1,False
+URkrw04pgbw_seg000,train,pawan kumar,pawankumar,pawan kumar,pawankumar,spaces only,1,False
+W_LjNlwlqSI_seg000,train,meghpura-radosan,meghpura radosan,meghpuraradosan,meghpura radosan,spaces only,1,False
+zmmSiKlDOGE_seg000,train,namo tv,namotv,namo tv,namotv,spaces only,1,False
+orOZSAYBP6o_seg000,train,vibhav kothari,vaibhav kothari,vibhav kothari,vaibhav kothari,letters,1,False
+DF4fto_X1Y4_seg002,train,mohd hashim,mohd hasham,mohd hashim,mohd hasham,letters,1,False
+gcsKu4NtYEY_seg001,train,adam savage,adamsavage,adam savage,adamsavage,spaces only,1,False
+h6WQJEyzW8E_seg000,train,swachh bharat,swachh bahart,swachh bharat,swachh bahart,letters,2,False
+Ui3rgxPvSGI_seg001,train,unmanned aerial vechicle,unmanned aerial vehicle,unmanned aerial vechicle,unmanned aerial vehicle,letters,1,False
+Ui3rgxPvSGI_seg005,train,robotics,robotices,robotics,robotices,letters,1,False
+89DRLAodtpQ_seg000,train,kay ivey,kayivey,kay ivey,kayivey,spaces only,1,False
+xJu8zrAqIwI_seg000,train,khalid al-falih,khalid al falih,khalid alfalih,khalid al falih,spaces only,1,False
+iNFfJxWo40g_seg004,train,rejion of murmansk,rejionofmurmansk,rejion of murmansk,rejionofmurmansk,spaces only,2,False
+gIEzQqh6Z_4_seg002,train,goldman sachs,goldmansachs,goldman sachs,goldmansachs,spaces only,1,False
+9ooF4_GPrPY_seg000,train,ashutosh pandey,asuhtosh pandey,ashutosh pandey,asuhtosh pandey,letters,2,False
+PCGHgHT-E0Y_seg000,train,attari,attrai,attari,attrai,letters,2,False
+BA3plSm8PCY_seg000,train,raj sivakumar,rajsivakumar,raj sivakumar,rajsivakumar,spaces only,1,False
+Ego_4gK0zO8_seg001,train,dale steyn,steyn,dale steyn,steyn,letters,5,False
+Ego_4gK0zO8_seg002,train,ab de villiers,abdevilliers,ab de villiers,abdevilliers,spaces only,2,False
+cteY1cGdma8_seg001,train,dr purushotham tahilramani,dr. purushotham tahilramani,dr purushotham tahilramani,dr purushotham tahilramani,punctuation only (same after cleaning),0,False
+7dpgdiIEOJU_seg000,train,bay of bengal,bayofbengal,bay of bengal,bayofbengal,spaces only,2,False
+31xObQbhhFc_seg000,train,peter siddle,peter sidle,peter siddle,peter sidle,letters,1,False
+0-l-i-sK9mc_seg000,train,takshashila arcade,takshashilaarade,takshashila arcade,takshashilaarade,letters,2,False
+0-l-i-sK9mc_seg001,train,deepak sapthaley,deeak sapathley,deepak sapthaley,deeak sapathley,letters,3,False
+56ji-Guul8s_seg000,train,rajiv gandhi,rajivgandhi,rajiv gandhi,rajivgandhi,spaces only,1,False
+GHjHGAQH9AA_seg001,train,peter mukerjea,pter mukerjea,peter mukerjea,pter mukerjea,letters,1,False
+7BvdIDVWPUE_seg001,train,nagaur,naguar,nagaur,naguar,letters,2,False
+6TsqqzGlBSU_seg000,train,data center,datacenter,data center,datacenter,spaces only,1,False
+Ehrz2LHvPZs_seg002,train,vinod rai,vinodrai,vinod rai,vinodrai,spaces only,1,False
+b98HqoIOhio_seg001,train,c. anita,c.anita,c anita,canita,spaces only,1,False
+eyqLkKS5Qkw_seg001,train,bonny island,bonnyisland,bonny island,bonnyisland,spaces only,1,False
+aqvDCv3qhww_seg000,train,global warming,globalwarming,global warming,globalwarming,spaces only,1,False
+kwIaG4pZMDw_seg003,train,amit shah,amitshah,amit shah,amitshah,spaces only,1,False
+kwIaG4pZMDw_seg006,train,rahul gandhi,rahulgandhi,rahul gandhi,rahulgandhi,spaces only,1,False
+9IxGZ0mv3UU_seg001,train,suresh raina,sureshraina,suresh raina,sureshraina,spaces only,1,False
+2PD6WQLA63s_seg000,train,birju salla,birju sala,birju salla,birju sala,letters,1,False
+bgq_A5UEun0_seg001,train,syed mushtaq ali,sayed mushtaq ali,syed mushtaq ali,sayed mushtaq ali,letters,1,False
+dex5L9bKzFc_seg000,train,omung kumar,omungkumar,omung kumar,omungkumar,spaces only,1,False
+_tQy9zQQ7lI_seg003,train,raveesh kumar,raveeshkumar,raveesh kumar,raveeshkumar,spaces only,1,False
+DmB7A2nTLWc_seg002,train,pallav dynasty,palav dynasty,pallav dynasty,palav dynasty,letters,1,False
+LjivcT4ZVQ4_seg003,train,st.sebastian,st.sebatian,stsebastian,stsebatian,letters,1,False
+LjivcT4ZVQ4_seg004,train,cinnamon grand,cinnamongrand,cinnamon grand,cinnamongrand,spaces only,1,False
+LjivcT4ZVQ4_seg007,train,dehiwala zoo,dehiwalazoo,dehiwala zoo,dehiwalazoo,spaces only,1,False
+bQXimeAF4hw_seg000,train,vikram lander,vikramlander,vikram lander,vikramlander,spaces only,1,False
+0Me7LI_VUfI_seg000,train,dutee chand,dutee chnd,dutee chand,dutee chnd,letters,1,False
+vpZocsV63bc_seg003,train,dr kailash,dr.kailash,dr kailash,drkailash,spaces only,1,False
+ZYDuOkkQk5I_seg000,train,risat-2b,risat2b,risatb,risatb,punctuation only (same after cleaning),0,True
+N8aBoRiTBEE_seg001,train,godavri,godavari,godavri,godavari,letters,1,False
+N8aBoRiTBEE_seg002,train,ys jaganmohan,ys jagan mohan,ys jaganmohan,ys jagan mohan,spaces only,1,False
+nq2Tyzfvn_4_seg000,train,sungai nipah,sungainipah,sungai nipah,sungainipah,spaces only,1,False
+9_edQ7-oj5k_seg000,train,port of spain,portof spain,port of spain,portof spain,spaces only,1,False
+CAmZwVMLvCU_seg001,train,gulf of,gulfof,gulf of,gulfof,spaces only,1,False
+jn-Tz3ClP5I_seg001,train,bahadur singh,bahadursingh,bahadur singh,bahadursingh,spaces only,1,False
+jn-Tz3ClP5I_seg003,train,neeraj chopra,neerajchopra,neeraj chopra,neerajchopra,spaces only,1,False
+jn-Tz3ClP5I_seg004,train,manjit singh,manjitsingh,manjit singh,manjitsingh,spaces only,1,False
+lXq2Od5xsHw_seg000,train,dr reema lewis,dr.reema lewis,dr reema lewis,drreema lewis,spaces only,1,False
+6CuGQk0YQqw_seg003,train,emmanuel macron,emmanuelmacron,emmanuel macron,emmanuelmacron,spaces only,1,False
+lSOPHRlnuRs_seg000,train,shariq plasticwala,shariq plasticwal,shariq plasticwala,shariq plasticwal,letters,1,False
+jb38Z85P6H8_seg000,train,j.b. bhoria,j.b.bhoria,jb bhoria,jbbhoria,spaces only,1,False
+KPw4xi3IZ5w_seg002,train,nur-sultan,nursultan,nursultan,nursultan,punctuation only (same after cleaning),0,False
+qA5b27t7YmE_seg005,train,shivpal yadav,shivpalyadav,shivpal yadav,shivpalyadav,spaces only,1,False
+-PhrTpyInGs_seg001,train,vikram,vikam,vikram,vikam,letters,1,False
+Xmm9ZyMy12g_seg005,train,vagi,vagir,vagi,vagir,letters,1,False
+Xmm9ZyMy12g_seg007,train,sindhushastra,sindhushtra,sindhushastra,sindhushtra,letters,2,False
+IsCH1dRobxg_seg000,train,super app,superapp,super app,superapp,spaces only,1,False
+FhSUV03SAw8_seg000,train,i s kundan,is kundan,i s kundan,is kundan,spaces only,1,False
+FhSUV03SAw8_seg004,train,dr arjun chaudhary,dr. arjun chaudhary,dr arjun chaudhary,dr arjun chaudhary,punctuation only (same after cleaning),0,False
+5MaYOJ4Lwe4_seg001,train,m f dastoor,mf dastoor,m f dastoor,mf dastoor,spaces only,1,False
+56gRQKtViMY_seg000,train,lashkar-e-taiba,lashkar-e- taiba,lashkaretaiba,lashkare taiba,spaces only,1,False
+eBj_HUu0CNw_seg000,train,fattah al burhan,fatah al burhan,fattah al burhan,fatah al burhan,letters,1,False
+eBj_HUu0CNw_seg003,train,antonio guterres,antonia guterres,antonio guterres,antonia guterres,letters,1,False
+domxFHfaaVc_seg000,train,sunny deol,sunnydeol,sunny deol,sunnydeol,spaces only,1,False
+domxFHfaaVc_seg006,train,vinod khanna,vinodkhanna,vinod khanna,vinodkhanna,spaces only,1,False
+domxFHfaaVc_seg007,train,ravi kishan,ravikishan,ravi kishan,ravikishan,spaces only,1,False
+domxFHfaaVc_seg009,train,hansraj hans,hansrajhans,hansraj hans,hansrajhans,spaces only,1,False
+domxFHfaaVc_seg010,train,jaya prada,jayaprada,jaya prada,jayaprada,spaces only,1,False
+9Ggh0qEfc04_seg000,train,charmi pasad,charmi prasad,charmi pasad,charmi prasad,letters,1,False
+ZmVd0Mpecgg_seg000,train,risat-2,risat2b,risat,risatb,letters,1,True
+ZmVd0Mpecgg_seg002,train,satish dhawan space,satishdhawan space,satish dhawan space,satishdhawan space,spaces only,1,False
+EGnlaeWpjts_seg000,train,jal shakti abhiyan,jal shaktai abhiyan,jal shakti abhiyan,jal shaktai abhiyan,letters,1,False
+5xr6HCDpex4_seg003,train,vijayawada signhal,vjayawada singhal,vijayawada signhal,vjayawada singhal,letters,3,False
+dS4n6pqY-c4_seg000,train,k chandrashekhar rao,k chandrashekar rao,k chandrashekhar rao,k chandrashekar rao,letters,1,False
+V2BccXsiwBc_seg000,train,manohar parrikar,manoharparrikar,manohar parrikar,manoharparrikar,spaces only,1,False
+3IIsAvCVGa4_seg000,train,deepinder goyal,deepindr goyal,deepinder goyal,deepindr goyal,letters,1,False
+R8D3KBtKboo_seg002,train,saurabh chaudhary,saurabh chaudary,saurabh chaudhary,saurabh chaudary,letters,1,False
+NKorLR3nujw_seg007,train,moon moon sen,moon moonsen,moon moon sen,moon moonsen,spaces only,1,False
+ARE80MIRHhQ_seg000,test,sardar patel,sardar pate,sardar patel,sardar pate,letters,1,False
+aJguVSxT3w0_seg000,test,vg siddhartha,v g siddhartha,vg siddhartha,v g siddhartha,spaces only,1,False
+aJguVSxT3w0_seg001,test,kaula lumpur,klalumpur,kaula lumpur,klalumpur,letters,3,False
+aJguVSxT3w0_seg004,test,hoige bazaar,hoiege bazaar,hoige bazaar,hoiege bazaar,letters,1,False
+6ul9HI4Kx2k_seg000,test,himanta biswa sharma,himanta biswa sarma,himanta biswa sharma,himanta biswa sarma,letters,1,False
+IgSlq2t9dMg_seg001,test,subramian balraj,subramiam balraj,subramian balraj,subramiam balraj,letters,1,False
+eaNUKzchSqQ_seg002,test,arman ali,armanali,arman ali,armanali,spaces only,1,False
+jKDKch-7jg4_seg000,test,rakesh wadhwawan,rakesh wadhawan,rakesh wadhwawan,rakesh wadhawan,letters,1,False
+gaEzTP1yfms_seg000,test,kamal nath,kamalnath,kamal nath,kamalnath,spaces only,1,False
+walDjhbjypo_seg000,test,mp poonam mahajan,mppoonam mahajan,mp poonam mahajan,mppoonam mahajan,spaces only,1,False
+4PoI7IMEJuM_seg002,test,cm pinarayi vijayan,cmpinarayi vijayan,cm pinarayi vijayan,cmpinarayi vijayan,spaces only,1,False
+3WiYRvOPE3o_seg000,test,m. kamalathal,m.kamalathal,m kamalathal,mkamalathal,spaces only,1,False
+wDKzKAMebhg_seg000,test,ramesh pawar,rameshpawar,ramesh pawar,rameshpawar,spaces only,1,False
+vmWSdo1bB0A_seg000,test,chandrayaan 2,chandrayaan2,chandrayaan,chandrayaan,punctuation only (same after cleaning),0,True
+g1oog5E2p1I_seg000,test,ness wadia,nesswadia,ness wadia,nesswadia,spaces only,1,False
+g1oog5E2p1I_seg001,test,nusli wadia,nusliwadia,nusli wadia,nusliwadia,spaces only,1,False
+k4-HKYojujU_seg003,test,jk lone,jklone,jk lone,jklone,spaces only,1,False
+Rh2cC680aK0_seg000,test,the telegraph act,thetelegraphact,the telegraph act,thetelegraphact,spaces only,2,False
+nBnfh2Pb2kw_seg001,test,dr arvind kumar,dr. arvind kumar,dr arvind kumar,dr arvind kumar,punctuation only (same after cleaning),0,False
+78N0PfQqC4U_seg001,test,sunil gavaskar,sunilgavaskar,sunil gavaskar,sunilgavaskar,spaces only,1,False
+_XbnM1OsxxE_seg001,test,will connolly,willconnolly,will connolly,willconnolly,spaces only,1,False
+pZZyeEllm8c_seg000,test,ranjit kumar,ranjitkumar,ranjit kumar,ranjitkumar,spaces only,1,False
+0tAnNTbFYl4_seg001,test,kyrgyzstan,kyrgystan,kyrgyzstan,kyrgystan,letters,1,False
+7G3B_lbpLJI_seg000,test,dr priyanka reddy,dr.priyanka reddy,dr priyanka reddy,drpriyanka reddy,spaces only,1,False
+94pSo75fZrM_seg000,test,chandrasekhar rao,chandrakhar rao,chandrasekhar rao,chandrakhar rao,letters,2,False
+oKljSloEKAU_seg000,test,kamala mills,kamalamills,kamala mills,kamalamills,spaces only,1,False
+1RFhDPEM6UU_seg000,test,pimparipada,pimparpada,pimparipada,pimparpada,letters,1,False

@@ -1,0 +1,8 @@
+# MLP-BiLSTM, exactly the same settings as baseline_mlp.yaml, but run on the laptop CPU.
+# Only the output folders differ, so laptop runs never mix with the GPU (Kaggle/Colab)
+# runs in results/runs/baseline_mlp/. Used as a CPU-vs-GPU sanity check.
+base: configs/baseline_mlp.yaml
+
+out:
+  results_dir: results/runs/baseline_mlp_laptop
+  ckpt_dir: checkpoints/baseline_mlp_laptop

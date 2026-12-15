@@ -3,10 +3,15 @@
 
 data:
   keypoint_dir: data/keypoints/isl_fs
-  annotations: data/raw/isl_fs/fingerspelling_annotations.csv
+  # Decision (2026-12-15): use the authors' UPDATED transcripts (read off their frame-by-
+  # frame letter annotations; 164 of 1,308 differ from the original file). Download:
+  # python -m src.data.download --official-only
+  annotations: data/raw/isl_fs_official/fingerspelling_annotations_updated.csv
   signer_labels: data/splits/signer_labels.csv
-  split_file: data/splits/standard.json      # or signer_independent_fold{1,2,3}.json
+  split_file: data/splits/standard.json      # or official_signer.json / signer_independent_fold{1,2,3}.json
   cache_dir: data/cache/preprocessed
+  letter_labels: false    # true = also load the official frame-level letter labels (batch["frame_y"])
+  letter_labels_file: data/raw/isl_fs_official/letter_annotations.json
 
 preprocess:
   swap_fix: true          # put a hand back on its own side if it sits on the other arm

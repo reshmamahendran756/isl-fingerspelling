@@ -104,3 +104,45 @@ def test_handreader_model_output_shape():
     out = model(torch.randn(2, 30, 54, 3), torch.tensor([30, 20]))
     assert out.shape == (2, 30, NUM_CLASSES)
     assert torch.allclose(out.exp().sum(-1), torch.ones(2, 30), atol=1e-5)
+
+
+# ------------------------------------------------------------ official files (2026-12-15)
+OFFICIAL = pytest.mark.skipif(not __import__("pathlib").Path("data/raw/isl_fs_official").exists(),
+                              reason="run python -m src.data.download --official-only")
+
+
+def test_frame_targets_and_resample():
+    from src.data.letter_labels import IGNORE, frame_targets, resample_targets
+    letters = [{"letter": "a", "start_frame": 0, "end_frame": 2},
+               {"letter": "-", "start_frame": 2, "end_frame": 3},       # not in vocab -> ignore
+               {"letter": "b", "start_frame": 3, "end_frame": 4}]       # last letter keeps frame 4
+    y = frame_targets(letters, 7)
+    assert y.tolist() == [2, 2, IGNORE, 3, 3, IGNORE, IGNORE]
+    assert resample_targets(y, 7) is y
+    assert len(resample_targets(y, 14)) == 14 and resample_targets(y, 14)[0] == 2
+
+
+@OFFICIAL
+def test_official_signer_split_has_no_leak_with_official_ids():
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "official_signer", 0)
+    leak_check(cfg)
+    import json
+    split = json.load(open(cfg["data"]["split_file"]))
+    assert split["test_signer"] == ["signer_02"]
+
+
+@OFFICIAL
+def test_dataset_letter_labels_flag():
+    """Off by default; when on, every frame has a label or IGNORE, also after augmentation."""
+    from src.data.dataset import ISLFSDataset, make_loader
+    cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "standard", 0)
+    assert cfg["data"]["letter_labels"] is False
+    assert "frame_y" not in ISLFSDataset(cfg, "val")[0]
+    cfg["data"]["letter_labels"] = True
+    torch.manual_seed(0)
+    ds = ISLFSDataset(cfg, "train", augment=True)
+    batch = next(iter(make_loader(ds, 4, shuffle=True)))
+    assert batch["frame_y"].shape == batch["x"].shape[:2]
+    for i, n in enumerate(batch["x_lens"].tolist()):
+        assert (batch["frame_y"][i, n:] == -100).all()               # padding is ignored
+        assert (batch["frame_y"][i, :n] != -100).float().mean() > 0.5

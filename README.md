@@ -33,6 +33,8 @@ Open the notebook in `notebooks/` (added in a later phase). It clones this repo,
 ## Data pipeline (run from the repo root, with `.venv` active)
 ```bash
 python -m src.data.download              # 1. ISL-FS videos + csv -> data/raw/isl_fs/ (1.8 GB)
+                                         #    + official csv/json -> data/raw/isl_fs_official/
+python -m src.data.official_compare      #    official files vs ours -> results/official_dataset/summary.md
 python -m src.data.inspect_dataset       # 2. dataset statistics -> results/dataset_summary/
 python -m src.data.make_splits           # 4. standard + leave-one-signer-out splits (with leak check)
 python -m src.data.extract_keypoints     # 5. MediaPipe Holistic keypoints -> data/keypoints/isl_fs/
@@ -52,16 +54,24 @@ Phase 4 (baselines; see `results/phase4_summary.md`):
 ```bash
 # one run (saves last.pt every epoch; --resume continues after a crash or timeout)
 python -m src.train --config configs/baseline_mlp.yaml --split standard --seed 0 --resume
-# all 4 splits x 3 seeds, in the background (survives closing the terminal)
-bash scripts/run_background.sh baseline_mlp --config configs/baseline_mlp.yaml --threads 4
+# all 5 splits x 3 seeds, in the background (survives closing the terminal)
+# (--threads 2 is fastest on this laptop, see results/speed/profile_mlp_bilstm.md;
+#  the default is one thread per physical core)
+bash scripts/run_background.sh baseline_mlp --config configs/baseline_mlp.yaml --threads 2
 tail -f logs/baseline_mlp.log                       # progress (Ctrl+C = stop watching)
 grep "=====" logs/baseline_mlp.log                  # finished runs
 kill $(cat logs/baseline_mlp.pid)                    # stop; the same command later resumes
 python -m src.aggregate_results --runs results/runs/baseline_mlp --model mlp_bilstm   # -> results/baselines.csv
 # HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader
 #   (commit 77d390d), then the same commands with configs/handreader_kp.yaml
-# GPU: bash scripts/pack_for_colab.sh, then notebooks/train_colab.ipynb
+# where does an epoch's time go? -> results/speed/
+python -m src.profile_epoch --config configs/baseline_mlp.yaml --threads 1 2 4 8
+# GPU: bash scripts/pack_for_colab.sh, then notebooks/train_kaggle.ipynb (Kaggle, guide in
+#   results/phase4_summary.md) or notebooks/train_colab.ipynb (Colab)
 ```
+Splits: `standard`, `official_signer` (the authors' signer-independent split),
+`signer_independent_fold1-3` (ours, leave-one-signer-out). Optional frame-level letter labels:
+`data.letter_labels: true` in a config (off by default).
 Run outputs: `results/runs/<model>/<split>/seed<k>/` (log.csv, metrics.json,
 predictions.csv, config.yaml, run_info.json); weights in `checkpoints/` (not in git).
 
@@ -106,7 +116,7 @@ checkpoints/        model weights (not in git)
 | 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
 | 2 | Keypoint extraction + missing-landmark report | done (signer labels by face clustering, 4 signers) |
 | 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
-| 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code done; training runs pending, see results/phase4_summary.md) |
+| 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code + Kaggle notebook done; GPU runs pending, see results/phase4_summary.md) |
 | 5 | Our two-hand-aware Conformer | |
 | 6 | Ablations | |
 | 7 | Recording app for volunteers | |
@@ -116,7 +126,8 @@ checkpoints/        model weights (not in git)
 
 ## Data and licence
 ISL-FS ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/),
-Hugging Face `salik2610/ISL-Fingerspelling`) is licensed **CC BY-NC 4.0**: research
+Hugging Face `salik2610/ISL-Fingerspelling`; the authors' own copy with updated transcripts,
+signer split and letter boundaries: `kirandevraj/ISL-Fingerspelling`) is licensed **CC BY-NC 4.0**: research
 use only. Raw videos are never committed to this repo.
 
 ## Metric

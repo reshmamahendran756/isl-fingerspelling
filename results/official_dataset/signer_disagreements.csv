@@ -1,0 +1,10 @@
+uid,signer_ours,signer_official,split,match
+jm3Yzwi_Csw_seg000,S2,signer_02,test,S3
+jm3Yzwi_Csw_seg001,S2,signer_02,test,S3
+mImfkNz3pP8_seg000,S4,signer_00,train,S1
+mImfkNz3pP8_seg001,S4,signer_00,train,S1
+mImfkNz3pP8_seg002,S4,signer_00,train,S1
+mImfkNz3pP8_seg003,S4,signer_00,train,S1
+hLBwwBac2lk_seg000,S4,signer_00,train,S1
+hLBwwBac2lk_seg001,S4,signer_00,train,S1
+hLBwwBac2lk_seg002,S4,signer_00,train,S1

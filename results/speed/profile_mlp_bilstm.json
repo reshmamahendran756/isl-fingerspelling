@@ -1,0 +1,89 @@
+{
+ "config": "configs/baseline_mlp.yaml",
+ "split": "standard",
+ "physical_cores": 8,
+ "git": {
+  "commit": "ec088da4f4c5eb9425df55bd26b874fe6c249571",
+  "uncommitted_changes": true
+ },
+ "runs": [
+  {
+   "threads": 1,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 0.94,
+   "seconds_train": 92.54,
+   "seconds_val_model": 0.87,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.55,
+   "seconds_epoch_as_trained": 94.4,
+   "seconds_epoch_if_beam_every_epoch": 102.9
+  },
+  {
+   "threads": 2,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 1.12,
+   "seconds_train": 71.53,
+   "seconds_val_model": 0.68,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.57,
+   "seconds_epoch_as_trained": 73.3,
+   "seconds_epoch_if_beam_every_epoch": 81.9
+  },
+  {
+   "threads": 3,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 1.58,
+   "seconds_train": 80.77,
+   "seconds_val_model": 0.85,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.32,
+   "seconds_epoch_as_trained": 83.2,
+   "seconds_epoch_if_beam_every_epoch": 91.6
+  },
+  {
+   "threads": 4,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 1.95,
+   "seconds_train": 79.56,
+   "seconds_val_model": 0.69,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.31,
+   "seconds_epoch_as_trained": 82.2,
+   "seconds_epoch_if_beam_every_epoch": 90.5
+  },
+  {
+   "threads": 6,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 2.19,
+   "seconds_train": 106.69,
+   "seconds_val_model": 1.1,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.28,
+   "seconds_epoch_as_trained": 110.0,
+   "seconds_epoch_if_beam_every_epoch": 118.3
+  },
+  {
+   "threads": 8,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 2.41,
+   "seconds_train": 151.02,
+   "seconds_val_model": 1.08,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.24,
+   "seconds_epoch_as_trained": 154.6,
+   "seconds_epoch_if_beam_every_epoch": 162.8
+  }
+ ]
+}

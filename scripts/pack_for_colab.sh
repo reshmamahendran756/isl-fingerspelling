@@ -1,21 +1,42 @@
 #!/usr/bin/env bash
-# Pack what Colab / Kaggle needs into colab_upload/ (not in git). Upload the two files to
-# Google Drive, folder MyDrive/isl-fingerspelling/ (or as a Kaggle dataset).
+# Pack what Colab / Kaggle needs into colab_upload/ (not in git). Upload the three files to
+# Google Drive, folder MyDrive/isl-fingerspelling/ (Colab), or as ONE private Kaggle
+# dataset (Kaggle; see notebooks/train_kaggle.ipynb).
 #
 #   bash scripts/pack_for_colab.sh
 #
 #   isl.bundle             the whole git repo in one file (commit hashes are kept, so
 #                          every run still logs the exact code version). COMMIT FIRST.
-#   isl_fs_keypoints.tgz   our MediaPipe keypoints (~80 MB) + the ISL-FS text annotations.
-#                          No videos. ISL-FS is CC BY-NC 4.0: keep this in your private
-#                          Drive, do not share it publicly.
+#   isl_fs_data.tgz        our MediaPipe keypoints (~80 MB) + the ISL-FS text annotations,
+#                          including the official files the training uses (updated
+#                          transcripts, signer split, letter annotations). No videos.
+#                          ISL-FS is CC BY-NC 4.0: keep this PRIVATE, never share it publicly.
+#   handreader.tgz         the HandReader code (Apache-2.0) at the tested commit, so the
+#                          notebook needs no internet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "WARNING: uncommitted changes; they are NOT in the bundle. Commit first."
 fi
+for f in data/raw/isl_fs_official/fingerspelling_annotations_updated.csv \
+         data/raw/isl_fs_official/signer_split.csv data/raw/isl_fs_official/letter_annotations.json; do
+  [ -f "$f" ] || { echo "missing $f: run  python -m src.data.download --official-only"; exit 1; }
+done
 mkdir -p colab_upload
+rm -f colab_upload/isl_fs_keypoints.tgz          # old name (before 2026-12-15)
 git bundle create colab_upload/isl.bundle --all
-tar -czf colab_upload/isl_fs_keypoints.tgz data/keypoints/isl_fs data/raw/isl_fs/fingerspelling_annotations.csv
+tar -czf colab_upload/isl_fs_data.tgz data/keypoints/isl_fs \
+    data/raw/isl_fs/fingerspelling_annotations.csv data/raw/isl_fs/split_info.csv \
+    data/raw/isl_fs_official/fingerspelling_annotations_updated.csv \
+    data/raw/isl_fs_official/fingerspelling_annotations.csv \
+    data/raw/isl_fs_official/split_info.csv data/raw/isl_fs_official/signer_split.csv \
+    data/raw/isl_fs_official/letter_annotations.json
+if [ -d baselines/HandReader ]; then
+  [ "$(git -C baselines/HandReader rev-parse --short HEAD)" = "77d390d" ] || \
+    echo "WARNING: baselines/HandReader is not at commit 77d390d"
+  tar -czf colab_upload/handreader.tgz --exclude=__pycache__ --exclude=.git baselines/HandReader
+else
+  echo "baselines/HandReader not found: HandReader-KP will not run (see README)"
+fi
 ls -lh colab_upload/
 echo "commit in bundle: $(git rev-parse --short HEAD)"

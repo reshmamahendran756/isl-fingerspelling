@@ -8,6 +8,12 @@ Splits (each is a json file listing segment uids):
       Leave-one-signer-out: test = every segment of one signer, train + val = the
       other signers (val = ~10% of their source videos). Needs our manual labels in
       data/splits/signer_labels.csv. Segments labelled "unclear"/"unsure" are left out.
+  official_signer.json
+      The authors' signer-independent split (signer_split.csv from the ICPR 2026 paper,
+      train = signer_00 + signer_01, test = signer_02). Val = ~10% of its TRAIN source
+      videos. Leak-checked with THEIR signer ids (the json names the file in
+      "signer_labels"). Needs data/raw/isl_fs_official/ (python -m src.data.download
+      --official-only).
 
 Why split by SOURCE VIDEO: segments cut from the same news video share the same
 person, clothes, lighting and background. If one segment is in train and another in
@@ -28,6 +34,11 @@ import pandas as pd
 from src.data.text import has_digit
 
 RAW_DIR = Path("data/raw/isl_fs")
+OFFICIAL_DIR = Path("data/raw/isl_fs_official")
+# Decision (2026-12-15): the updated transcripts are used from now on. They mark the same
+# 11 segments as containing digits, so the splits are unchanged.
+ANNOTATIONS = OFFICIAL_DIR / "fingerspelling_annotations_updated.csv"
+OFFICIAL_SIGNERS = OFFICIAL_DIR / "signer_split.csv"
 SPLIT_DIR = Path("data/splits")
 DROPPED_LOG = Path("results/dataset_summary/dropped_digits.txt")
 VAL_FRACTION = 0.10
@@ -40,12 +51,13 @@ FOLD_TEST_SIGNERS = ["S1", "S2", "S3"]
 PER_SEGMENT = Path("results/dataset_summary/per_segment.csv")
 
 
-def load_segments(raw_dir: Path = RAW_DIR, drop_digits: bool = True) -> pd.DataFrame:
+def load_segments(raw_dir: Path = RAW_DIR, drop_digits: bool = True,
+                  annotations: Path = ANNOTATIONS) -> pd.DataFrame:
     """uid, video_id and official split for every segment.
 
     Segments whose text contains a digit are removed (see text.has_digit).
     """
-    ann = pd.read_csv(raw_dir / "fingerspelling_annotations.csv")
+    ann = pd.read_csv(annotations)
     if drop_digits:
         ann = ann[~ann["text"].map(has_digit)]
     split = pd.read_csv(raw_dir / "split_info.csv")
@@ -130,6 +142,28 @@ def make_signer_folds(segments: pd.DataFrame, labels: pd.DataFrame) -> list[dict
     return folds
 
 
+def make_official_signer(segments: pd.DataFrame, official: pd.DataFrame) -> dict:
+    """The authors' signer-independent split; val = ~10% of its train source videos."""
+    df = segments.merge(official[["uid", "signer", "split"]].rename(columns={"split": "signer_split"}),
+                        on="uid", how="inner")
+    assert len(df) == len(segments), "some segments are missing from signer_split.csv"
+    train_seg = df[df["signer_split"] == "train"]
+    test_seg = df[df["signer_split"] == "test"]
+    train_videos, val_videos = split_videos(train_seg["video_id"], VAL_FRACTION, SEED)
+    val_set = set(val_videos)
+    return {
+        "name": "official_signer",
+        "description": "Official ISL-FS signer-independent split (signer_split.csv, ICPR 2026); "
+                       "val = ~10% of its train source videos",
+        "seed": SEED,
+        "test_signer": sorted(set(test_seg["signer"])),
+        "signer_labels": str(OFFICIAL_SIGNERS),     # leak check uses THEIR signer ids
+        "train": sorted(train_seg.loc[~train_seg["video_id"].isin(val_set), "uid"]),
+        "val": sorted(train_seg.loc[train_seg["video_id"].isin(val_set), "uid"]),
+        "test": sorted(test_seg["uid"]),
+    }
+
+
 def describe(split: dict, segments: pd.DataFrame, signers: dict | None = None) -> str:
     """One line per part: segments, source videos, minutes (and signers if known)."""
     video_of = dict(zip(segments["uid"], segments["video_id"]))
@@ -155,6 +189,7 @@ def main(labels_path: Path, out_dir: Path) -> None:
 
     # Log the segments dropped because their text contains digits
     everything = load_segments(drop_digits=False)
+    assert len(everything) == 1308, f"expected 1,308 segments, found {len(everything)}"
     dropped = everything[~everything["uid"].isin(segments["uid"])]
     DROPPED_LOG.parent.mkdir(parents=True, exist_ok=True)
     DROPPED_LOG.write_text("# uid\ttext\tofficial_split  (dropped: text contains digits)\n" + "".join(
@@ -165,6 +200,13 @@ def main(labels_path: Path, out_dir: Path) -> None:
     check_no_leak(std, segments)
     (out_dir / "standard.json").write_text(json.dumps(std, indent=1))
     print("leak check passed ->", describe(std, segments))
+
+    official = pd.read_csv(OFFICIAL_SIGNERS)
+    off = make_official_signer(segments, official)
+    off_signers = dict(zip(official["uid"], official["signer"]))
+    check_no_leak(off, segments, off_signers)
+    (out_dir / "official_signer.json").write_text(json.dumps(off, indent=1))
+    print("leak check passed ->", describe(off, segments, off_signers))
 
     if not labels_path.exists():
         print(f"No signer labels at {labels_path}: signer-independent folds NOT created.")

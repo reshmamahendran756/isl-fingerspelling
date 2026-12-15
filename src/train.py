@@ -5,8 +5,8 @@ Usage (from the repo root):
     python -m src.train ... --resume           # continue from last.pt after a crash / timeout
     python -m src.train ... --time-epochs 2    # only time 2 epochs (no files kept), for estimates
 
-Splits: standard, signer_independent_fold1, signer_independent_fold2, signer_independent_fold3
-(the json files in data/splits/).
+Splits: standard, official_signer, signer_independent_fold1, signer_independent_fold2,
+signer_independent_fold3 (the json files in data/splits/).
 
 What happens:
   1. Leak check: train, val and test must share no segment, no source video, and (for
@@ -37,11 +37,12 @@ from src.data.text import BLANK, NUM_CLASSES
 from src.evaluate import predict, scores
 from src.models import build_model
 from src.utils.config import load_config
+from src.utils.cpu import physical_cores
 from src.utils.run_log import git_info, save_run_info
 from src.utils.seed import set_seed
 
-SPLITS = ["standard", "signer_independent_fold1", "signer_independent_fold2",
-          "signer_independent_fold3"]
+SPLITS = ["standard", "official_signer", "signer_independent_fold1",
+          "signer_independent_fold2", "signer_independent_fold3"]
 
 
 def setup_run(cfg: dict, split: str, seed: int) -> dict:
@@ -61,9 +62,14 @@ def leak_check(cfg: dict) -> None:
     for key in ("keypoint_dir", "split_file", "annotations"):
         assert "realworld" not in cfg["data"][key], f"data/realworld is test only ({key})"
     split = json.load(open(cfg["data"]["split_file"]))
-    labels = pd.read_csv(cfg["data"]["signer_labels"])
-    signers = dict(zip(labels["uid"], labels["signer"])) if "test_signer" in split else None
-    check_no_leak(split, labels, signers)
+    # the segment -> source video table always comes from our labels file (it has every uid)
+    segments = pd.read_csv(cfg["data"]["signer_labels"])
+    signers = None
+    if "test_signer" in split:
+        # our folds use our signer ids; official_signer names its own file (the authors' ids)
+        labels = pd.read_csv(split.get("signer_labels", cfg["data"]["signer_labels"]))
+        signers = dict(zip(labels["uid"], labels["signer"]))
+    check_no_leak(split, segments, signers)
 
 
 def make_datasets(cfg: dict):
@@ -131,7 +137,9 @@ def train_one_epoch(model, loader, opt, ctc, device, grad_clip) -> float:
     return total / n
 
 
-def main(args) -> None:
+def main(args) -> bool:
+    """Train + test one run. Returns True if the run is finished, False if it stopped at
+    the --deadline (resume later)."""
     cfg = setup_run(load_config(args.config), args.split, args.seed)
     tc = cfg["train"]
     if args.max_epochs:
@@ -139,9 +147,10 @@ def main(args) -> None:
     res_dir, ckpt_dir = Path(cfg["run"]["results_dir"]), Path(cfg["run"]["ckpt_dir"])
     if (res_dir / "metrics.json").exists() and not args.time_epochs:
         print(f"already finished: {res_dir}/metrics.json (delete it to run again)")
-        return
-    if args.threads:
-        torch.set_num_threads(args.threads)
+        return True
+    # default: one thread per physical core. On this laptop's hybrid CPU fewer is faster
+    # (see results/speed/profile_mlp_bilstm.md), so the laptop runs use --threads 2.
+    torch.set_num_threads(args.threads or physical_cores())
     device = get_device(args.device)
     git_at_start = git_info()               # the code that actually runs (logged in run_info.json)
     leak_check(cfg)
@@ -180,6 +189,12 @@ def main(args) -> None:
         return state["epoch"] < tc.get("min_epochs", 0) or state["bad_epochs"] < tc["patience"]
 
     while keep_going():
+        if args.deadline and time.time() > args.deadline:
+            # time limit (Kaggle/Colab sessions end after a few hours): last.pt is already
+            # saved, so the same command with --resume continues from here
+            print(f"time limit reached after epoch {state['epoch']}: stopping; run again to resume",
+                  flush=True)
+            return False
         epoch = state["epoch"] + 1
         t0 = time.time()
         # a new shuffle order each epoch, fixed by (seed, epoch): also right after a resume
@@ -232,6 +247,7 @@ def main(args) -> None:
     save_run_info(res_dir, cfg, metrics, git=git_at_start)
     json.dump(metrics, open(res_dir / "metrics.json", "w"), indent=1)   # written last = "finished"
     print(json.dumps(metrics, indent=1))
+    return True
 
 
 def parse_args(argv=None):
@@ -241,7 +257,10 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--resume", action="store_true", help="continue from last.pt if it exists")
     p.add_argument("--device", default="auto", help="auto, cpu or cuda")
-    p.add_argument("--threads", type=int, default=0, help="CPU threads for torch (0 = default)")
+    p.add_argument("--threads", type=int, default=0,
+                   help="CPU threads for torch (0 = number of physical cores)")
+    p.add_argument("--deadline", type=float, default=0,
+                   help="unix time; stop cleanly (between epochs) after it. 0 = no limit")
     p.add_argument("--max-epochs", type=int, default=0, help="override train.max_epochs")
     p.add_argument("--time-epochs", type=int, default=0,
                    help="only run this many epochs to measure the time; saves nothing")
