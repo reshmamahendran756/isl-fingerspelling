@@ -1,0 +1,37 @@
+{
+ "config": "configs/twohand_conformer.yaml",
+ "split": "standard",
+ "physical_cores": 8,
+ "git": {
+  "commit": "ed7fde4f792058113f6fa9fc52bba76b891bee04",
+  "uncommitted_changes": true
+ },
+ "runs": [
+  {
+   "threads": 2,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 2.25,
+   "seconds_train": 91.54,
+   "seconds_val_model": 1.85,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.1,
+   "seconds_epoch_as_trained": 95.8,
+   "seconds_epoch_if_beam_every_epoch": 103.9
+  },
+  {
+   "threads": 8,
+   "device": "cpu",
+   "n_train": 994,
+   "n_val": 101,
+   "seconds_data": 3.84,
+   "seconds_train": 134.11,
+   "seconds_val_model": 2.13,
+   "seconds_val_greedy": 0.0,
+   "seconds_val_beam": 8.28,
+   "seconds_epoch_as_trained": 140.3,
+   "seconds_epoch_if_beam_every_epoch": 148.5
+  }
+ ]
+}

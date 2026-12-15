@@ -74,6 +74,16 @@ Splits: `standard`, `signer_independent_fold1-3` (leave-one-signer-out with the 
 signer ids signer_00/01/02); `official_signer` (the authors' signer-independent split) holds
 the same segments as fold 3, so it is not trained separately. Optional frame-level letter labels:
 `data.letter_labels: true` in a config (off by default).
+Phase 5 (our model; see `results/phase5_summary.md`):
+```bash
+python -m pytest tests/test_phase5.py -q                              # feature groups + model checks
+python -m src.overfit_test --config configs/overfit_twohand.yaml      # must reach CER 0
+python -m src.overfit_test --config configs/overfit_twohand_frameloss.yaml
+python -m src.count_flops --configs configs/baseline_mlp.yaml configs/twohand_conformer.yaml
+python -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 --resume  # NOT run yet
+```
+Every part of the model is switched in `configs/twohand_conformer.yaml` (table at its top).
+Optional frame-level letter loss: `train.frame_loss_weight` (lambda, default 0).
 Run outputs: `results/runs/<model>/<split>/seed<k>/` (log.csv, metrics.json,
 predictions.csv, config.yaml, run_info.json); weights in `checkpoints/` (not in git).
 
@@ -119,7 +129,7 @@ checkpoints/        model weights (not in git)
 | 2 | Keypoint extraction + missing-landmark report | done (3 signers; official signer ids since 2026-12-15) |
 | 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
 | 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code + Kaggle notebook done; GPU runs pending, see results/phase4_summary.md) |
-| 5 | Our two-hand-aware Conformer | |
+| 5 | Our two-hand-aware Conformer | in progress (model + overfit test done; full training not started, see results/phase5_summary.md) |
 | 6 | Ablations | |
 | 7 | Recording app for volunteers | |
 | 8 | Real-world evaluation + error analysis | |

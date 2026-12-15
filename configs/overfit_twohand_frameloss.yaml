@@ -1,0 +1,8 @@
+# Same overfit test, with the frame-level letter loss switched on (checks that code path).
+base: configs/overfit_twohand.yaml
+
+train:
+  frame_loss_weight: 0.5
+
+overfit:
+  out_dir: results/overfit_twohand_frameloss

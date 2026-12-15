@@ -69,3 +69,7 @@ beginners in DL research.
   training code. We use public resources only (no emails to authors).
 - Training plan: MLP-BiLSTM standard + folds 1-3 x 3 seeds (12 runs); HandReader-KP 1 seed
   on standard + fold 3 (= official_signer). GPU via notebooks/train_kaggle.ipynb or train_colab.ipynb.
+- Frame-level loss: loss = CTC + lambda * frame cross-entropy (`train.frame_loss_weight`,
+  default 0). NOT used in the baseline runs.
+- Laptop background run stopped; Kaggle does all runs. Phase 5 started (model +
+  overfit test + time estimate only; full training waits for the users' OK).

@@ -1,0 +1,15 @@
+# Overfit test for our Phase 5 model: can the two-hand Conformer memorise 10 training clips?
+# Same 10 clips as configs/overfit.yaml (standard train split, seed 0). No augmentation and
+# no dropout on purpose: this checks the model + pipeline, not generalisation.
+base: configs/twohand_conformer.yaml
+
+model:
+  dropout: 0.0
+
+overfit:
+  model: config        # use the model from `model:` above (not the tiny BiGRU)
+  n_samples: 10
+  max_steps: 2000
+  lr: 0.001
+  eval_every: 25
+  out_dir: results/overfit_twohand

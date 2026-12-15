@@ -1,0 +1,61 @@
+# Our model (Phase 5): two-hand-aware Conformer + CTC. Everything ON here; each switch can
+# be turned off in an ablation config (Phase 6) that starts with
+#   base: configs/twohand_conformer.yaml
+# and lists only what it changes.
+#
+#   switch                         where                              what it does
+#   normalisation                  preprocess.normalize               shoulder centre / shoulder width
+#   two-hand features              preprocess.two_hand_features       wrist + fingertip distances between hands
+#   hand-swap fix                  preprocess.swap_fix                put a hand back on its own arm
+#   gap interpolation              preprocess.interpolate (max_gap)   fill short missing-hand gaps
+#   missing-hand mask/token        model.missing_hand_token           learned "hand missing" vector
+#   hand dropout                   augment.hand_dropout.p             hide a hand for 5-15 frames in training
+#   frame loss                     train.frame_loss_weight            CTC + lambda * frame letter loss (0 = off)
+#   per-part embedding             model.part_embedding               embed hands / pose / two-hand feats separately
+#   shared hand encoder            model.shared_hand_encoder          both hands share one embedding network
+base: configs/base.yaml
+
+preprocess:            # all ON (same as base.yaml, listed for clarity)
+  swap_fix: true
+  interpolate: true
+  max_gap: 5
+  normalize: true
+  two_hand_features: true
+  velocity: true
+
+augment:
+  hand_dropout: {p: 0.3, min_len: 5, max_len: 15, p_right: 0.75}   # ON
+
+model:
+  name: twohand_conformer
+  d_model: 192
+  n_layers: 4
+  n_heads: 4
+  ff_mult: 2
+  conv_kernel: 15         # frames seen by the convolution (one letter is ~8.5 frames on average)
+  dropout: 0.2
+  part_dim: 128           # size of each body-part embedding
+  part_embedding: true
+  shared_hand_encoder: true
+  missing_hand_token: true
+
+train:
+  frame_loss_weight: 0.0  # lambda; 0 = off. Decide in Phase 5/6 (e.g. 0.5) after the first runs
+  batch_size: 32
+  lr: 0.0005
+  warmup_epochs: 5
+  weight_decay: 0.01
+  grad_clip: 1.0
+  max_epochs: 200
+  patience: 25
+  min_epochs: 30
+  lr_patience: 8
+  lr_factor: 0.5
+  num_workers: 0
+  beam_width: 10
+
+out:
+  results_dir: results/runs/twohand_conformer
+  ckpt_dir: checkpoints/twohand_conformer
+
+seed: 0

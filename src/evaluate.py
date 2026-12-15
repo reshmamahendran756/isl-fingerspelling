@@ -64,7 +64,7 @@ def main(run_dir: str) -> None:
     cfg = yaml.safe_load(open(run / "config.yaml"))
     ckpt = Path(cfg["run"]["ckpt_dir"]) / "best.pt"
     _, _, test = make_datasets(cfg)
-    model = build_model(cfg["model"], test.feature_dim, NUM_CLASSES)
+    model = build_model(cfg["model"], test.feature_dim, NUM_CLASSES, cfg["preprocess"])
     model.load_state_dict(torch.load(ckpt, map_location="cpu")["model"])
     bs = cfg["train"].get("eval_batch_size", cfg["train"]["batch_size"])
     pred = predict(model, make_loader(test, bs),

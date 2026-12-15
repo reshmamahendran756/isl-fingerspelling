@@ -1,0 +1,33 @@
+{
+ "git": {
+  "commit": "ed7fde4f792058113f6fa9fc52bba76b891bee04",
+  "uncommitted_changes": true
+ },
+ "t4_peak_fp32": 8100000000000.0,
+ "utilisation": [
+  0.1,
+  0.3
+ ],
+ "rows": [
+  {
+   "config": "configs/baseline_mlp.yaml",
+   "model": "mlp_bilstm",
+   "params": 1712668,
+   "train_flops": 1020964739072,
+   "val_flops": 35192266752,
+   "epoch_tflop": 1.056,
+   "t4_seconds_at_30pct": 0.43,
+   "t4_seconds_at_10pct": 1.3
+  },
+  {
+   "config": "configs/twohand_conformer.yaml",
+   "model": "twohand_conformer",
+   "params": 2420828,
+   "train_flops": 4014046172672,
+   "val_flops": 75109478400,
+   "epoch_tflop": 4.089,
+   "t4_seconds_at_30pct": 1.68,
+   "t4_seconds_at_10pct": 5.05
+  }
+ ]
+}

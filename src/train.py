@@ -189,7 +189,7 @@ def main(args) -> bool:
     train_ds, val_ds, test_ds = make_datasets(cfg)
     eval_bs = tc.get("eval_batch_size", tc["batch_size"])
     val_loader = make_loader(val_ds, eval_bs)
-    model = build_model(cfg["model"], train_ds.feature_dim, NUM_CLASSES).to(device)
+    model = build_model(cfg["model"], train_ds.feature_dim, NUM_CLASSES, cfg["preprocess"]).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=tc["lr"], weight_decay=tc["weight_decay"])
     sched = make_scheduler(opt, tc)
     ctc = torch.nn.CTCLoss(blank=BLANK, zero_infinity=True, reduction=tc.get("ctc_reduction", "mean"))
@@ -228,6 +228,12 @@ def main(args) -> bool:
         epoch = state["epoch"] + 1
         t0 = time.time()
         # a new shuffle order each epoch, fixed by (seed, epoch): also right after a resume
+        # optional warm-up: the learning rate grows linearly over the first epochs (attention
+        # models are unstable with a full-size step at the very start). Computed from the
+        # epoch number, so it is also right after a resume.
+        if epoch <= tc.get("warmup_epochs", 0):
+            for g in opt.param_groups:
+                g["lr"] = tc["lr"] * epoch / tc["warmup_epochs"]
         loader = make_loader(train_ds, tc["batch_size"], shuffle=True,
                              num_workers=tc["num_workers"], seed=args.seed * 10_000 + epoch)
         loss, loss_ctc, loss_frame = train_one_epoch(model, loader, opt, ctc, device,

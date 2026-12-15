@@ -35,7 +35,7 @@ def profile(cfg: dict, threads: int, device: str) -> dict:
     set_seed(0)
     tc = cfg["train"]
     train_ds, val_ds, _ = make_datasets(cfg)
-    model = build_model(cfg["model"], train_ds.feature_dim, NUM_CLASSES).to(device)
+    model = build_model(cfg["model"], train_ds.feature_dim, NUM_CLASSES, cfg["preprocess"]).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=tc["lr"], weight_decay=tc["weight_decay"])
     ctc = torch.nn.CTCLoss(blank=BLANK, zero_infinity=True)
     t = {"data": 0.0, "train": 0.0, "val_model": 0.0, "val_greedy": 0.0, "val_beam": 0.0}
