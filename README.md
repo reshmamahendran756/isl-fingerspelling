@@ -133,8 +133,26 @@ checkpoints/        model weights (not in git)
 | 6 | Ablations | |
 | 7 | Recording app for volunteers | |
 | 8 | Real-world evaluation + error analysis | |
-| 9 | Streamlit demo app | |
+| 9 | Demo app (two-way conversation) | first version 2026-12-17: FastAPI + WebSockets web app instead of Streamlit (see below, DEMO.md) |
 | 10 | Paper tables and figures | |
+
+## Two-way demo app (`app/`, see DEMO.md)
+```bash
+bash scripts/run_demo.sh          # starts the server in the background -> http://localhost:8000 (Chrome)
+bash scripts/run_demo.sh stop     # stop;  log: logs/demo_server.log
+python -m pytest tests/test_demo_unit.py -q      # fast unit tests (state machine, VAD, names)
+python -m pytest tests/test_demo_e2e.py -v       # real browser tests (Playwright, fake camera/mic)
+bash scripts/test_offline.sh                     # the same with no network at all
+python -m src.infer --n 10                       # model on 10 test videos (MediaPipe on the mp4)
+python -m tools.live_sim --n 20                  # effect of the live frame rate on CER
+```
+Signer side: webcam → MediaPipe Holistic (same settings, same 54 points, same preprocessing as
+training: `src/infer.py` imports the training code) → recording starts when a hand is raised
+above the elbow, stops when the hands drop / stay still → resampled to 30 fps → model + beam
+search → text, spoken aloud. Speaker side: microphone → webrtcvad → faster-whisper (base,
+int8) → live captions. Settings in `configs/demo.yaml` (every extra has a feature flag).
+The demo model is a single-seed MLP-BiLSTM laptop run (`models/`, not committed); it is a
+demo, not a paper result.
 
 ## Data and licence
 ISL-FS ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/),
