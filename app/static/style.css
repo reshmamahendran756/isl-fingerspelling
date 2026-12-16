@@ -79,7 +79,7 @@ body {
 .msg .meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .msg .suggest { margin-top: 6px; font-size: 14px; }
 .msg .suggest button { margin-left: 6px; }
-.letter { display: inline-block; opacity: 0; animation: pop .25s forwards; }
+.letter { display: inline-block; white-space: pre; opacity: 0; animation: pop .25s forwards; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.8); } to { opacity: 1; transform: none; } }
 
 .caption-bar { background: #000; color: #fff; padding: 12px 20px; min-height: calc(var(--caption-size) * 1.9);

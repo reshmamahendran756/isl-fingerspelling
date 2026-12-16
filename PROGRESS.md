@@ -13,7 +13,7 @@ Status: todo / doing / done / failed
 | A6 Robustness + scripts/run_demo.sh | done | |
 | A7 E2E tests (Playwright) | done | 6/6 pass, also with no network (scripts/test_offline.sh) |
 | tag demo-ready-core | done | |
-| B1 letter reveal | todo | |
+| B1 letter reveal | done | flag features.letter_reveal |
 | B2 name correction | todo | |
 | B3 quick phrases | todo | |
 | B4 tracking quality meter | todo | |

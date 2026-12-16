@@ -143,6 +143,10 @@ class Recognizer:
         conf = float(np.mean([p for _, p in letters])) if letters else 0.0
         if text != greedy:                       # per-letter values belong to the greedy path
             letters = [(ch, conf) for ch in text]
+        while letters and letters[0][0] == " ":  # same as text.strip()
+            letters = letters[1:]
+        while letters and letters[-1][0] == " ":
+            letters = letters[:-1]
         return {"text": text.strip(), "confidence": round(conf, 3), "greedy": greedy.strip(),
                 "letters": [(ch, round(p, 3)) for ch, p in letters], "frames": len(feats),
                 "ms": round((time.time() - t0) * 1000, 1)}

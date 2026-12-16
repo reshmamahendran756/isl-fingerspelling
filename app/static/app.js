@@ -24,7 +24,7 @@ function addMessage(who, text, extra = {}) {
   }
   const body = document.createElement("div");
   body.className = "body";
-  if (extra.letters && state.features.letter_reveal) revealLetters(body, extra.letters);
+  if (extra.letters && extra.letters.length && state.features.letter_reveal) revealLetters(body, extra.letters);
   else body.textContent = text;
   div.appendChild(body);
   if (extra.meta) {
@@ -43,7 +43,7 @@ function revealLetters(el, letters) {
   letters.forEach(([ch, p], i) => {
     const s = document.createElement("span");
     s.className = "letter";
-    s.textContent = ch === " " ? " " : ch;
+    s.textContent = ch;                // spaces kept (CSS white-space: pre)
     s.style.color = confColour(p);
     s.style.animationDelay = (i * 90) + "ms";
     s.title = "confidence " + Math.round(p * 100) + "%";

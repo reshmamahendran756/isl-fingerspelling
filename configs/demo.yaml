@@ -40,7 +40,7 @@ speech:                   # microphone -> VAD -> Whisper
   model_dir: models/whisper
 
 features:                 # Part B extras (true = on)
-  letter_reveal: false
+  letter_reveal: true       # B1: letters appear one by one, coloured by confidence
   name_correction: false
   quick_phrases: false
   quality_meter: false
