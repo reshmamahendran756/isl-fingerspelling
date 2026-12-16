@@ -239,7 +239,7 @@ function setCaption(text, kind) {
   const c = $("caption");
   c.innerHTML = "";
   const s = document.createElement("span");
-  s.className = kind; s.textContent = text;
+  s.className = kind + (kind === "final" ? " fade" : ""); s.textContent = text;
   c.appendChild(s);
 }
 function onSpeechMessage(m) {
@@ -307,7 +307,9 @@ let lowSince = 0, lastBright = 128, brightAt = 0;
 function brightness() {
   if (Date.now() - brightAt < 500 || video.readyState < 2) return lastBright;
   brightAt = Date.now();
-  tctx.drawImage(video, 0, 0, 32, 24);
+  // centre half of the frame only (black borders / background should not count)
+  const vw = video.videoWidth, vh = video.videoHeight;
+  tctx.drawImage(video, vw / 4, vh / 4, vw / 2, vh / 2, 0, 0, 32, 24);
   const d = tctx.getImageData(0, 0, 32, 24).data;
   let sum = 0;
   for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -456,6 +458,8 @@ async function init() {
   try {
     const h = await (await fetch("/api/health")).json();
     if (h.stt_error) showBanner("Speech recognition unavailable: " + h.stt_error);
+    $("model-info").textContent = `Model ep.${h.model_epoch} · ${(h.stt || "no STT").replace("faster-whisper", "Whisper")}`;
+    $("model-info").title = `Sign model: ${h.model} (epoch ${h.model_epoch}) · Speech: ${h.stt} · VAD: ${h.vad} · all offline`;
   } catch (e) {}
   setupQuick();
   setupSettings();

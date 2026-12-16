@@ -47,3 +47,4 @@ Decisions and problems, in time order.
   demo). Suggestion only within 1-3 letters (by word length); the user must tap "Yes".
 - 22:47 B3 quick phrases, B4 quality meter (warning after 3 s if the frame is dark or the body is seen but hands are rarely tracked), B5 .txt download. 18/18 tests pass (E2E + unit).
 - 22:49 B6 settings panel (voice, rate, caption size, theme, 4 detection sliders; saved in localStorage; server clamps values to safe ranges and keeps them per connection). 18/18 pass.
+- 22:53 B7 polish (model info chip, caption fade, small-screen rules). Light-meter now uses the centre of the frame (black letterbox bars fooled it). Seen: while Whisper + training run, MediaPipe drops to 7-9 fps and live accuracy drops (antigua → antigu); to re-check after training ends.

@@ -19,7 +19,7 @@ Status: todo / doing / done / failed
 | B4 tracking quality meter | done | hand share of last 30 frames + frame brightness |
 | B5 transcript download | done | |
 | B6 settings panel | done | thresholds sent per connection, clamped server-side |
-| B7 polished UI | todo | |
+| B7 polished UI | done | fits 1280x720 + 1366x768, light/dark |
 | 0b Evaluate final checkpoint, swap demo model | todo | |
 | C regression + tag demo-ready | todo | |
 | C DEMO.md / PITCH.md / MORNING.md | todo | |

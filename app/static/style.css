@@ -87,6 +87,9 @@ body {
 .caption { flex: 1; font-size: var(--caption-size); font-weight: 700; line-height: 1.2; }
 .caption .partial { color: #9a9a9a; }
 .caption .final { color: #ffffff; }
+.caption .fade { animation: capin .3s ease-out; }
+@keyframes capin { from { opacity: .3; } to { opacity: 1; } }
+#model-info { max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .caption-hint { color: #666; font-size: 22px; font-weight: 400; }
 .latency { color: #8b8b8b; font-size: 12px; text-align: right; min-width: 170px; font-variant-numeric: tabular-nums; }
 
@@ -107,4 +110,6 @@ body {
 .result-grid .k { color: var(--muted); font-size: 15px; align-self: center; }
 .ok { color: var(--signer); } .bad { color: var(--danger); }
 
+@media (max-height: 740px) { .stage { max-height: 46vh; } .brand h1 { font-size: 19px; } .top { padding: 6px 20px; } }
+@media (max-width: 1200px) { #model-info { display: none; } }
 @media (max-width: 900px) { .layout, .clips-layout { grid-template-columns: 1fr; } }
