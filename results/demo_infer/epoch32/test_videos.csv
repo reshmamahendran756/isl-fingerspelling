@@ -1,0 +1,11 @@
+uid,reference,beam,greedy,confidence,cer_beam,frames,mediapipe_s,model_ms
+0tAnNTbFYl4_seg000,islamabad,islamabal,islamabal,0.951,0.1111,63,20.67,403.1
+1RFhDPEM6UU_seg002,sonali sakpal,sonali sakal,sonali sakal,0.988,0.0769,78,24.87,933.0
+2bcHJjXr4oQ_seg001,nimesh dhotre,nimesh dhopre,nimesh dhopre,0.915,0.0769,120,32.38,536.1
+78N0PfQqC4U_seg001,sunilgavaskar,sunilgalvaskar,sunilgalvaskar,0.938,0.0769,96,21.6,196.1
+9jqnDixT7YA_seg001,nozomi okuhara,noomi okuhara,nomi kuhara,0.974,0.0714,194,17.74,290.6
+Azzs12Fapes_seg000,raebareli,raebareli,raebareli,0.979,0.0,76,7.16,158.4
+bGMfKX6oGZA_seg002,akal takht,akal takhk,akaltakhk,0.924,0.1,114,10.89,228.5
+hVk5kRmbmiE_seg004,antigua,antigua,antigua,0.926,0.0,108,9.96,222.2
+pjZl_1NeN4c_seg007,pragyan,pragyan,pragyan,0.991,0.0,46,6.83,254.8
+yo_bCg4AqR4_seg000,yogi adityanath,yogi apityanath,yogi apityanath,0.927,0.0667,130,25.03,461.1

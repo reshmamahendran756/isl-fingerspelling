@@ -1,0 +1,9 @@
+{
+ "model": "models/demo_model.pt",
+ "ckpt_epoch": 32,
+ "n": 10,
+ "cer_beam": 0.06363636363636363,
+ "cer_greedy": 0.09090909090909091,
+ "exact_match_beam": 3,
+ "note": "random test-set videos of the standard split, MediaPipe run live on the mp4"
+}
