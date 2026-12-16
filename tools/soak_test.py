@@ -30,7 +30,7 @@ def main(args):
         b = p.chromium.launch(headless=True, args=[
             "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
             f"--use-file-for-fake-video-capture={video}",
-            f"--use-file-for-fake-audio-capture={ROOT / media['speech_wav']}"])   # loops
+            f"--use-file-for-fake-audio-capture={ROOT / media[args.audio]}"])   # loops
         page = b.new_page(viewport={"width": 1366, "height": 768})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -48,7 +48,8 @@ def main(args):
     out = {"minutes": args.minutes, "samples": samples, "page_errors": errors,
            "sign_texts": texts, "rss_growth_mb": round(samples[-1]["rss_mb"] - samples[0]["rss_mb"], 1)}
     (ROOT / "results/demo_tests").mkdir(parents=True, exist_ok=True)
-    json.dump(out, open(ROOT / "results/demo_tests/soak.json", "w"), indent=1)
+    out["audio"] = args.audio
+    json.dump(out, open(ROOT / args.out, "w"), indent=1)
     print(json.dumps({k: v for k, v in out.items() if k != "samples"}, indent=1))
 
 
@@ -56,4 +57,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=10)
     ap.add_argument("--url", default="http://localhost:8000")
+    ap.add_argument("--audio", default="speech_wav", choices=["speech_wav", "silent_wav"])
+    ap.add_argument("--out", default="results/demo_tests/soak.json")
     main(ap.parse_args())

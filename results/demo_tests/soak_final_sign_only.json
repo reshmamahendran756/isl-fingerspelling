@@ -1,0 +1,118 @@
+{
+ "minutes": 5.0,
+ "samples": [
+  {
+   "t_s": 30,
+   "rss_mb": 1761.9,
+   "sign_results": 5,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 60,
+   "rss_mb": 1551.3,
+   "sign_results": 9,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 90,
+   "rss_mb": 1554.2,
+   "sign_results": 14,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 121,
+   "rss_mb": 1554.5,
+   "sign_results": 19,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 151,
+   "rss_mb": 1554.6,
+   "sign_results": 24,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 181,
+   "rss_mb": 1555.0,
+   "sign_results": 29,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 211,
+   "rss_mb": 1555.9,
+   "sign_results": 34,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 241,
+   "rss_mb": 1555.2,
+   "sign_results": 38,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 271,
+   "rss_mb": 1555.5,
+   "sign_results": 43,
+   "speech_finals": 0
+  },
+  {
+   "t_s": 301,
+   "rss_mb": 1553.8,
+   "sign_results": 48,
+   "speech_finals": 0
+  }
+ ],
+ "page_errors": [],
+ "sign_texts": [
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "raebareli"
+ ],
+ "rss_growth_mb": -208.1,
+ "audio": "silent_wav"
+}

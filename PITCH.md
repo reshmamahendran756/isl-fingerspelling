@@ -50,10 +50,24 @@ the **MLP-BiLSTM baseline**.
 
 **Demo model: MLP-BiLSTM, standard split, laptop CPU, 1 seed** (a demo, not a paper
 result: the paper needs 3 seeds and the signer-independent folds)
-FINAL_MODEL_TABLE
+| Checkpoint | Test clips | Greedy CER | Beam CER | Letter accuracy (beam) | File |
+|---|---|---|---|---|---|
+| epoch 32 (start of the night) | 202 | 0.0651 | 0.0629 | 93.7% | `results/demo_model_eval/epoch32.json` |
+| epoch 84 (final, early-stopped) | 202 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json` |
+
+146 of the 202 test names are recognised exactly (beam). The standard split mixes signers:
+the test signers are also in training, so this is **not** a new-signer result.
 
 **Live pipeline**
-LIVE_TABLE
+| What | Result | File |
+|---|---|---|
+| 10 test videos, MediaPipe run on the video file (final model) | beam CER 0.0364, 7/10 exact | `results/demo_infer/final/summary.json` |
+| Frame-rate effect (20 test clips, MediaPipe on the frames a live processor would see) | beam CER 0.079 @ 30 fps, 0.083 @ 20 fps, 0.096 @ 10 fps | `results/demo_live_sim/final/summary.json` |
+| Browser end-to-end (fake webcam = test video) | 3 clips: raebareli ✓, pragyan ✓, antigua → "antiggua" | `results/demo_tests/e2e_results.json` |
+| Sign → text delay after the hands drop | 0.09-0.2 s (+0.8 s wait to detect the hands dropping) | same |
+| Speech → final caption delay (6 s sentence, Whisper base) | 1.9-3.1 s after the speaker stops | same |
+| Repeatability: one test clip looped for 5 min as the webcam (final model, CPU free) | 48/48 exactly right | `results/demo_tests/soak_final_sign_only.json` |
+| Runs with no network | all browser tests pass inside a no-network namespace | `scripts/test_offline.sh` |
 
 ## Architecture
 ```mermaid
