@@ -20,7 +20,8 @@ Status: todo / doing / done / failed
 | B5 transcript download | done | |
 | B6 settings panel | done | thresholds sent per connection, clamped server-side |
 | B7 polished UI | done | fits 1280x720 + 1366x768, light/dark |
-| 0b Evaluate final checkpoint, swap demo model | todo | |
+| 0b Evaluate final checkpoint, swap demo model | todo | waits for training end (~00:50) |
+| extra: backup buttons, no-hands guard, watchdog, audio unlock, soak test, live-rate sim | done | see OVERNIGHT_LOG.md |
 | C regression + tag demo-ready | todo | |
 | C DEMO.md / PITCH.md / MORNING.md | todo | |
 | C server left running | todo | |
