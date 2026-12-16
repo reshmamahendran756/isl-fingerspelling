@@ -12,22 +12,33 @@ PIDFILE=logs/demo_server.pid
 PORT=$(.venv/bin/python -c "import yaml;print(yaml.safe_load(open('configs/demo.yaml'))['server']['port'])")
 
 stop() {
+  # the pid file holds the watchdog loop, which leads its own process group (setsid):
+  # killing the group stops the loop and the server together
   if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    kill "$(cat "$PIDFILE")"; sleep 2
-    kill -0 "$(cat "$PIDFILE")" 2>/dev/null && kill -9 "$(cat "$PIDFILE")" || true
+    kill -- -"$(cat "$PIDFILE")" 2>/dev/null || kill "$(cat "$PIDFILE")"; sleep 2
+    kill -0 "$(cat "$PIDFILE")" 2>/dev/null && kill -9 -- -"$(cat "$PIDFILE")" 2>/dev/null || true
     echo "stopped old server"
   fi
   rm -f "$PIDFILE"
+  # anything still holding the port (e.g. started by hand with python -m app.server)
+  pkill -f "^.venv/bin/python -u -m app[.]server" 2>/dev/null || true
 }
 
 case "${1:-start}" in
   stop) stop; exit 0 ;;
-  fg)   stop; exec .venv/bin/python -u -m app.server ;;
+  fg)   stop; HF_HUB_OFFLINE=1 exec .venv/bin/python -u -m app.server ;;
 esac
 
 stop
 # HF_HUB_OFFLINE: never try to download models at run time (everything is in models/)
-HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 nohup .venv/bin/python -u -m app.server >> logs/demo_server.log 2>&1 &
+# Watchdog: if the server ever exits (crash), it is started again after 3 s.
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 nohup setsid bash -c '
+  while true; do
+    echo "=== $(date "+%F %T") starting server"
+    .venv/bin/python -u -m app.server; code=$?
+    echo "=== $(date "+%F %T") server exited (code $code), restarting in 3 s"
+    sleep 3
+  done' >> logs/demo_server.log 2>&1 &
 echo $! > "$PIDFILE"
 echo "starting (pid $!) ... log: logs/demo_server.log"
 for i in $(seq 1 90); do
