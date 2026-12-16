@@ -99,6 +99,7 @@ let camStream = null, sendTimer = null, lastKp = null;
 
 const signSock = new ReconnectingSocket("/ws/sign", {
   onStatus: ok => { $("conn-sign").className = "chip " + (ok ? "on" : "off");
+                    if (ok) sendSignConfig();          // settings survive a reconnect
                     if (!ok && state.camOn) showBanner("Connection to the server lost – reconnecting…");
                     else if (ok) showBanner(""); },
   onMessage: onSignMessage,
@@ -377,6 +378,70 @@ function setupDownload() {
   $("btn-download").onclick = downloadTranscript;
 }
 
+// ------------------------------------------------------------------ B6: settings panel
+const SLIDERS = [  // key, label, min, max, step
+  ["start_frames", "Frames with raised hand to start", 2, 15, 1],
+  ["stop_lost_s", "Stop after hands down (s)", 0.3, 2, 0.1],
+  ["still_s", "Stop after hands still (s)", 0.5, 3, 0.1],
+  ["max_s", "Longest recording (s)", 3, 15, 0.5],
+];
+function signOverrides() { try { return JSON.parse(localStorage.getItem("signCfg") || "{}"); } catch { return {}; } }
+function sendSignConfig() {
+  const o = signOverrides();
+  if (Object.keys(o).length) signSock.send(JSON.stringify({ type: "config", sign: o }));
+}
+function applyLook() {
+  document.body.classList.toggle("light", localStorage.getItem("theme") === "light");
+  const size = localStorage.getItem("captionSize");
+  if (size) document.documentElement.style.setProperty("--caption-size", size + "px");
+}
+function setupSettings() {
+  applyLook();
+  if (!state.features.settings_panel) return;
+  const btn = $("btn-settings"), panel = $("settings");
+  btn.classList.remove("hidden");
+  btn.onclick = () => { panel.classList.toggle("hidden"); if (!panel.classList.contains("hidden")) build(); };
+  function row(label, el) { const l = document.createElement("label"); l.textContent = label; panel.append(l, el); return el; }
+  function build() {
+    panel.innerHTML = "<h3 style='margin:0'>Settings</h3>";
+    const voice = row("Voice", document.createElement("select"));
+    const vs = Speech.loadVoices();
+    voice.innerHTML = "<option value=''>Automatic (en-IN if available)</option>" +
+      vs.map(v => `<option>${v.name.replace(/</g, "")}</option>`).join("");
+    voice.value = Speech.voiceName;
+    voice.onchange = () => { Speech.voiceName = voice.value; localStorage.setItem("voice", voice.value); };
+    if (!vs.length) voice.title = "No browser voices: the server voice (pyttsx3) is used";
+    const mk = (min, max, step, val) => { const r = document.createElement("input"); r.type = "range";
+      r.min = min; r.max = max; r.step = step; r.value = val; return r; };
+    const rate = row(`Speech rate (${Speech.rate})`, mk(0.5, 1.5, 0.05, Speech.rate));
+    rate.oninput = () => { Speech.rate = +rate.value; localStorage.setItem("rate", rate.value);
+                           rate.previousSibling.textContent = `Speech rate (${rate.value})`; };
+    const cs = +(localStorage.getItem("captionSize") || 40);
+    const cap = row(`Caption size (${cs}px)`, mk(24, 72, 2, cs));
+    cap.oninput = () => { localStorage.setItem("captionSize", cap.value); applyLook();
+                          cap.previousSibling.textContent = `Caption size (${cap.value}px)`; };
+    const theme = row("Theme", document.createElement("select"));
+    theme.innerHTML = "<option value='dark'>Dark</option><option value='light'>Light</option>";
+    theme.value = localStorage.getItem("theme") || "dark";
+    theme.onchange = () => { localStorage.setItem("theme", theme.value); applyLook(); };
+    const o = signOverrides();
+    for (const [key, label, min, max, step] of SLIDERS) {
+      const val = o[key] ?? state.signCfg[key];
+      const r = row(`${label}: ${val}`, mk(min, max, step, val));
+      r.dataset.key = key;
+      r.oninput = () => { const cur = signOverrides(); cur[key] = +r.value;
+        localStorage.setItem("signCfg", JSON.stringify(cur)); r.previousSibling.textContent = `${label}: ${r.value}`;
+        sendSignConfig(); };
+    }
+    const reset = document.createElement("button");
+    reset.className = "btn small ghost"; reset.textContent = "Reset to defaults"; reset.style.marginTop = "12px";
+    reset.onclick = () => { ["voice", "rate", "captionSize", "theme", "signCfg"].forEach(k => localStorage.removeItem(k));
+      Speech.voiceName = ""; Speech.rate = 0.95; applyLook(); document.documentElement.style.removeProperty("--caption-size");
+      signSock.send(JSON.stringify({ type: "config", sign: state.signCfg })); build(); };
+    panel.appendChild(reset);
+  }
+}
+
 // ------------------------------------------------------------------ start-up
 $("btn-cam").onclick = () => state.camOn ? stopCamera() : startCamera();
 $("btn-mic").onclick = () => state.micOn ? stopMic() : startMic();
@@ -393,6 +458,7 @@ async function init() {
     if (h.stt_error) showBanner("Speech recognition unavailable: " + h.stt_error);
   } catch (e) {}
   setupQuick();
+  setupSettings();
   setupDownload();
   document.dispatchEvent(new CustomEvent("demo-ready"));
   // hands-free: start both right away (the browser asks for permission the first time)

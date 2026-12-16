@@ -269,6 +269,20 @@ def test_ui_extras(server, media):
             (OUT / "transcript_example.txt").write_text(txt)
             assert "Signer: Thank you" in txt or "Signer:" in txt
             checked.append("transcript_download")
+        if _feature_on("settings_panel"):
+            page.click("#btn-settings")
+            page.wait_for_selector("#settings input[type=range]")
+            page.screenshot(path=str(OUT / "settings_panel.png"))
+            page.select_option("#settings select >> nth=1", "light")
+            assert page.evaluate("document.body.classList.contains('light')")
+            page.evaluate("""(() => { const r = [...document.querySelectorAll('#settings input[type=range]')]
+                               .find(x => x.dataset.key === 'start_frames'); r.value = 7;
+                               r.dispatchEvent(new Event('input')); })()""")
+            assert page.evaluate("JSON.parse(localStorage.getItem('signCfg')).start_frames") == 7
+            page.click("#settings button >> text=Reset to defaults")
+            assert not page.evaluate("document.body.classList.contains('light')")
+            page.click("#btn-settings")
+            checked.append("settings_panel")
         page.screenshot(path=str(OUT / "ui_extras.png"))
         b.close()
     RESULTS["ui_extras"] = {"checked": checked}

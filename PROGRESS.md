@@ -18,7 +18,7 @@ Status: todo / doing / done / failed
 | B3 quick phrases | done | flag |
 | B4 tracking quality meter | done | hand share of last 30 frames + frame brightness |
 | B5 transcript download | done | |
-| B6 settings panel | todo | |
+| B6 settings panel | done | thresholds sent per connection, clamped server-side |
 | B7 polished UI | todo | |
 | 0b Evaluate final checkpoint, swap demo model | todo | |
 | C regression + tag demo-ready | todo | |

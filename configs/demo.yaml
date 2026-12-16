@@ -45,4 +45,4 @@ features:                 # Part B extras (true = on)
   quick_phrases: true       # B3: Hello, Thank you, ... buttons that speak
   quality_meter: true       # B4: hand-tracking meter + "move to better light"
   transcript_download: true # B5: download the conversation as .txt
-  settings_panel: false
+  settings_panel: true      # B6: voice, rate, caption size, theme, detection thresholds

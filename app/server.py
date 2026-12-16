@@ -249,6 +249,10 @@ async def tts(payload: dict):
 
 
 # ------------------------------------------------------------------ sign WebSocket
+# thresholds the settings panel may change (per connection), with their allowed range
+SIGN_LIMITS = {"start_frames": (2, 15), "stop_lost_s": (0.3, 2.0), "still_s": (0.5, 3.0),
+               "max_s": (3.0, 15.0), "min_s": (0.2, 2.0)}
+
 def _overlay(kp: np.ndarray, mask: np.ndarray) -> dict:
     """Keypoints for the canvas overlay (x, y as image fractions, 3 decimals)."""
     def pts(sl):
@@ -264,7 +268,7 @@ async def ws_sign(ws: WebSocket):
     loop = asyncio.get_running_loop()
     pool = ThreadPoolExecutor(1, thread_name_prefix="mediapipe")
     tracker = await loop.run_in_executor(pool, HolisticTracker)    # created in its own thread
-    session = SignSession(CFG["sign"])
+    session = SignSession(dict(CFG["sign"]))          # own copy: the settings panel may change it
     slot = {"data": None, "dropped": 0, "received": 0, "closed": False}
     new_frame = asyncio.Event()
     send_lock = asyncio.Lock()
@@ -321,6 +325,13 @@ async def ws_sign(ws: WebSocket):
                     cmd = json.loads(msg["text"])
                     if cmd.get("type") == "reset":
                         session.reset()
+                    elif cmd.get("type") == "config":          # B6 settings panel
+                        for k, v in cmd.get("sign", {}).items():
+                            if k in SIGN_LIMITS:
+                                lo, hi = SIGN_LIMITS[k]
+                                session.cfg[k] = type(CFG["sign"][k])(min(max(float(v), lo), hi))
+                        if session.state != RECORDING:
+                            session.reset()                    # new start_frames -> new buffer
                     elif cmd.get("type") == "rec_start":       # backup Record button
                         session.manual_start()
                     elif cmd.get("type") == "rec_stop":
