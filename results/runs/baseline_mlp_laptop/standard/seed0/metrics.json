@@ -1,0 +1,18 @@
+{
+ "split": "standard",
+ "seed": 0,
+ "cer_greedy": 0.033215234720992026,
+ "letter_acc_greedy": 0.966784765279008,
+ "cer_beam": 0.033215234720992026,
+ "letter_acc_beam": 0.966784765279008,
+ "best_epoch": 84,
+ "best_val_cer_greedy": 0.039568345323741004,
+ "epochs_run": 104,
+ "n_params": 1712668,
+ "n_train": 994,
+ "n_val": 101,
+ "n_test": 202,
+ "train_minutes": 140.2,
+ "test_seconds": 23.8,
+ "device": "cpu"
+}

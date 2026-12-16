@@ -22,6 +22,6 @@ Status: todo / doing / done / failed
 | B7 polished UI | done | fits 1280x720 + 1366x768, light/dark |
 | 0b Evaluate final checkpoint, swap demo model | done | test CER 0.0332 (greedy+beam) |
 | extra: backup buttons, no-hands guard, watchdog, audio unlock, soak test, live-rate sim | done | see OVERNIGHT_LOG.md |
-| C regression + tag demo-ready | todo | |
-| C DEMO.md / PITCH.md / MORNING.md | todo | |
-| C server left running | todo | |
+| C regression + tag demo-ready | done | 79 unit+e2e, 8 offline e2e |
+| C DEMO.md / PITCH.md / MORNING.md | done | |
+| C server left running | done | http://localhost:8000 (watchdog) |

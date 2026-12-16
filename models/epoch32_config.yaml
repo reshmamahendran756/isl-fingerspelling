@@ -1,0 +1,72 @@
+data:
+  keypoint_dir: data/keypoints/isl_fs
+  annotations: data/raw/isl_fs_official/fingerspelling_annotations_updated.csv
+  signer_labels: data/splits/signer_labels.csv
+  split_file: data/splits/standard.json
+  cache_dir: data/cache/preprocessed
+  letter_labels: false
+  letter_labels_file: data/raw/isl_fs_official/letter_annotations.json
+preprocess:
+  swap_fix: false
+  interpolate: false
+  max_gap: 5
+  normalize: true
+  use_z: false
+  two_hand_features: false
+  velocity: true
+augment:
+  speed:
+    p: 0.5
+    min: 0.7
+    max: 1.3
+  rotate:
+    p: 0.5
+    max_deg: 15
+  scale:
+    p: 0.5
+    min: 0.8
+    max: 1.2
+  shift:
+    p: 0.5
+    max: 0.1
+  jitter:
+    p: 0.5
+    std: 0.01
+  mirror:
+    p: 0.5
+  hand_dropout:
+    p: 0.0
+    min_len: 5
+    max_len: 15
+    p_right: 0.75
+  time_mask:
+    p: 0.5
+    max_spans: 2
+    max_frac: 0.1
+seed: 0
+model:
+  name: mlp_bilstm
+  mlp_dim: 256
+  mlp_layers: 2
+  lstm_hidden: 192
+  lstm_layers: 2
+  dropout: 0.3
+train:
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  max_epochs: 150
+  patience: 20
+  min_epochs: 30
+  lr_patience: 8
+  lr_factor: 0.5
+  num_workers: 0
+  beam_width: 10
+out:
+  results_dir: results/runs/baseline_mlp_laptop
+  ckpt_dir: checkpoints/baseline_mlp_laptop
+run:
+  split: standard
+  results_dir: results/runs/baseline_mlp_laptop/standard/seed0
+  ckpt_dir: checkpoints/baseline_mlp_laptop/standard/seed0

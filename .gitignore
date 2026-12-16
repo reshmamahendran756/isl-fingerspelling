@@ -35,3 +35,6 @@ colab_upload/
 
 # Demo test screenshots show the ISL-FS interpreters (faces): local only
 results/demo_tests/*.png
+
+# Whisper models (downloaded overnight, ~600 MB) and checkpoints stay local
+models/whisper/
