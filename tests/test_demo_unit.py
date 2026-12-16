@@ -127,3 +127,12 @@ def test_push_to_talk():
         seg.push(np.zeros(1600, np.float32))
     ev = seg.ptt(False)
     assert ev[0][0] == "final" and abs(len(ev[0][1]) - 16000) <= 480     # 1 s of audio kept
+
+
+def test_name_suggestions():
+    from app.names import suggest
+    names = ["mumbai", "rahul sharma", "rahul", "sharma", "delhi"]
+    assert suggest("mumbal", names)["suggestion"] == "mumbai"
+    assert suggest("rahol sharma", names)["suggestion"] == "rahul sharma"
+    assert suggest("delhi", names) is None                 # already correct
+    assert suggest("xyzxyzxyz", names) is None             # nothing close

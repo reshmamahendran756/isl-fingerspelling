@@ -42,3 +42,6 @@ Decisions and problems, in time order.
   (sign.min_hand_frac), else "No hands seen – please sign again slowly". 7/7 E2E pass.
 - Live results differ a little between runs (e.g. antigua → "anitigua" once): frame timing /
   dropped frames change MediaPipe tracking. Noted for MORNING.md.
+- 22:55 B2: data/names.txt (225 common Indian names/surnames/cities/states + a few counter words),
+  written by hand, NOT taken from the ISL-FS transcripts (that would leak test labels into the
+  demo). Suggestion only within 1-3 letters (by word length); the user must tap "Yes".

@@ -14,7 +14,7 @@ Status: todo / doing / done / failed
 | A7 E2E tests (Playwright) | done | 6/6 pass, also with no network (scripts/test_offline.sh) |
 | tag demo-ready-core | done | |
 | B1 letter reveal | done | flag features.letter_reveal |
-| B2 name correction | todo | |
+| B2 name correction | done | data/names.txt (hand-written, not from ISL-FS) |
 | B3 quick phrases | todo | |
 | B4 tracking quality meter | todo | |
 | B5 transcript download | todo | |

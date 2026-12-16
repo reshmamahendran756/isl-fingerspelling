@@ -33,7 +33,7 @@ function addMessage(who, text, extra = {}) {
   }
   $("chat").appendChild(div);
   $("chat").scrollTop = $("chat").scrollHeight;
-  if (who !== "system") state.transcript.push({ who: label, text, time });
+  if (who !== "system") state.transcript.push({ who: label, text, time, div });
   return div;
 }
 
@@ -50,6 +50,32 @@ function revealLetters(el, letters) {
     el.appendChild(s);
   });
 }
+
+// B2: "Did you mean ...?" (closest common Indian name/place, tap to accept)
+async function suggestName(div, text) {
+  let r;
+  try { r = await (await fetch("/api/suggest?text=" + encodeURIComponent(text))).json(); } catch { return; }
+  if (!r || !r.suggestion) return;
+  const box = document.createElement("div");
+  box.className = "suggest";
+  box.append("Did you mean ");
+  const b = document.createElement("b"); b.textContent = r.suggestion; box.appendChild(b);
+  box.append("?");
+  const yes = document.createElement("button"); yes.className = "btn small"; yes.textContent = "Yes";
+  const no = document.createElement("button"); no.className = "btn small ghost"; no.textContent = "No";
+  yes.onclick = () => {
+    div.querySelector(".body").textContent = r.suggestion;
+    const entry = state.transcript.find(e => e.div === div);
+    if (entry) entry.text = r.suggestion + "  (corrected from: " + text + ")";
+    box.remove();
+    speakSigner(r.suggestion);
+  };
+  no.onclick = () => box.remove();
+  box.append(yes, no);
+  div.appendChild(box);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+window.suggestName = suggestName;
 
 // ------------------------------------------------------------------ badge + stats
 function setBadge(kind, text) {

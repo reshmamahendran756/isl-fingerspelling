@@ -41,7 +41,7 @@ speech:                   # microphone -> VAD -> Whisper
 
 features:                 # Part B extras (true = on)
   letter_reveal: true       # B1: letters appear one by one, coloured by confidence
-  name_correction: false
+  name_correction: true     # B2: "Did you mean...?" from data/names.txt (tap to accept)
   quick_phrases: false
   quality_meter: false
   transcript_download: false

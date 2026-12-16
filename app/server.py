@@ -134,6 +134,15 @@ def _test_split():
     return split["test"], ann
 
 
+@app.get("/api/suggest")
+def api_suggest(text: str):
+    """B2: closest common name for a recognised text, or {"suggestion": null}."""
+    from app.names import load_names, suggest
+    if "names" not in Models.__dict__:
+        Models.names = load_names(ROOT / "data" / "names.txt")
+    return suggest(text, Models.names) or {"suggestion": None}
+
+
 @app.get("/api/clips")
 def list_clips():
     """Test-set clips of the standard split (never training data). Clips listed in

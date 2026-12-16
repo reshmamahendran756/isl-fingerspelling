@@ -223,3 +223,35 @@ def test_backup_buttons_and_empty_result(server, media):
     assert res["empty"], f"nobody in view, but the result was {res['text']!r}"
     assert "please sign again slowly" in chat.lower()
     assert fin, "push-to-talk gave no final"
+
+
+def _feature_on(name: str) -> bool:
+    import yaml
+    return bool(yaml.safe_load(open(ROOT / "configs" / "demo.yaml")).get("features", {}).get(name))
+
+
+def test_ui_extras(server, media):
+    """Part B extras that are switched on in configs/demo.yaml (each part skips if off).
+    A fake result is injected into the page's own message handler (same code path as a real one)."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page = b.new_page(viewport={"width": 1366, "height": 768}, accept_downloads=True)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(URL)
+        wait_for(page, "document.getElementById('conn-sign').classList.contains('on')", 20)
+        checked = []
+        if _feature_on("name_correction"):
+            page.evaluate("""onSignMessage({type: 'result', text: 'mumbal', confidence: 0.8, greedy: 'mumbal',
+                             letters: [['m',.9],['u',.9],['m',.9],['b',.9],['a',.8],['l',.5]], duration: 1.2,
+                             latency_ms: 100, reason: 'test', empty: false, message: ''})""")
+            page.wait_for_selector(".suggest button", timeout=10000)
+            assert "mumbai" in page.inner_text(".suggest")
+            page.click(".suggest button >> text=Yes")
+            assert page.inner_text(".msg.signer .body").strip() == "mumbai"
+            checked.append("name_correction")
+        page.screenshot(path=str(OUT / "ui_extras.png"))
+        b.close()
+    RESULTS["ui_extras"] = {"checked": checked}
+    assert not errors, errors
