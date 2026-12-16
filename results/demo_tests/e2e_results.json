@@ -1,29 +1,29 @@
 {
  "live_sign_Azzs12Fapes_seg000": {
   "reference": "raebareli",
-  "predicted": "raebareli",
-  "confidence": 0.903,
-  "cer": 0.0,
-  "latency_ms": 184,
-  "duration_s": 2.5,
+  "predicted": "raebar",
+  "confidence": 0.991,
+  "cer": 0.3333,
+  "latency_ms": 181,
+  "duration_s": 2.55,
   "stop_reason": "hands_down"
  },
  "live_sign_hVk5kRmbmiE_seg004": {
   "reference": "antigua",
   "predicted": "anitigua",
-  "confidence": 0.914,
+  "confidence": 0.926,
   "cer": 0.1429,
-  "latency_ms": 372,
+  "latency_ms": 256,
   "duration_s": 3.65,
   "stop_reason": "hands_down"
  },
  "live_sign_pjZl_1NeN4c_seg007": {
   "reference": "pragyan",
   "predicted": "pragan",
-  "confidence": 0.992,
+  "confidence": 0.997,
   "cer": 0.1429,
-  "latency_ms": 107,
-  "duration_s": 1.5,
+  "latency_ms": 132,
+  "duration_s": 1.55,
   "stop_reason": "hands_down"
  },
  "clips_page": {
@@ -34,7 +34,7 @@
   "video_playable": true
  },
  "_last_run": {
-  "time": "2026-12-16 22:46:01",
+  "time": "2026-12-16 22:47:46",
   "server": {
    "ok": true,
    "model": "models/demo_model.pt",
@@ -43,14 +43,14 @@
    "vad": "webrtcvad",
    "stt": "faster-whisper base int8",
    "stt_error": null,
-   "uptime_s": 7
+   "uptime_s": 8
   }
  },
  "speech_captions": {
   "sentence": "Hello, your token number is twenty five. Please wait at counter three.",
   "final": "Hello, your token number is 25. Please wait at counter 3.",
   "language": "en",
-  "latency_ms": 4256,
+  "latency_ms": 4301,
   "expected_words_found": [
    "counter",
    "hello",
@@ -68,7 +68,10 @@
  },
  "ui_extras": {
   "checked": [
-   "name_correction"
+   "name_correction",
+   "quick_phrases",
+   "quality_meter",
+   "transcript_download"
   ]
  }
 }

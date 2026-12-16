@@ -45,3 +45,4 @@ Decisions and problems, in time order.
 - 22:55 B2: data/names.txt (225 common Indian names/surnames/cities/states + a few counter words),
   written by hand, NOT taken from the ISL-FS transcripts (that would leak test labels into the
   demo). Suggestion only within 1-3 letters (by word length); the user must tap "Yes".
+- 22:47 B3 quick phrases, B4 quality meter (warning after 3 s if the frame is dark or the body is seen but hands are rarely tracked), B5 .txt download. 18/18 tests pass (E2E + unit).

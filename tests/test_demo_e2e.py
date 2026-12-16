@@ -251,6 +251,24 @@ def test_ui_extras(server, media):
             page.click(".suggest button >> text=Yes")
             assert page.inner_text(".msg.signer .body").strip() == "mumbai"
             checked.append("name_correction")
+        if _feature_on("quick_phrases"):
+            page.click(".quick-btn >> text=Thank you")
+            wait_for(page, "[...document.querySelectorAll('.msg.signer .body')].some(e => e.textContent === 'Thank you')", 5)
+            assert "Thank you" in page.inner_text("#chat")
+            checked.append("quick_phrases")
+        if _feature_on("quality_meter"):
+            # the fake camera shows a black frame: the "too dark" warning must appear after ~3 s
+            assert page.is_visible("#quality")
+            assert wait_for(page, "window.demoState.qualityWarning === true", 10), "no light warning"
+            assert "dark" in page.inner_text("#quality-warn").lower()
+            checked.append("quality_meter")
+        if _feature_on("transcript_download"):
+            with page.expect_download() as dl:
+                page.click("#btn-download")
+            txt = Path(dl.value.path()).read_text()
+            (OUT / "transcript_example.txt").write_text(txt)
+            assert "Signer: Thank you" in txt or "Signer:" in txt
+            checked.append("transcript_download")
         page.screenshot(path=str(OUT / "ui_extras.png"))
         b.close()
     RESULTS["ui_extras"] = {"checked": checked}

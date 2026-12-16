@@ -15,9 +15,9 @@ Status: todo / doing / done / failed
 | tag demo-ready-core | done | |
 | B1 letter reveal | done | flag features.letter_reveal |
 | B2 name correction | done | data/names.txt (hand-written, not from ISL-FS) |
-| B3 quick phrases | todo | |
-| B4 tracking quality meter | todo | |
-| B5 transcript download | todo | |
+| B3 quick phrases | done | flag |
+| B4 tracking quality meter | done | hand share of last 30 frames + frame brightness |
+| B5 transcript download | done | |
 | B6 settings panel | todo | |
 | B7 polished UI | todo | |
 | 0b Evaluate final checkpoint, swap demo model | todo | |

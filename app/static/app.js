@@ -298,11 +298,34 @@ function stopMic() {
 }
 
 // ------------------------------------------------------------------ quality meter (B4)
-let lowSince = 0;
+// q = share of the last 30 processed frames with a hand (from the server).
+// Brightness is measured here on a tiny copy of the frame. Warning after 3 s of low values.
+const tiny = document.createElement("canvas"); tiny.width = 32; tiny.height = 24;
+const tctx = tiny.getContext("2d", { willReadFrequently: true });
+let lowSince = 0, lastBright = 128, brightAt = 0;
+function brightness() {
+  if (Date.now() - brightAt < 500 || video.readyState < 2) return lastBright;
+  brightAt = Date.now();
+  tctx.drawImage(video, 0, 0, 32, 24);
+  const d = tctx.getImageData(0, 0, 32, 24).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  lastBright = sum / (d.length / 4);
+  return lastBright;
+}
 function updateQuality(q) {
   if (!state.features.quality_meter) return;
+  $("quality").classList.remove("hidden");
   $("quality-bar").style.width = Math.round(q * 100) + "%";
   $("quality-bar").style.background = q > 0.6 ? "var(--signer)" : q > 0.3 ? "#f3d23b" : "var(--danger)";
+  const dark = brightness() < 60;
+  const poor = dark || (q < 0.3 && lastKp && lastKp.pose);       // body seen, hands rarely
+  if (poor) { if (!lowSince) lowSince = Date.now(); } else lowSince = 0;
+  const show = lowSince && Date.now() - lowSince > 3000;
+  $("quality-warn").textContent = dark ? "Too dark – move to better light"
+                                       : "Hands not tracked well – move to better light, show both hands";
+  $("quality-warn").classList.toggle("hidden", !show);
+  state.qualityWarning = !!show;
 }
 
 // ------------------------------------------------------------------ backup buttons
@@ -323,6 +346,37 @@ $("btn-ptt").addEventListener("pointerdown", () => ptt(true));
 $("btn-ptt").addEventListener("pointerup", () => ptt(false));
 $("btn-ptt").addEventListener("pointerleave", e => { if (e.buttons) ptt(false); });
 
+// ------------------------------------------------------------------ B3: quick phrases for the signer
+const QUICK = ["Hello", "Thank you", "Yes", "No", "Please repeat", "I am deaf, please speak clearly"];
+function setupQuick() {
+  if (!state.features.quick_phrases) return;
+  const box = $("quick");
+  box.classList.remove("hidden");
+  QUICK.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "btn ghost small quick-btn";
+    b.textContent = t;
+    b.onclick = () => { addMessage("signer", t, { meta: "quick phrase" }); speakSigner(t); };
+    box.appendChild(b);
+  });
+}
+
+// ------------------------------------------------------------------ B5: download the transcript
+function downloadTranscript() {
+  const lines = ["Two-way ISL Conversation – transcript", new Date().toString(), ""]
+    .concat(state.transcript.map(e => `[${e.time}] ${e.who}: ${e.text}`));
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "conversation_" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".txt";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function setupDownload() {
+  if (!state.features.transcript_download) return;
+  $("btn-download").classList.remove("hidden");
+  $("btn-download").onclick = downloadTranscript;
+}
+
 // ------------------------------------------------------------------ start-up
 $("btn-cam").onclick = () => state.camOn ? stopCamera() : startCamera();
 $("btn-mic").onclick = () => state.micOn ? stopMic() : startMic();
@@ -338,6 +392,8 @@ async function init() {
     const h = await (await fetch("/api/health")).json();
     if (h.stt_error) showBanner("Speech recognition unavailable: " + h.stt_error);
   } catch (e) {}
+  setupQuick();
+  setupDownload();
   document.dispatchEvent(new CustomEvent("demo-ready"));
   // hands-free: start both right away (the browser asks for permission the first time)
   startCamera();
