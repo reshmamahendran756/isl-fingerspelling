@@ -86,6 +86,7 @@ def load_models():
 @asynccontextmanager
 async def lifespan(_app):
     load_models()                      # before the first request is served
+    threading.Thread(target=warm_best_clips, daemon=True).start()   # ★ clips: instant on /clips
     yield
 
 
@@ -183,6 +184,26 @@ def convert_to_webm(src: Path, dst: Path, max_h: int = 480) -> None:
     out.release()
     cap.release()
     tmp.rename(dst)
+
+
+def warm_best_clips():
+    """Pre-compute the ★ clips (results/demo_tests/best_clips.json) in the background."""
+    f = ROOT / "results" / "demo_tests" / "best_clips.json"
+    if not f.exists():
+        return
+    for uid in json.load(open(f)):
+        try:
+            src = _check_uid(uid)
+            dst = CLIP_CACHE / f"{uid}.webm"
+            if not dst.exists():
+                convert_to_webm(src, dst)
+            if uid not in Models.clip_results:
+                res = Models.recognizer.recognize_video(str(src))
+                res["total_s"] = res["mediapipe_s"]
+                Models.clip_results[uid] = res
+        except Exception:                              # noqa: BLE001 - warm-up is optional
+            log.exception("warm-up of clip %s failed", uid)
+    log.info("best clips pre-computed: %d", len(Models.clip_results))
 
 
 @app.get("/api/clip/{uid}.webm")

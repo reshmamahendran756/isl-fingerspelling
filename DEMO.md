@@ -24,7 +24,18 @@
 | 2:40 | Presenter | Show **Download .txt** (conversation record) and the Settings panel (caption size, dark/light). Close with the real numbers from PITCH.md. |
 
 ## Best demo clips (/clips page, marked ★)
-BEST_CLIPS_TABLE
+| # | Clip id | True text | Predicted (/clips, final model) | Confidence |
+|---|---|---|---|---|
+| 1 | `4PoI7IMEJuM_seg001` | aksharalaksham | aksharalaksham ✓ | 100% |
+| 2 | `k4-HKYojujU_seg001` | pani ki tanki | pani ki tanki ✓ | 100% |
+| 3 | `i9BZgDiMRjQ_seg000` | patanjali | patanjali ✓ | 100% |
+| 4 | `eaNUKzchSqQ_seg002` | armanali | armanali ✓ | 100% |
+| 5 | `2bcHJjXr4oQ_seg000` | rwanda | rwanda ✓ | 100% |
+
+These are standard-split TEST clips (never used for training), checked one by one through
+`/api/recognize_clip` with the final model on 2026-12-17. They are listed first on /clips
+(★) and pre-computed at server start, so they answer instantly. 146 of the 202 test clips
+are recognised exactly by this model (beam search, results/demo_model_eval/final.predictions.csv).
 
 ## Threshold tuning (Settings panel ⚙, or `configs/demo.yaml` → `sign:`)
 | Problem | Fix |
