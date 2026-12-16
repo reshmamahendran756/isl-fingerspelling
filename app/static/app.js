@@ -280,7 +280,12 @@ async function startMic() {
       speechSock.send(pcm.buffer);
     };
     src.connect(workletNode);
-    if (audioCtx.state === "suspended") await audioCtx.resume();
+    // Chrome may keep the audio "suspended" until the first click: resume() then, too
+    Speech.onUnlock.push(() => audioCtx && audioCtx.state === "suspended" && audioCtx.resume());
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    setTimeout(() => { if (audioCtx && audioCtx.state === "suspended" && !Speech.unlocked)
+      showBanner("Click anywhere on the page to start the microphone.", "info"); }, 1500);
+    audioCtx.onstatechange = () => { if (audioCtx && audioCtx.state === "running") showBanner(""); };
   } catch (e) {
     showBanner("Audio setup failed: " + e.message);
     return;

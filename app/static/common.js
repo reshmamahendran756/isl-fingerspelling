@@ -84,7 +84,10 @@ const Speech = {
       u.voice = voice; u.lang = voice.lang; u.rate = this.rate;
       u.onstart = () => onStart && onStart();
       u.onend = done;
-      u.onerror = () => { done(); };
+      u.onerror = (e) => {
+        // "not-allowed": Chrome refused (no click on the page yet) -> try the server voice
+        if (e && e.error === "not-allowed" && !ended) fallback(); else done();
+      };
       speechSynthesis.speak(u);
       // safety net: never stay muted for long if the end event never comes
       setTimeout(done, 1500 + text.length * 180);
@@ -92,3 +95,23 @@ const Speech = {
   },
 };
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => Speech.loadVoices();
+
+// Chrome only allows speech/audio output after the user has clicked or typed on the page once.
+// The first click anywhere "unlocks" it (an empty utterance + a silent sound).
+Speech.unlocked = false;
+Speech.unlock = function () {
+  if (Speech.unlocked) return;
+  Speech.unlocked = true;
+  try { if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) {}
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+    src.buffer = b; src.connect(ctx.destination); src.start(0);
+    setTimeout(() => ctx.close(), 500);
+  } catch (e) {}
+  const hint = document.getElementById("audio-hint");
+  if (hint) hint.remove();
+  (Speech.onUnlock || []).forEach(f => { try { f(); } catch (e) {} });
+};
+Speech.onUnlock = [];
+["pointerdown", "keydown", "touchstart"].forEach(ev => window.addEventListener(ev, Speech.unlock, { capture: true }));

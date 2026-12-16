@@ -82,8 +82,20 @@ def launch(p, video: str, audio: str):
     return p.chromium.launch(headless=True, args=[
         "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
         f"--use-file-for-fake-video-capture={ROOT / video}",
-        f"--use-file-for-fake-audio-capture={ROOT / audio}%noloop",
-        "--autoplay-policy=no-user-gesture-required"])
+        f"--use-file-for-fake-audio-capture={ROOT / audio}%noloop"])
+    # no "--autoplay-policy" override: like real Chrome, audio needs one click (see open_page)
+
+
+def open_page(browser, path: str = "/"):
+    """New page at 1366x768; clicks once on the page like a real user (Chrome only allows
+    sound and may keep the microphone's audio suspended until the first click)."""
+    page = browser.new_page(viewport={"width": 1366, "height": 768}, accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(URL + path)
+    page.wait_for_load_state("load")
+    page.mouse.click(300, 52)              # the tagline under the title (harmless spot)
+    return page, errors
 
 
 def wait_for(page, js: str, timeout: float):
@@ -114,10 +126,7 @@ def test_live_sign_recognition(server, media, uid):
                  .set_index("uid")["text"][uid])
     with sync_playwright() as p:
         b = launch(p, media["videos"][uid], media["silent_wav"])
-        page = b.new_page(viewport={"width": 1366, "height": 768})
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(URL)
+        page, errors = open_page(b)
         res = wait_for(page, "window.demoState && window.demoState.results.length && window.demoState.results[0]", 45)
         time.sleep(1.0)                                 # let the chat animation finish
         page.screenshot(path=str(OUT / f"live_sign_{uid}.png"))
@@ -140,8 +149,7 @@ def test_speech_captions(server, media):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = launch(p, media["blank_video"], media["speech_wav"])
-        page = b.new_page(viewport={"width": 1366, "height": 768})
-        page.goto(URL)
+        page, errors = open_page(b)
         final = wait_for(page, "window.demoState && window.demoState.finals.find(f => f.text)", 45)
         time.sleep(0.5)
         page.screenshot(path=str(OUT / "speech_captions.png"))
@@ -162,9 +170,8 @@ def test_clips_page(server):
     """Backup page: pick the first clip -> it plays -> recognised -> true vs predicted shown."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=True, args=["--autoplay-policy=no-user-gesture-required"])
-        page = b.new_page(viewport={"width": 1366, "height": 768})
-        page.goto(URL + "/clips")
+        b = p.chromium.launch(headless=True)
+        page, errors = open_page(b, "/clips")
         page.wait_for_selector(".clip-item", timeout=15000)
         page.click(".clip-item >> nth=0")
         res = wait_for(page, "window.clipResults.length && window.clipResults[0]", 90)
@@ -196,10 +203,7 @@ def test_backup_buttons_and_empty_result(server, media):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = launch(p, media["blank_video"], media["silent_wav"])
-        page = b.new_page(viewport={"width": 1366, "height": 768})
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(URL)
+        page, errors = open_page(b)
         assert wait_for(page, "document.getElementById('conn-sign').classList.contains('on') && "
                               "document.getElementById('conn-speech').classList.contains('on')", 20)
         time.sleep(1.0)
@@ -236,10 +240,7 @@ def test_ui_extras(server, media):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = launch(p, media["blank_video"], media["silent_wav"])
-        page = b.new_page(viewport={"width": 1366, "height": 768}, accept_downloads=True)
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(URL)
+        page, errors = open_page(b)
         wait_for(page, "document.getElementById('conn-sign').classList.contains('on')", 20)
         checked = []
         if _feature_on("name_correction"):

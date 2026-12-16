@@ -1,28 +1,28 @@
 {
  "live_sign_Azzs12Fapes_seg000": {
   "reference": "raebareli",
-  "predicted": "raebarli",
-  "confidence": 0.966,
-  "cer": 0.1111,
-  "latency_ms": 217,
-  "duration_s": 2.55,
+  "predicted": "raebareli",
+  "confidence": 0.984,
+  "cer": 0.0,
+  "latency_ms": 310,
+  "duration_s": 2.4,
   "stop_reason": "hands_down"
  },
  "live_sign_hVk5kRmbmiE_seg004": {
   "reference": "antigua",
   "predicted": "anitigua",
-  "confidence": 0.97,
+  "confidence": 0.861,
   "cer": 0.1429,
-  "latency_ms": 278,
-  "duration_s": 3.6,
+  "latency_ms": 307,
+  "duration_s": 3.65,
   "stop_reason": "hands_down"
  },
  "live_sign_pjZl_1NeN4c_seg007": {
   "reference": "pragyan",
-  "predicted": "praguan",
-  "confidence": 0.957,
-  "cer": 0.1429,
-  "latency_ms": 160,
+  "predicted": "pragyan",
+  "confidence": 0.947,
+  "cer": 0.0,
+  "latency_ms": 197,
   "duration_s": 1.55,
   "stop_reason": "hands_down"
  },
@@ -34,7 +34,7 @@
   "video_playable": true
  },
  "_last_run": {
-  "time": "2026-12-16 22:52:46",
+  "time": "2026-12-16 23:01:12",
   "server": {
    "ok": true,
    "model": "models/demo_model.pt",
@@ -50,7 +50,7 @@
   "sentence": "Hello, your token number is twenty five. Please wait at counter three.",
   "final": "Hello, your token number is 25. Please wait at counter 3.",
   "language": "en",
-  "latency_ms": 4221,
+  "latency_ms": 3574,
   "expected_words_found": [
    "counter",
    "hello",
