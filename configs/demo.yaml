@@ -33,7 +33,7 @@ speech:                   # microphone -> VAD -> Whisper
   max_phrase_s: 15.0
   min_phrase_s: 0.4
   partial_every_s: 1.5
-  whisper_model: base      # small was 6.5x real time on this laptop (OVERNIGHT_LOG.md) -> base
+  whisper_model: base      # small: 0.35x real time alone, but 14.8 s caption latency in the app (OVERNIGHT_LOG.md)
   whisper_compute: int8
   whisper_threads: 4
   languages: [en, hi]      # auto-detect, but only between these
