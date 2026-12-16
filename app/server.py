@@ -65,6 +65,7 @@ class Models:
     rec_pool = ThreadPoolExecutor(1, thread_name_prefix="recognise")
     clip_pool = ThreadPoolExecutor(1, thread_name_prefix="clips")
     clip_results: dict = {}
+    recording: set = set()          # sign connections that are recording right now
 
 
 def load_models():
@@ -364,6 +365,11 @@ async def ws_sign(ws: WebSocket):
             rec = session.update(t, kp, mask)
             if rec is None and slot.pop("manual_stop", False):
                 rec = session.manual_stop()
+            # while someone signs, Whisper partials pause (they would slow MediaPipe down)
+            if session.state == RECORDING:
+                Models.recording.add(id(session))
+            else:
+                Models.recording.discard(id(session))
             await send({"type": "frame", "state": session.state, **_overlay(kp, mask),
                         "proc_ms": round(proc_ms), "fps": round(stats["fps"], 1),
                         "dropped": slot["dropped"], "hands": hands,
@@ -385,6 +391,7 @@ async def ws_sign(ws: WebSocket):
     except Exception:                                 # noqa: BLE001
         log.exception("sign socket error")
     finally:
+        Models.recording.discard(id(session))
         pool.submit(tracker.close)
         pool.shutdown(wait=False)
         log.info("sign socket closed (received %d, dropped %d)", slot["received"], slot["dropped"])
@@ -440,7 +447,7 @@ async def ws_speech(ws: WebSocket):
                 state["phrase_id"] += 1
                 state["lang"] = None
                 await send({"type": "speech_start", "id": state["phrase_id"]})
-            elif kind == "partial" and not state["partial_busy"]:
+            elif kind == "partial" and not state["partial_busy"] and not Models.recording:
                 state["partial_busy"] = True
                 asyncio.create_task(do_partial(audio, state["phrase_id"]))
             elif kind == "final":

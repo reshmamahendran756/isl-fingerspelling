@@ -1,0 +1,61 @@
+uid,rate,reference,predicted,cer,frames_processed
+1Iz-3J1C_7g_seg000,30.0,nirav modi,nirav modi,0.0,68
+1Iz-3J1C_7g_seg000,20.0,nirav modi,nirav modi,0.0,46
+1Iz-3J1C_7g_seg000,10.0,nirav modi,eirav modi,0.1,24
+1RFhDPEM6UU_seg000,30.0,pimparpada,pipmarpada,0.2,56
+1RFhDPEM6UU_seg000,20.0,pimparpada,pipmarpada,0.2,38
+1RFhDPEM6UU_seg000,10.0,pimparpada,pipmarpapa,0.3,20
+3WiYRvOPE3o_seg000,30.0,mkamalathal,mikamalathal,0.09090909090909091,81
+3WiYRvOPE3o_seg000,20.0,mkamalathal,nikamalathal,0.18181818181818182,55
+3WiYRvOPE3o_seg000,10.0,mkamalathal,nkamalathal,0.09090909090909091,28
+67Lgfy1yX1Q_seg001,30.0,nilanjan roy,nianjan ry,0.16666666666666666,88
+67Lgfy1yX1Q_seg001,20.0,nilanjan roy,nianjan ry,0.16666666666666666,60
+67Lgfy1yX1Q_seg001,10.0,nilanjan roy,niavjan ry,0.25,31
+94pSo75fZrM_seg000,30.0,chandrakhar rao,cchandrakhar rao,0.06666666666666667,214
+94pSo75fZrM_seg000,20.0,chandrakhar rao,cchandrakharra,0.2,144
+94pSo75fZrM_seg000,10.0,chandrakhar rao,cchandrakharra,0.2,73
+9fAmo0sakzw_seg000,30.0,erik willis,erk wilis,0.18181818181818182,70
+9fAmo0sakzw_seg000,20.0,erik willis,erik wilis,0.09090909090909091,48
+9fAmo0sakzw_seg000,10.0,erik willis,ehik wilis,0.18181818181818182,25
+9jqnDixT7YA_seg002,30.0,jwala gutta,jwala gutka,0.09090909090909091,142
+9jqnDixT7YA_seg002,20.0,jwala gutta,jwala gutka,0.09090909090909091,96
+9jqnDixT7YA_seg002,10.0,jwala gutta,jwala gutta,0.0,49
+ARE80MIRHhQ_seg002,30.0,sardar sarovar dam,sardar sariar dam,0.1111111111111111,254
+ARE80MIRHhQ_seg002,20.0,sardar sarovar dam,sardar sariar dam,0.1111111111111111,170
+ARE80MIRHhQ_seg002,10.0,sardar sarovar dam,sardar sarar dam,0.1111111111111111,86
+Rh2cC680aK0_seg000,30.0,thetelegraphact,khetelegraphacki,0.2,149
+Rh2cC680aK0_seg000,20.0,thetelegraphact,khetelegraphacti,0.13333333333333333,100
+Rh2cC680aK0_seg000,10.0,thetelegraphact,khetelegraphacti,0.13333333333333333,51
+Rh2cC680aK0_seg001,30.0,pmla,pmla,0.0,40
+Rh2cC680aK0_seg001,20.0,pmla,pmla,0.0,28
+Rh2cC680aK0_seg001,10.0,pmla,pmla,0.0,15
+VC7gMImUmZ0_seg000,30.0,shamita shetty,shamitta shetty,0.07142857142857142,126
+VC7gMImUmZ0_seg000,20.0,shamita shetty,shamita shetty,0.0,85
+VC7gMImUmZ0_seg000,10.0,shamita shetty,shamita shetty,0.0,43
+aJguVSxT3w0_seg002,30.0,mindtree,mindtre,0.125,52
+aJguVSxT3w0_seg002,20.0,mindtree,mindere,0.25,36
+aJguVSxT3w0_seg002,10.0,mindtree,moinder,0.5,19
+g1oog5E2p1I_seg000,30.0,nesswadia,nesswadia,0.0,72
+g1oog5E2p1I_seg000,20.0,nesswadia,nesswadia,0.0,49
+g1oog5E2p1I_seg000,10.0,nesswadia,neswadia,0.1111111111111111,25
+hy9yPle7WAk_seg002,30.0,arun jaitley,arun jaitley,0.0,164
+hy9yPle7WAk_seg002,20.0,arun jaitley,arun jaitley,0.0,110
+hy9yPle7WAk_seg002,10.0,arun jaitley,arun jaitley,0.0,56
+jKDKch-7jg4_seg002,30.0,waryam singh,waryam singh,0.0,83
+jKDKch-7jg4_seg002,20.0,waryam singh,waryam sinagh,0.08333333333333333,56
+jKDKch-7jg4_seg002,10.0,waryam singh,waryam siqgh,0.08333333333333333,29
+pV5-sNSld1w_seg002,30.0,gagan narang,gagan narang,0.0,131
+pV5-sNSld1w_seg002,20.0,gagan narang,gagan narang,0.0,88
+pV5-sNSld1w_seg002,10.0,gagan narang,gagan narang,0.0,45
+pjZl_1NeN4c_seg005,30.0,pragyan,pragyan,0.0,46
+pjZl_1NeN4c_seg005,20.0,pragyan,pragyan,0.0,32
+pjZl_1NeN4c_seg005,10.0,pragyan,pragyan,0.0,17
+qJ_JjtF6JHo_seg000,30.0,pingali venkayya,pingale venkayla,0.125,158
+qJ_JjtF6JHo_seg000,20.0,pingali venkayya,pingalel venkayla,0.1875,106
+qJ_JjtF6JHo_seg000,10.0,pingali venkayya,pingale venkaya,0.125,54
+qSlV_-bX4wA_seg003,30.0,dapoli,dapli,0.16666666666666666,31
+qSlV_-bX4wA_seg003,20.0,dapoli,papli,0.3333333333333333,22
+qSlV_-bX4wA_seg003,10.0,dapoli,papli,0.3333333333333333,12
+stUiuxnoiGU_seg000,30.0,ceo jack dorsey,ckoqijack dorsey,0.2,185
+stUiuxnoiGU_seg000,20.0,ceo jack dorsey,cpoq jack dorsey,0.13333333333333333,124
+stUiuxnoiGU_seg000,10.0,ceo jack dorsey,cpo jack dorsey,0.06666666666666667,63
