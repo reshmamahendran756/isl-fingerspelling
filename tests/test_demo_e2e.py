@@ -188,3 +188,38 @@ def test_no_external_urls():
                 if m.group(1) not in ("localhost", "127.0.0.1"):
                     bad.append(f"{f.name}: {m.group(0)}")
     assert not bad, bad
+
+
+def test_backup_buttons_and_empty_result(server, media):
+    """Record button with nobody in view -> empty result -> 'Please sign again slowly'.
+    Hold-to-talk on silence -> a final (empty) phrase comes back; nothing crashes."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page = b.new_page(viewport={"width": 1366, "height": 768})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(URL)
+        assert wait_for(page, "document.getElementById('conn-sign').classList.contains('on') && "
+                              "document.getElementById('conn-speech').classList.contains('on')", 20)
+        time.sleep(1.0)
+        page.click("#btn-rec")
+        time.sleep(1.5)
+        page.click("#btn-rec")
+        res = wait_for(page, "window.demoState.results.length && window.demoState.results[0]", 20)
+        box = page.locator("#btn-ptt").bounding_box()
+        page.mouse.move(box["x"] + 5, box["y"] + 5)
+        page.mouse.down()
+        time.sleep(1.5)
+        page.mouse.up()
+        fin = wait_for(page, "window.demoState.finals.length && window.demoState.finals[0]", 30)
+        page.screenshot(path=str(OUT / "backup_buttons.png"))
+        chat = page.inner_text("#chat")
+        b.close()
+    assert not errors, errors
+    assert res, "Record button gave no result"
+    RESULTS["backup_buttons"] = {"record_result": res["text"], "empty": res["empty"],
+                                 "ptt_final": fin and fin["text"], "ptt_audio_s": fin and fin["audio_s"]}
+    assert res["empty"], f"nobody in view, but the result was {res['text']!r}"
+    assert "please sign again slowly" in chat.lower()
+    assert fin, "push-to-talk gave no final"

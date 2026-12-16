@@ -58,6 +58,19 @@ class SignSession:
         self.frames = []                     # (t, kp, mask) while recording
         self.last_raised_t = None
         self.start_t = None
+        self.manual = False                  # started with the Record button
+
+    def manual_start(self):
+        """Backup Record button: record from the next frame until manual_stop (or max_s)."""
+        self.reset()
+        self.state, self.manual = RECORDING, True
+
+    def manual_stop(self):
+        """End a manual recording. Returns the recording dict like update() (or None)."""
+        if self.state != RECORDING or not self.frames:
+            self.reset()
+            return None
+        return self._finish("manual")
 
     def _wrists(self, kp, mask):
         """Wrist + 5 fingertip positions (in shoulder widths) of each detected hand, as
@@ -102,11 +115,16 @@ class SignSession:
                 self.last_raised_t = t
             return None
 
+        if self.start_t is None:                 # first frame of a manual recording
+            self.start_t = self.last_raised_t = t
         self.frames.append((t, kp, mask))
         if raised:
             self.last_raised_t = t
         reason = None
-        if t - self.last_raised_t >= self.cfg["stop_lost_s"]:
+        if self.manual:                          # only the button (or max_s) stops it
+            if t - self.start_t >= self.cfg["max_s"]:
+                reason = "max_length"
+        elif t - self.last_raised_t >= self.cfg["stop_lost_s"]:
             reason = "hands_down"
         elif t - self.start_t >= self.cfg["max_s"]:
             reason = "max_length"
@@ -117,8 +135,8 @@ class SignSession:
         return self._finish(reason)
 
     def _finish(self, reason: str) -> dict:
-        # cut the tail after the last frame with a raised hand
-        frames = [f for f in self.frames if f[0] <= self.last_raised_t]
+        # cut the tail after the last frame with a raised hand (not for the Record button)
+        frames = self.frames if self.manual else [f for f in self.frames if f[0] <= self.last_raised_t]
         self.reset()
         duration = frames[-1][0] - frames[0][0] if frames else 0.0
         if duration < self.cfg["min_s"]:

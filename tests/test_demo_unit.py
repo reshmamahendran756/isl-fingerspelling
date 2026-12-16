@@ -107,3 +107,23 @@ def test_recognizer_on_saved_keypoints():
     d = np.load(npz / f"{uid}.npz")
     r = rec.recognize(d["kp"], d["mask"], float(d["width"]), float(d["height"]))
     assert isinstance(r["text"], str) and 0 <= r["confidence"] <= 1 and r["frames"] == len(d["kp"])
+
+
+def test_manual_record_button():
+    s = SignSession(CFG["sign"])
+    s.manual_start()
+    for i in range(30):                                  # hands down the whole time
+        kp, m = body_frame(False)
+        assert s.update(i / 20, kp, m) is None
+    r = s.manual_stop()
+    assert r and r["reason"] == "manual" and len(r["kp"]) == 30
+
+
+def test_push_to_talk():
+    cfg = dict(CFG["speech"])
+    seg = PhraseSegmenter(cfg, EnergyVAD(10.0))          # VAD that never fires
+    assert seg.ptt(True)[0][0] == "start"
+    for _ in range(10):
+        seg.push(np.zeros(1600, np.float32))
+    ev = seg.ptt(False)
+    assert ev[0][0] == "final" and abs(len(ev[0][1]) - 16000) <= 480     # 1 s of audio kept

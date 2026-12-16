@@ -35,3 +35,10 @@ Decisions and problems, in time order.
   Live-pipeline results (epoch 32): raebareli → raebareli, antigua → antigua, pragyan → pragan.
   Results vary a little run to run (frame timing). results/demo_tests/e2e_results.json.
 - Screenshots show the interpreters' faces → kept local (gitignored), like the face crops.
+- 22:45 Added backup controls for the demo: "● Record sign" (manual start/stop of a recording) and
+  "🎤 Hold to talk" (push-to-talk, bypasses the VAD). E2E test added for both.
+- Bug found by that test: Record with nobody in view gave the word "a" (the model outputs
+  something even for empty input). Guard: a recording needs a hand in ≥30% of its frames
+  (sign.min_hand_frac), else "No hands seen – please sign again slowly". 7/7 E2E pass.
+- Live results differ a little between runs (e.g. antigua → "anitigua" once): frame timing /
+  dropped frames change MediaPipe tracking. Noted for MORNING.md.

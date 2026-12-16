@@ -113,14 +113,16 @@ function onSignMessage(m) {
     $("stats").textContent = `${m.fps.toFixed(1)} fps processed · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}`;
     updateQuality(m.quality);
   } else if (m.type === "status" && m.state === "recognising") {
+    if (manualRec) { manualRec = false; $("btn-rec").textContent = "● Record sign"; $("btn-rec").classList.remove("stop"); }
     setBadge("recognising", "Recognising…"); badgeHold = Date.now() + 3000;
   } else if (m.type === "result") {
     state.results.push(m);
     badgeHold = Date.now() + 1500;
     $("latency").textContent = `sign → text ${m.latency_ms} ms`;
     if (m.empty) {
-      setBadge("warn", "Please sign again slowly");
-      addMessage("system", "Please sign again slowly");
+      const msg = m.message || "Please sign again slowly";
+      setBadge("warn", msg);
+      addMessage("system", msg);
       return;
     }
     setBadge("result", "✓ " + m.text);
@@ -276,6 +278,24 @@ function updateQuality(q) {
   $("quality-bar").style.width = Math.round(q * 100) + "%";
   $("quality-bar").style.background = q > 0.6 ? "var(--signer)" : q > 0.3 ? "#f3d23b" : "var(--danger)";
 }
+
+// ------------------------------------------------------------------ backup buttons
+let manualRec = false;
+$("btn-rec").onclick = () => {
+  if (!state.camOn) { showBanner("Start the camera first.", "info"); return; }
+  manualRec = !manualRec;
+  signSock.send(JSON.stringify({ type: manualRec ? "rec_start" : "rec_stop" }));
+  $("btn-rec").textContent = manualRec ? "■ Stop recording" : "● Record sign";
+  $("btn-rec").classList.toggle("stop", manualRec);
+};
+function ptt(down) {
+  if (!state.micOn) { if (down) showBanner("Start the mic first.", "info"); return; }
+  speechSock.send(JSON.stringify({ type: "ptt", value: down }));
+  $("btn-ptt").classList.toggle("stop", down);
+}
+$("btn-ptt").addEventListener("pointerdown", () => ptt(true));
+$("btn-ptt").addEventListener("pointerup", () => ptt(false));
+$("btn-ptt").addEventListener("pointerleave", e => { if (e.buttons) ptt(false); });
 
 // ------------------------------------------------------------------ start-up
 $("btn-cam").onclick = () => state.camOn ? stopCamera() : startCamera();

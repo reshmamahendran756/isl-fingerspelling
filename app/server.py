@@ -278,10 +278,16 @@ async def ws_sign(ws: WebSocket):
         try:
             kp30, m30 = resample_to_fps(rec["times"], rec["kp"], rec["mask"], CFG["sign"]["fps"])
             w, h = stats["size"]
+            # share of frames with at least one hand: with (almost) no hands the model
+            # still outputs something (e.g. "a"), which must not be shown as a word
+            hand_frac = float(np.mean((rec["mask"][:, 0] == 1) | (rec["mask"][:, 21] == 1)))
             res = await loop.run_in_executor(Models.rec_pool, recognize_safe, kp30, m30, w, h)
-            empty = not res["text"] or res["confidence"] < CFG["sign"]["min_conf"]
-            await send({"type": "result", **res, "empty": empty,
-                        "message": "Please sign again slowly" if empty else "",
+            no_hands = hand_frac < CFG["sign"]["min_hand_frac"]
+            empty = no_hands or not res["text"] or res["confidence"] < CFG["sign"]["min_conf"]
+            msg = ("No hands seen – please sign again slowly" if no_hands
+                   else "Please sign again slowly" if empty else "")
+            await send({"type": "result", **res, "empty": empty, "hand_frac": round(hand_frac, 2),
+                        "message": msg,
                         "duration": round(rec["duration"], 2), "reason": rec["reason"],
                         "latency_ms": round((time.time() - t_end_wall) * 1000)})
             log.info("sign result: %r conf %.3f (%s, %.1fs)", res["text"], res["confidence"],
@@ -306,6 +312,10 @@ async def ws_sign(ws: WebSocket):
                     cmd = json.loads(msg["text"])
                     if cmd.get("type") == "reset":
                         session.reset()
+                    elif cmd.get("type") == "rec_start":       # backup Record button
+                        session.manual_start()
+                    elif cmd.get("type") == "rec_stop":
+                        slot["manual_stop"] = True             # handled by the worker
         finally:
             slot["closed"] = True
             new_frame.set()
@@ -332,6 +342,8 @@ async def ws_sign(ws: WebSocket):
             stats["detect"] = (stats["detect"] + [hands > 0])[-30:]
             was = session.state
             rec = session.update(t, kp, mask)
+            if rec is None and slot.pop("manual_stop", False):
+                rec = session.manual_stop()
             await send({"type": "frame", "state": session.state, **_overlay(kp, mask),
                         "proc_ms": round(proc_ms), "fps": round(stats["fps"], 1),
                         "dropped": slot["dropped"], "hands": hands,
@@ -402,6 +414,20 @@ async def ws_speech(ws: WebSocket):
             log.exception("final transcription failed")
             await send({"type": "error", "message": f"Speech recognition failed: {e}"})
 
+    async def handle(events):
+        for kind, audio in events:
+            if kind == "start":
+                state["phrase_id"] += 1
+                state["lang"] = None
+                await send({"type": "speech_start", "id": state["phrase_id"]})
+            elif kind == "partial" and not state["partial_busy"]:
+                state["partial_busy"] = True
+                asyncio.create_task(do_partial(audio, state["phrase_id"]))
+            elif kind == "final":
+                asyncio.create_task(do_final(audio, state["phrase_id"], time.time(), state["lang"]))
+            elif kind == "drop":
+                await send({"type": "speech_drop", "id": state["phrase_id"]})
+
     try:
         while True:
             msg = await ws.receive()
@@ -412,22 +438,13 @@ async def ws_speech(ws: WebSocket):
                 if cmd.get("type") == "mute":
                     state["muted"] = bool(cmd.get("value"))
                     seg.reset()                       # forget half-heard audio
+                elif cmd.get("type") == "ptt" and Models.transcriber is not None:
+                    await handle(seg.ptt(bool(cmd.get("value"))))
                 continue
             if not msg.get("bytes") or state["muted"] or Models.transcriber is None:
                 continue
             chunk = np.frombuffer(msg["bytes"], dtype=np.int16).astype(np.float32) / 32768.0
-            for kind, audio in seg.push(chunk):
-                if kind == "start":
-                    state["phrase_id"] += 1
-                    state["lang"] = None
-                    await send({"type": "speech_start", "id": state["phrase_id"]})
-                elif kind == "partial" and not state["partial_busy"]:
-                    state["partial_busy"] = True
-                    asyncio.create_task(do_partial(audio, state["phrase_id"]))
-                elif kind == "final":
-                    asyncio.create_task(do_final(audio, state["phrase_id"], time.time(), state["lang"]))
-                elif kind == "drop":
-                    await send({"type": "speech_drop", "id": state["phrase_id"]})
+            await handle(seg.push(chunk))
     except WebSocketDisconnect:
         pass
     except Exception:                                  # noqa: BLE001

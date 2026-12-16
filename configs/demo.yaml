@@ -19,6 +19,7 @@ sign:                     # webcam -> keypoints -> recording state machine
   max_s: 8.0              # hard limit of one recording
   min_s: 0.6              # shorter recordings are ignored
   min_conf: 0.0           # results below this confidence get the "please sign again" message
+  min_hand_frac: 0.3      # a recording needs a hand in at least 30% of its frames
   fps: 30.0               # resample to the training frame rate
   jpeg_max_width: 640
 

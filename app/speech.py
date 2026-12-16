@@ -160,8 +160,36 @@ class PhraseSegmenter:
         self.silence_run = 0
         self.last_partial = 0.0
 
+    def ptt(self, down: bool) -> list:
+        """Push-to-talk (backup if the VAD misbehaves): while the button is held, ALL audio
+        is one phrase; releasing it ends the phrase. Returns events like push()."""
+        if down:
+            self.reset()
+            self.forced, self.in_phrase, self.phrase = True, True, []
+            return [("start", None)]
+        if not getattr(self, "forced", False):
+            return []
+        self.forced = False
+        audio = np.concatenate(self.phrase) if self.phrase else np.zeros(0, np.float32)
+        self.reset()
+        if len(audio) / SR >= self.cfg["min_phrase_s"]:
+            return [("final", audio)]
+        return [("drop", None)]
+
     def push(self, chunk: np.ndarray) -> list:
         events = []
+        if getattr(self, "forced", False):           # push-to-talk: no VAD, keep everything
+            self.buf = np.concatenate([self.buf, chunk.astype(np.float32)])
+            n = len(self.buf) // self.frame * self.frame
+            self.phrase += [self.buf[i:i + self.frame] for i in range(0, n, self.frame)]
+            self.buf = self.buf[n:]
+            dur = len(self.phrase) * self.cfg["frame_ms"] / 1000
+            if dur - self.last_partial >= self.cfg["partial_every_s"]:
+                self.last_partial = dur
+                events.append(("partial", np.concatenate(self.phrase)))
+            if dur >= 30:                             # safety limit
+                return events + self.ptt(False)
+            return events
         self.buf = np.concatenate([self.buf, chunk.astype(np.float32)])
         fdur = self.cfg["frame_ms"] / 1000
         while len(self.buf) >= self.frame:
