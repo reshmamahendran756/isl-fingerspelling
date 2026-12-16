@@ -1,0 +1,16 @@
+{
+ "checkpoint": "models/epoch32_best.pt",
+ "epoch": 32,
+ "val_cer_greedy": 0.06924460431654676,
+ "split": "standard",
+ "n_test": 202,
+ "cer_greedy": 0.06510186005314438,
+ "letter_acc_greedy": 0.9348981399468557,
+ "cer_beam": 0.06288751107174491,
+ "letter_acc_beam": 0.937112488928255,
+ "seconds": 34.6,
+ "git": {
+  "commit": "fc66966f622f74bd4932095ca802b39299c16707",
+  "uncommitted_changes": true
+ }
+}
