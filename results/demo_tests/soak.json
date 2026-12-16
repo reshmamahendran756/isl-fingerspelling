@@ -1,0 +1,226 @@
+{
+ "minutes": 10.0,
+ "samples": [
+  {
+   "t_s": 30,
+   "rss_mb": 1475.1,
+   "sign_results": 4,
+   "speech_finals": 2
+  },
+  {
+   "t_s": 61,
+   "rss_mb": 1547.5,
+   "sign_results": 9,
+   "speech_finals": 5
+  },
+  {
+   "t_s": 91,
+   "rss_mb": 1549.2,
+   "sign_results": 14,
+   "speech_finals": 7
+  },
+  {
+   "t_s": 121,
+   "rss_mb": 1265.7,
+   "sign_results": 19,
+   "speech_finals": 9
+  },
+  {
+   "t_s": 152,
+   "rss_mb": 1266.9,
+   "sign_results": 24,
+   "speech_finals": 11
+  },
+  {
+   "t_s": 182,
+   "rss_mb": 1269.9,
+   "sign_results": 29,
+   "speech_finals": 13
+  },
+  {
+   "t_s": 212,
+   "rss_mb": 1271.1,
+   "sign_results": 34,
+   "speech_finals": 15
+  },
+  {
+   "t_s": 242,
+   "rss_mb": 1271.2,
+   "sign_results": 39,
+   "speech_finals": 18
+  },
+  {
+   "t_s": 273,
+   "rss_mb": 1271.5,
+   "sign_results": 43,
+   "speech_finals": 20
+  },
+  {
+   "t_s": 303,
+   "rss_mb": 1268.8,
+   "sign_results": 48,
+   "speech_finals": 22
+  },
+  {
+   "t_s": 333,
+   "rss_mb": 1273.3,
+   "sign_results": 53,
+   "speech_finals": 25
+  },
+  {
+   "t_s": 364,
+   "rss_mb": 1342.7,
+   "sign_results": 58,
+   "speech_finals": 27
+  },
+  {
+   "t_s": 394,
+   "rss_mb": 1342.7,
+   "sign_results": 63,
+   "speech_finals": 30
+  },
+  {
+   "t_s": 424,
+   "rss_mb": 1274.4,
+   "sign_results": 68,
+   "speech_finals": 32
+  },
+  {
+   "t_s": 454,
+   "rss_mb": 1274.4,
+   "sign_results": 73,
+   "speech_finals": 34
+  },
+  {
+   "t_s": 484,
+   "rss_mb": 1254.5,
+   "sign_results": 78,
+   "speech_finals": 36
+  },
+  {
+   "t_s": 515,
+   "rss_mb": 1273.2,
+   "sign_results": 83,
+   "speech_finals": 38
+  },
+  {
+   "t_s": 545,
+   "rss_mb": 1276.4,
+   "sign_results": 87,
+   "speech_finals": 40
+  },
+  {
+   "t_s": 575,
+   "rss_mb": 1278.2,
+   "sign_results": 92,
+   "speech_finals": 42
+  },
+  {
+   "t_s": 605,
+   "rss_mb": 1279.2,
+   "sign_results": 97,
+   "speech_finals": 45
+  }
+ ],
+ "page_errors": [],
+ "sign_texts": [
+  "raaebareli",
+  "ratbareli",
+  "raebareli",
+  "raebareli",
+  "raebasi",
+  "raebaseli",
+  "raebareli",
+  "raebar",
+  "raebareli",
+  "raebreli",
+  "raebrli",
+  "raebamli",
+  "raebaseli",
+  "raebareli",
+  "raatbareli",
+  "raebareli",
+  "raebari",
+  "raebreli",
+  "raebareli",
+  "raebareli",
+  "raebareli",
+  "rabameli",
+  "rabare",
+  "raebareli",
+  "rabare",
+  "raebare",
+  "raebre",
+  "ratbrel",
+  "raebareli",
+  "rabareli",
+  "raebrli",
+  "raebare",
+  "rabrli",
+  "raebareli",
+  "raebareli",
+  "raebre",
+  "ratbareli",
+  "raebarel",
+  "raebrli",
+  "raebareli",
+  "raebarli",
+  "raebare",
+  "raebar",
+  "raebreli",
+  "raebareli",
+  "ratbarli",
+  "raaebarli",
+  "raebreli",
+  "raaebaeli",
+  "raebali",
+  "raebare",
+  "raebrel",
+  "rabbarel",
+  "raebrli",
+  "raeare",
+  "rabre",
+  "raebarli",
+  "raebrli",
+  "raebai",
+  "rabarli",
+  "rreaaei",
+  "ratarli",
+  "ratbarli",
+  "raer",
+  "raearl",
+  "rabareli",
+  "rabamli",
+  "raali",
+  "ratbae",
+  "rebare",
+  "raaebareli",
+  "ratbbeli",
+  "raebamel",
+  "rbreli",
+  "raebareli",
+  "raebare",
+  "raebre",
+  "abar",
+  "raeb",
+  "raeba",
+  "raebareli",
+  "rabae",
+  "aaeli",
+  "bbi",
+  "raebl",
+  "raebrli",
+  "raebari",
+  "raba",
+  "reeb",
+  "raabba",
+  "ratbrli",
+  "raeri",
+  "rateae",
+  "rbbbbi",
+  "raebrl",
+  "rababel",
+  "rabbbar"
+ ],
+ "rss_growth_mb": -195.9
+}

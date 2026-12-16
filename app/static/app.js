@@ -189,6 +189,10 @@ function sendFrame() {
   if (signSock.buffered > 200000) return;      // network backed up: skip (no lag build-up)
   encoding = true;
   const t = performance.now();
+  // keep the camera's real aspect ratio (a 16:9 webcam must not be squashed into 4:3)
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const gw = Math.min(640, vw), gh = Math.round(gw * vh / vw);
+  if (grab.width !== gw || grab.height !== gh) { grab.width = gw; grab.height = gh; }
   gctx.drawImage(video, 0, 0, grab.width, grab.height);
   grab.toBlob(blob => {
     encoding = false;
