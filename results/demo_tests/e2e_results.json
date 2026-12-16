@@ -1,0 +1,63 @@
+{
+ "live_sign_Azzs12Fapes_seg000": {
+  "reference": "raebareli",
+  "predicted": "rabebareli",
+  "confidence": 0.989,
+  "cer": 0.1111,
+  "latency_ms": 211,
+  "duration_s": 2.45,
+  "stop_reason": "hands_down"
+ },
+ "live_sign_hVk5kRmbmiE_seg004": {
+  "reference": "antigua",
+  "predicted": "antigua",
+  "confidence": 0.923,
+  "cer": 0.0,
+  "latency_ms": 282,
+  "duration_s": 3.65,
+  "stop_reason": "hands_down"
+ },
+ "live_sign_pjZl_1NeN4c_seg007": {
+  "reference": "pragyan",
+  "predicted": "pragan",
+  "confidence": 0.998,
+  "cer": 0.1429,
+  "latency_ms": 113,
+  "duration_s": 1.55,
+  "stop_reason": "hands_down"
+ },
+ "clips_page": {
+  "uid": "-QvgvxCbm1o_seg000",
+  "reference": "sujith wilson",
+  "predicted": "sujithiwison",
+  "cer": 0.1538,
+  "video_playable": true
+ },
+ "_last_run": {
+  "time": "2026-12-16 22:38:04",
+  "server": {
+   "ok": true,
+   "model": "models/demo_model.pt",
+   "model_epoch": 32,
+   "model_source": "epoch32",
+   "vad": "webrtcvad",
+   "stt": "faster-whisper base int8",
+   "stt_error": null,
+   "uptime_s": 4
+  }
+ },
+ "speech_captions": {
+  "sentence": "Hello, your token number is twenty five. Please wait at counter three.",
+  "final": "Hello, your token number is 25. Please wait at counter 3.",
+  "language": "en",
+  "latency_ms": 4130,
+  "expected_words_found": [
+   "counter",
+   "hello",
+   "number",
+   "please",
+   "token",
+   "wait"
+  ]
+ }
+}

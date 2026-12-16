@@ -1,0 +1,190 @@
+"""REAL end-to-end tests of the demo website in Chromium (Playwright), with fake camera/mic.
+
+Chromium is started with
+    --use-fake-ui-for-media-stream               (auto-allow camera + mic)
+    --use-fake-device-for-media-stream
+    --use-file-for-fake-video-capture=<clip.y4m> (a test-set video plays as the webcam)
+    --use-file-for-fake-audio-capture=<wav>      (a spoken sentence plays as the mic)
+so the page runs exactly as with a person in front of the laptop: no shortcuts in the app.
+
+Run (from the repo root; one command):
+    python -m pytest tests/test_demo_e2e.py -v
+    DEMO_PORT=8765 python -m pytest tests/test_demo_e2e.py   # use / start a server on another port
+    bash scripts/test_offline.sh                              # the same, with NO network at all
+
+If no server answers on the port, the tests start one (python -m app.server) and stop it at the end.
+Screenshots + results: results/demo_tests/ (e2e_results.json).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "results" / "demo_tests"
+MEDIA = ROOT / "data" / "cache" / "e2e_media"
+PORT = int(os.environ.get("DEMO_PORT", "8000"))
+URL = f"http://localhost:{PORT}"
+RESULTS = {}
+
+pytest.importorskip("playwright")
+
+
+def _health() -> dict | None:
+    try:
+        with urllib.request.urlopen(URL + "/api/health", timeout=2) as r:
+            return json.load(r)
+    except Exception:                                 # noqa: BLE001
+        return None
+
+
+@pytest.fixture(scope="session")
+def server():
+    """Use the running demo server, or start one for the tests."""
+    proc = None
+    if _health() is None:
+        env = dict(os.environ, DEMO_PORT=str(PORT), HF_HUB_OFFLINE="1")
+        log = open(ROOT / "logs" / f"e2e_server_{PORT}.log", "w")
+        proc = subprocess.Popen([sys.executable, "-u", "-m", "app.server"], cwd=ROOT, env=env,
+                                stdout=log, stderr=subprocess.STDOUT)
+        for _ in range(120):
+            if _health():
+                break
+            assert proc.poll() is None, "server exited; see logs/e2e_server_*.log"
+            time.sleep(1)
+    h = _health()
+    assert h and h["ok"], "demo server not healthy"
+    yield h
+    OUT.mkdir(parents=True, exist_ok=True)
+    old = json.load(open(OUT / "e2e_results.json")) if (OUT / "e2e_results.json").exists() else {}
+    old.update(RESULTS)
+    old["_last_run"] = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "server": h}
+    json.dump(old, open(OUT / "e2e_results.json", "w"), indent=1)
+    if proc:
+        proc.terminate()
+        proc.wait(10)
+
+
+@pytest.fixture(scope="session")
+def media():
+    if not (MEDIA / "media.json").exists():
+        subprocess.check_call([sys.executable, "-m", "tools.make_e2e_media"], cwd=ROOT)
+    return json.load(open(MEDIA / "media.json"))
+
+
+def launch(p, video: str, audio: str):
+    return p.chromium.launch(headless=True, args=[
+        "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+        f"--use-file-for-fake-video-capture={ROOT / video}",
+        f"--use-file-for-fake-audio-capture={ROOT / audio}%noloop",
+        "--autoplay-policy=no-user-gesture-required"])
+
+
+def wait_for(page, js: str, timeout: float):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        v = page.evaluate(js)
+        if v:
+            return v
+        time.sleep(0.3)
+    return None
+
+
+def _clean(t: str) -> str:
+    return re.sub(r"[^a-z ]", "", t.lower()).strip()
+
+
+SIGN_UIDS = ["Azzs12Fapes_seg000", "hVk5kRmbmiE_seg004", "pjZl_1NeN4c_seg007"]
+
+
+@pytest.mark.parametrize("uid", SIGN_UIDS)
+def test_live_sign_recognition(server, media, uid):
+    """Test video as webcam -> page auto-starts -> recording starts by itself -> result in chat."""
+    from playwright.sync_api import sync_playwright
+
+    from src.utils.metrics import cer
+    import pandas as pd
+    ref = _clean(pd.read_csv(ROOT / "data/raw/isl_fs_official/fingerspelling_annotations_updated.csv")
+                 .set_index("uid")["text"][uid])
+    with sync_playwright() as p:
+        b = launch(p, media["videos"][uid], media["silent_wav"])
+        page = b.new_page(viewport={"width": 1366, "height": 768})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(URL)
+        res = wait_for(page, "window.demoState && window.demoState.results.length && window.demoState.results[0]", 45)
+        time.sleep(1.0)                                 # let the chat animation finish
+        page.screenshot(path=str(OUT / f"live_sign_{uid}.png"))
+        saw_rec = page.evaluate("window.demoState.sawRecording === true")
+        chat = page.inner_text("#chat")
+        b.close()
+    assert not errors, f"JavaScript errors: {errors}"
+    assert saw_rec, "recording never started by itself"
+    assert res, "no recognition result within 45 s"
+    text = res["text"]
+    RESULTS[f"live_sign_{uid}"] = {"reference": ref, "predicted": text, "confidence": res["confidence"],
+                                   "cer": round(cer([ref], [text]), 4), "latency_ms": res["latency_ms"],
+                                   "duration_s": res["duration"], "stop_reason": res["reason"]}
+    assert text, "empty result"
+    assert text in chat, "result not shown in the chat"
+
+
+def test_speech_captions(server, media):
+    """Spoken English sentence as mic -> grey partial and white final caption + chat message."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["speech_wav"])
+        page = b.new_page(viewport={"width": 1366, "height": 768})
+        page.goto(URL)
+        final = wait_for(page, "window.demoState && window.demoState.finals.find(f => f.text)", 45)
+        time.sleep(0.5)
+        page.screenshot(path=str(OUT / "speech_captions.png"))
+        caption = page.inner_text("#caption")
+        chat = page.inner_text("#chat")
+        b.close()
+    assert final, "no final caption within 45 s"
+    words = set(_clean(final["text"]).split())
+    expected = {"hello", "token", "number", "please", "wait", "counter"}
+    RESULTS["speech_captions"] = {"sentence": media["sentence"], "final": final["text"],
+                                  "language": final["language"], "latency_ms": final["latency_ms"],
+                                  "expected_words_found": sorted(words & expected)}
+    assert len(words & expected) >= 4, f"caption does not match the sentence: {final['text']}"
+    assert final["text"] in caption and final["text"] in chat
+
+
+def test_clips_page(server):
+    """Backup page: pick the first clip -> it plays -> recognised -> true vs predicted shown."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True, args=["--autoplay-policy=no-user-gesture-required"])
+        page = b.new_page(viewport={"width": 1366, "height": 768})
+        page.goto(URL + "/clips")
+        page.wait_for_selector(".clip-item", timeout=15000)
+        page.click(".clip-item >> nth=0")
+        res = wait_for(page, "window.clipResults.length && window.clipResults[0]", 90)
+        playable = wait_for(page, "document.getElementById('clip-video').readyState >= 2", 20)
+        page.screenshot(path=str(OUT / "clips_page.png"))
+        pred = page.inner_text("#r-pred")
+        b.close()
+    assert res, "clip not recognised within 90 s"
+    RESULTS["clips_page"] = {"uid": res["uid"], "reference": res["reference"], "predicted": res["text"],
+                             "cer": res["cer"], "video_playable": bool(playable)}
+    assert pred not in ("", "–")
+    assert playable, "clip video did not load in the browser"
+
+
+def test_no_external_urls():
+    """The app must work offline: no http(s) URLs to other hosts in the app code."""
+    bad = []
+    for f in list((ROOT / "app").rglob("*.py")) + list((ROOT / "app" / "static").rglob("*")):
+        if f.is_file() and f.suffix in {".py", ".js", ".html", ".css"}:
+            for m in re.finditer(r"https?://([^\s\"'`/:)]+)", f.read_text()):
+                if m.group(1) not in ("localhost", "127.0.0.1"):
+                    bad.append(f"{f.name}: {m.group(0)}")
+    assert not bad, bad

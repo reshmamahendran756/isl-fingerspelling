@@ -1,0 +1,129 @@
+"""Recording state machine for live fingerspelling (pure logic, no MediaPipe, testable).
+
+Feed it one processed frame at a time (timestamp in seconds, kp (54,3) NaN = missing,
+mask (54,)). It decides when a fingerspelled word starts and ends:
+
+    IDLE --(a hand raised above its elbow for `start_frames` frames)--> RECORDING
+    RECORDING --(hands down/gone for stop_lost_s, OR nearly still for still_s,
+                 OR max_s reached)--> finished: returns the recorded frames -> IDLE
+    Recordings shorter than min_s are dropped.
+
+Image coordinates: y grows DOWNWARDS, so "above" means a smaller y.
+"""
+from collections import deque
+
+import numpy as np
+
+L_WRIST, R_WRIST = 0, 21                 # hand landmark 0 of each hand block
+P_L_SHOULDER, P_R_SHOULDER = 42, 43
+P_L_ELBOW, P_R_ELBOW = 44, 45
+HAND_POINTS = [0, 4, 8, 12, 16, 20]    # wrist + fingertips (offsets inside a hand block)
+
+IDLE, RECORDING = "idle", "recording"
+
+
+def raised_hands(kp: np.ndarray, mask: np.ndarray, margin: float = 0.0) -> int:
+    """Number of hands (0-2) that are detected and above their own elbow.
+    If the body (pose) is not found, a detected hand counts as raised."""
+    n = 0
+    for wrist, elbow in ((L_WRIST, P_L_ELBOW), (R_WRIST, P_R_ELBOW)):
+        if not mask[wrist]:
+            continue
+        if not mask[elbow] or np.isnan(kp[elbow, 1]):
+            n += 1
+        elif kp[wrist, 1] < kp[elbow, 1] - margin:
+            n += 1
+    return n
+
+
+def shoulder_width(kp: np.ndarray, mask: np.ndarray) -> float:
+    if mask[P_L_SHOULDER] and mask[P_R_SHOULDER]:
+        w = float(np.linalg.norm(kp[P_L_SHOULDER, :2] - kp[P_R_SHOULDER, :2]))
+        if w > 1e-3:
+            return w
+    return 0.25                              # fallback: a quarter of the image width
+
+
+class SignSession:
+    """See the module docstring. `cfg` is the `sign:` part of configs/demo.yaml."""
+
+    def __init__(self, cfg: dict):
+        self.cfg = cfg
+        self.reset()
+
+    def reset(self):
+        self.state = IDLE
+        self.pre = deque(maxlen=int(self.cfg["start_frames"]))    # frames before the start
+        self.raised_run = 0
+        self.frames = []                     # (t, kp, mask) while recording
+        self.last_raised_t = None
+        self.start_t = None
+
+    def _wrists(self, kp, mask):
+        """Wrist + 5 fingertip positions (in shoulder widths) of each detected hand, as
+        {name: (6, 2)}. Fingertips are included because during fingerspelling the wrist
+        can stay put while the fingers change shape."""
+        sw = shoulder_width(kp, mask)
+        return {name: kp[[i + j for j in HAND_POINTS], :2] / sw
+                for name, i in (("l", L_WRIST), ("r", R_WRIST)) if mask[i]}
+
+    def _is_still(self, now: float) -> bool:
+        """True if, over the last still_s seconds, the wrists and fingertips of every
+        visible hand stayed within still_thresh shoulder widths."""
+        win = self.cfg["still_s"]
+        if now - self.start_t < win + 0.3:      # give the signer a moment first
+            return False
+        recent = [(t, self._wrists(k, m)) for t, k, m in self.frames if t >= now - win]
+        if len(recent) < 3:
+            return False
+        # hands must be visible in (almost) the whole window; vanishing hands are handled
+        # by the hands_down rule instead
+        if np.mean([len(w) > 0 for _, w in recent]) < 0.9:
+            return False
+        for name in ("l", "r"):
+            pts = np.array([w[name] for _, w in recent if name in w])
+            if len(pts) < 3:
+                continue
+            if np.ptp(pts, axis=0).max() > self.cfg["still_thresh"]:   # pts (N, 6, 2)
+                return False
+        return any(len(w) for _, w in recent)
+
+    def update(self, t: float, kp: np.ndarray, mask: np.ndarray):
+        """Process one frame. Returns None, or a finished recording dict
+        {"times", "kp", "mask", "duration", "reason"} (or {"ignored": True, ...})."""
+        raised = raised_hands(kp, mask, self.cfg.get("raise_margin", 0.0)) > 0
+        if self.state == IDLE:
+            self.pre.append((t, kp, mask))
+            self.raised_run = self.raised_run + 1 if raised else 0
+            if self.raised_run >= self.cfg["start_frames"]:
+                self.state = RECORDING
+                self.frames = list(self.pre)     # include the frames that triggered the start
+                self.start_t = self.frames[0][0]
+                self.last_raised_t = t
+            return None
+
+        self.frames.append((t, kp, mask))
+        if raised:
+            self.last_raised_t = t
+        reason = None
+        if t - self.last_raised_t >= self.cfg["stop_lost_s"]:
+            reason = "hands_down"
+        elif t - self.start_t >= self.cfg["max_s"]:
+            reason = "max_length"
+        elif self._is_still(t):
+            reason = "still"
+        if reason is None:
+            return None
+        return self._finish(reason)
+
+    def _finish(self, reason: str) -> dict:
+        # cut the tail after the last frame with a raised hand
+        frames = [f for f in self.frames if f[0] <= self.last_raised_t]
+        self.reset()
+        duration = frames[-1][0] - frames[0][0] if frames else 0.0
+        if duration < self.cfg["min_s"]:
+            return {"ignored": True, "duration": duration, "reason": reason}
+        return {"times": np.array([f[0] for f in frames]),
+                "kp": np.stack([f[1] for f in frames]),
+                "mask": np.stack([f[2] for f in frames]),
+                "duration": duration, "reason": reason}

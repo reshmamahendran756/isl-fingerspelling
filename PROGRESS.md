@@ -6,13 +6,13 @@ Status: todo / doing / done / failed
 |---|---|---|
 | 0 Resume laptop MLP-BiLSTM training (bg, 2 threads, 2.5 h) | doing | started 22:20, logs/overnight_train.log |
 | A1 src/infer.py + 10 test videos | done | epoch-32: 10 random test videos, beam CER 0.0636, greedy 0.0909 (results/demo_infer/epoch32) |
-| A2 Sign capture WebSocket + state machine | todo | |
-| A3 Speech → text (VAD + whisper) | todo | |
-| A4 Main screen | todo | |
-| A5 /clips backup page | todo | |
-| A6 Robustness + scripts/run_demo.sh | todo | |
-| A7 E2E tests (Playwright) | todo | |
-| tag demo-ready-core | todo | |
+| A2 Sign capture WebSocket + state machine | done | app/server.py /ws/sign, app/sign_session.py |
+| A3 Speech → text (VAD + whisper) | done | webrtcvad + faster-whisper base int8 |
+| A4 Main screen | done | app/static/index.html |
+| A5 /clips backup page | done | clips re-encoded to WebM (Chrome cannot play the MPEG-4 Part 2 mp4s) |
+| A6 Robustness + scripts/run_demo.sh | done | |
+| A7 E2E tests (Playwright) | done | 6/6 pass, also with no network (scripts/test_offline.sh) |
+| tag demo-ready-core | done | |
 | B1 letter reveal | todo | |
 | B2 name correction | todo | |
 | B3 quick phrases | todo | |

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-way ISL Conversation – test clips</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Test clips (backup)</h1>
+    <p class="tagline">ISL-FS test-set videos, recognised through the same pipeline as the live camera</p>
+  </div>
+  <div class="top-right"><a class="chip link" href="/">← Live conversation</a></div>
+</header>
+<div id="banner" class="banner hidden" role="alert"></div>
+<main class="clips-layout">
+  <section class="panel">
+    <h2 style="margin:0 0 8px;font-size:16px">Pick a clip <span class="stats">★ = recognised correctly in our tests</span></h2>
+    <div id="clip-list" class="clip-list">Loading…</div>
+  </section>
+  <section class="panel">
+    <video id="clip-video" class="clip-video" controls muted playsinline></video>
+    <div class="controls">
+      <button id="btn-run" class="btn" disabled>Recognise</button>
+      <button id="btn-speak" class="btn ghost" disabled>🔊 Speak</button>
+      <span id="clip-status" class="stats"></span>
+    </div>
+    <div class="result-grid">
+      <div class="k">True text</div><div id="r-true">–</div>
+      <div class="k">Predicted</div><div id="r-pred">–</div>
+      <div class="k">Details</div><div id="r-meta" class="stats" style="font-size:14px">–</div>
+    </div>
+  </section>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/clips.js"></script>
+</body>
+</html>

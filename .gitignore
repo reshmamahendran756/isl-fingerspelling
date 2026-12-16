@@ -32,3 +32,6 @@ results/signer_labels/*.jpg
 results/keypoints/overlays/
 logs/
 colab_upload/
+
+# Demo test screenshots show the ISL-FS interpreters (faces): local only
+results/demo_tests/*.png

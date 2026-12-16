@@ -18,3 +18,20 @@ Decisions and problems, in time order.
   sentence: base 3.3 s (1.7x real time), small 12.5 s (6.5x). small is over the 2x limit → base.
   Random-noise input is much slower (temperature fallback), so the VAD gate matters.
 - pyttsx3 works (espeak library present even without the espeak binary): used to make the test WAV.
+- 22:30 Server (FastAPI) + page running. Only the latest webcam frame is processed (older ones
+  dropped); MediaPipe runs in its own worker thread per connection with the training settings.
+- Fix: the "still hands" stop rule fired when the hands vanished (the window still held a few
+  frames with hands) and added a trailing letter ("raebarelik"). Now: still-stop needs hands in
+  ≥90% of the window, and every recording is cut after the last frame with a raised hand.
+- Finding: the ISL-FS mp4s are MPEG-4 Part 2 ("FMP4"), which Chrome cannot play → /clips serves
+  VP8 WebM copies made with OpenCV (data/cache/clips_webm, not committed).
+- Speech test first failed: the sign side spoke a result during the sentence, and the mic mute
+  (by design: no self-transcription) threw the phrase away. The speech test now uses an empty
+  camera feed. Language from a partial is reused for the final (saves one Whisper pass).
+- Chromium headless has no speechSynthesis voices → the pyttsx3 backend fallback (/api/tts) was
+  used in the tests (cache in data/cache/tts). Real Chrome on the desktop uses its own voices.
+- 22:37 A7: tests/test_demo_e2e.py 6/6 pass (3 live sign clips, speech captions, /clips, no
+  external URLs). Also 6/6 inside `unshare -rn` (no network at all): scripts/test_offline.sh.
+  Live-pipeline results (epoch 32): raebareli → raebareli, antigua → antigua, pragyan → pragan.
+  Results vary a little run to run (frame timing). results/demo_tests/e2e_results.json.
+- Screenshots show the interpreters' faces → kept local (gitignored), like the face crops.

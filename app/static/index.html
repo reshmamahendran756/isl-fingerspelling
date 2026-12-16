@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-way ISL Conversation</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Two-way ISL Conversation</h1>
+    <p class="tagline">Fingerspelled names to speech, speech to captions, for real-world service counters</p>
+  </div>
+  <div class="top-right">
+    <span id="conn-sign" class="chip off" title="Sign connection">● Sign</span>
+    <span id="conn-speech" class="chip off" title="Speech connection">● Speech</span>
+    <a class="chip link" href="/clips" id="clips-link">Backup: test clips</a>
+    <button id="btn-settings" class="chip link hidden" title="Settings">⚙ Settings</button>
+  </div>
+</header>
+
+<div id="banner" class="banner hidden" role="alert"></div>
+
+<main class="layout">
+  <section class="panel cam-panel">
+    <div class="stage" id="stage">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+      <div id="cam-placeholder" class="cam-placeholder">Camera is off</div>
+    </div>
+    <div id="badge" class="badge idle">Show your hands</div>
+    <div id="quality" class="quality hidden">
+      <span>Hand tracking</span><div class="meter"><div id="quality-bar"></div></div>
+      <span id="quality-warn" class="warn hidden">Move to better light</span>
+    </div>
+    <div class="controls">
+      <button id="btn-cam" class="btn">Start camera</button>
+      <button id="btn-mic" class="btn">Start mic</button>
+      <span class="stats" id="stats">–</span>
+    </div>
+    <div id="quick" class="quick hidden"></div>
+  </section>
+
+  <section class="panel chat-panel">
+    <div class="chat-head">
+      <h2>Conversation</h2>
+      <button id="btn-download" class="btn small hidden">Download .txt</button>
+    </div>
+    <div id="chat" class="chat" aria-live="polite">
+      <div class="chat-empty" id="chat-empty">Fingerspell a name to the camera, or speak to the microphone.</div>
+    </div>
+  </section>
+</main>
+
+<footer class="caption-bar">
+  <div id="caption" class="caption"><span class="caption-hint">Live captions of the speaker appear here</span></div>
+  <div class="latency" id="latency"></div>
+</footer>
+
+<div id="settings" class="settings hidden" role="dialog" aria-label="Settings"></div>
+
+<script src="/static/common.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

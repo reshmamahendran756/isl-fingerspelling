@@ -1,0 +1,301 @@
+// Main page: webcam -> /ws/sign (keypoints, recording, result) and mic -> /ws/speech (captions).
+"use strict";
+
+const state = {
+  features: {}, signCfg: {}, camOn: false, micOn: false, speaking: false,
+  transcript: [],                    // {who, text, time} for the .txt download
+  results: [], finals: [],           // also read by the end-to-end tests
+};
+window.demoState = state;
+
+// ------------------------------------------------------------------ chat
+function addMessage(who, text, extra = {}) {
+  $("chat-empty") && $("chat-empty").remove();
+  const time = nowTime();
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  const icon = who === "signer" ? "✋" : who === "speaker" ? "🎤" : "";
+  const label = who === "signer" ? "Signer" : who === "speaker" ? "Speaker" : "";
+  if (who !== "system") {
+    const w = document.createElement("div");
+    w.className = "who";
+    w.textContent = `${icon} ${label} · ${time}`;
+    div.appendChild(w);
+  }
+  const body = document.createElement("div");
+  body.className = "body";
+  if (extra.letters && state.features.letter_reveal) revealLetters(body, extra.letters);
+  else body.textContent = text;
+  div.appendChild(body);
+  if (extra.meta) {
+    const m = document.createElement("div");
+    m.className = "meta"; m.textContent = extra.meta; div.appendChild(m);
+  }
+  $("chat").appendChild(div);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  if (who !== "system") state.transcript.push({ who: label, text, time });
+  return div;
+}
+
+// B1: letters appear one by one, coloured by the model's confidence
+function confColour(p) { return p >= 0.9 ? "var(--signer)" : p >= 0.7 ? "#f3d23b" : "var(--danger)"; }
+function revealLetters(el, letters) {
+  letters.forEach(([ch, p], i) => {
+    const s = document.createElement("span");
+    s.className = "letter";
+    s.textContent = ch === " " ? " " : ch;
+    s.style.color = confColour(p);
+    s.style.animationDelay = (i * 90) + "ms";
+    s.title = "confidence " + Math.round(p * 100) + "%";
+    el.appendChild(s);
+  });
+}
+
+// ------------------------------------------------------------------ badge + stats
+function setBadge(kind, text) {
+  const b = $("badge");
+  b.className = "badge " + kind;
+  b.textContent = text;
+}
+let badgeHold = 0;                   // keep a result/warning visible for a moment
+function badgeFromState(s, recS) {
+  if (Date.now() < badgeHold) return;
+  if (s === "recording") setBadge("recording", `● Recording ${recS ? recS.toFixed(1) + " s" : ""}`);
+  else setBadge("idle", "Show your hands");
+}
+
+// ------------------------------------------------------------------ camera + sign socket
+const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
+const grab = document.createElement("canvas");
+grab.width = 640; grab.height = 480;
+const gctx = grab.getContext("2d");
+let camStream = null, sendTimer = null, lastKp = null;
+
+const signSock = new ReconnectingSocket("/ws/sign", {
+  onStatus: ok => { $("conn-sign").className = "chip " + (ok ? "on" : "off");
+                    if (!ok && state.camOn) showBanner("Connection to the server lost – reconnecting…");
+                    else if (ok) showBanner(""); },
+  onMessage: onSignMessage,
+});
+
+const HAND_EDGES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+                    [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const POSE_EDGES = [[0,1],[0,2],[2,4],[1,3],[3,5]];   // shoulders, elbows, wrists (indices in our 12)
+
+function drawOverlay(m) {
+  const W = overlay.width = overlay.clientWidth, H = overlay.height = overlay.clientHeight;
+  ctx.clearRect(0, 0, W, H);
+  if (!m) return;
+  // the video is letter-boxed (object-fit: contain): map image fractions to the drawn area
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const s = Math.min(W / vw, H / vh), dw = vw * s, dh = vh * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
+  const P = p => [ox + p[0] * dw, oy + p[1] * dh];
+  const lines = (pts, edges, colour, width) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = width;
+    for (const [a, b] of edges) { const A = P(pts[a]), B = P(pts[b]);
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); }
+  };
+  if (m.pose) lines(m.pose, POSE_EDGES, "rgba(255,255,255,.5)", 2);
+  for (const [pts, col] of [[m.l, "#2fbf88"], [m.r, "#4f8cff"]]) {
+    if (!pts) continue;
+    lines(pts, HAND_EDGES, col, 3);
+    ctx.fillStyle = "#fff";
+    for (const p of pts) { const [x, y] = P(p); ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
+  }
+}
+
+function onSignMessage(m) {
+  if (m.type === "frame") {
+    lastKp = m;
+    if (m.state === "recording") state.sawRecording = true;
+    drawOverlay(m);
+    badgeFromState(m.state, m.rec_s);
+    $("stats").textContent = `${m.fps.toFixed(1)} fps processed · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}`;
+    updateQuality(m.quality);
+  } else if (m.type === "status" && m.state === "recognising") {
+    setBadge("recognising", "Recognising…"); badgeHold = Date.now() + 3000;
+  } else if (m.type === "result") {
+    state.results.push(m);
+    badgeHold = Date.now() + 1500;
+    $("latency").textContent = `sign → text ${m.latency_ms} ms`;
+    if (m.empty) {
+      setBadge("warn", "Please sign again slowly");
+      addMessage("system", "Please sign again slowly");
+      return;
+    }
+    setBadge("result", "✓ " + m.text);
+    const div = addMessage("signer", m.text, { letters: m.letters,
+      meta: `confidence ${Math.round(m.confidence * 100)}% · ${m.duration}s` });
+    if (state.features.name_correction && window.suggestName) window.suggestName(div, m.text);
+    speakSigner(m.text);
+  } else if (m.type === "ignored") {
+    // too short to be a word: nothing to show
+  } else if (m.type === "error") {
+    showBanner("Server: " + m.message);
+    setTimeout(() => showBanner(""), 5000);
+  }
+}
+
+async function startCamera() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+  } catch (e) {
+    showBanner(e.name === "NotAllowedError" ? "Camera permission was refused. Allow the camera in the address bar, then press Start camera. (Backup: the test-clips page.)"
+             : e.name === "NotFoundError" ? "No camera found. Use the test-clips page instead (link at the top right)."
+             : "Camera error: " + e.message);
+    return;
+  }
+  video.srcObject = camStream;
+  $("cam-placeholder").classList.add("hidden");
+  state.camOn = true;
+  $("btn-cam").textContent = "Stop camera"; $("btn-cam").classList.add("stop");
+  signSock.open();
+  const interval = 1000 / 20;        // ~20 fps
+  sendTimer = setInterval(sendFrame, interval);
+}
+
+let encoding = false;
+function sendFrame() {
+  if (!state.camOn || !signSock.ready || encoding || video.readyState < 2) return;
+  if (signSock.buffered > 200000) return;      // network backed up: skip (no lag build-up)
+  encoding = true;
+  const t = performance.now();
+  gctx.drawImage(video, 0, 0, grab.width, grab.height);
+  grab.toBlob(blob => {
+    encoding = false;
+    if (!blob) return;
+    blob.arrayBuffer().then(buf => {
+      const out = new Uint8Array(8 + buf.byteLength);
+      new DataView(out.buffer).setFloat64(0, t, true);
+      out.set(new Uint8Array(buf), 8);
+      signSock.send(out.buffer);
+    });
+  }, "image/jpeg", 0.7);
+}
+
+function stopCamera() {
+  clearInterval(sendTimer);
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; state.camOn = false;
+  signSock.close();
+  video.srcObject = null;
+  drawOverlay(null);
+  $("cam-placeholder").classList.remove("hidden");
+  $("btn-cam").textContent = "Start camera"; $("btn-cam").classList.remove("stop");
+  setBadge("idle", "Camera is off");
+}
+
+// ------------------------------------------------------------------ speaking the signer's words
+function speakSigner(text) {
+  Speech.speak(text,
+    () => { state.speaking = true; speechSock.send(JSON.stringify({ type: "mute", value: true })); },
+    () => { setTimeout(() => { state.speaking = false;
+                               speechSock.send(JSON.stringify({ type: "mute", value: false })); }, 300); });
+  // mute right away too (the start event can come late)
+  state.speaking = true;
+  speechSock.send(JSON.stringify({ type: "mute", value: true }));
+}
+window.speakSigner = speakSigner;
+
+// ------------------------------------------------------------------ microphone + speech socket
+let audioCtx = null, micStream = null, workletNode = null, partialEl = null;
+
+const speechSock = new ReconnectingSocket("/ws/speech", {
+  onStatus: ok => { $("conn-speech").className = "chip " + (ok ? "on" : "off"); },
+  onMessage: onSpeechMessage,
+});
+
+const finished = new Set();
+function setCaption(text, kind) {
+  const c = $("caption");
+  c.innerHTML = "";
+  const s = document.createElement("span");
+  s.className = kind; s.textContent = text;
+  c.appendChild(s);
+}
+function onSpeechMessage(m) {
+  if (m.type === "speech_start") {
+    setCaption("…", "partial");
+  } else if (m.type === "partial") {
+    if (!finished.has(m.id)) setCaption(m.text, "partial");
+  } else if (m.type === "final") {
+    finished.add(m.id);
+    state.finals.push(m);
+    $("latency").textContent = `speech → caption ${m.latency_ms} ms (${m.audio_s}s audio)`;
+    if (!m.text) return;
+    setCaption(m.text, "final");
+    addMessage("speaker", m.text, { meta: m.language === "hi" ? "Hindi" : "" });
+  } else if (m.type === "error") {
+    showBanner(m.message);
+  }
+}
+
+async function startMic() {
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    showBanner(e.name === "NotAllowedError" ? "Microphone permission was refused. Allow it in the address bar, then press Start mic."
+             : e.name === "NotFoundError" ? "No microphone found." : "Microphone error: " + e.message);
+    return;
+  }
+  try {
+    audioCtx = new AudioContext({ sampleRate: 16000 });         // the browser resamples to 16 kHz
+    await audioCtx.audioWorklet.addModule("/static/mic-worklet.js");
+    const src = audioCtx.createMediaStreamSource(micStream);
+    workletNode = new AudioWorkletNode(audioCtx, "mic-chunker");
+    workletNode.port.onmessage = e => {
+      if (state.speaking) return;                                  // never caption our own voice
+      const f = e.data, pcm = new Int16Array(f.length);
+      for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
+      speechSock.send(pcm.buffer);
+    };
+    src.connect(workletNode);
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+  } catch (e) {
+    showBanner("Audio setup failed: " + e.message);
+    return;
+  }
+  speechSock.open();
+  state.micOn = true;
+  $("btn-mic").textContent = "Stop mic"; $("btn-mic").classList.add("stop");
+}
+
+function stopMic() {
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  micStream = null; audioCtx = null; state.micOn = false;
+  speechSock.close();
+  $("btn-mic").textContent = "Start mic"; $("btn-mic").classList.remove("stop");
+}
+
+// ------------------------------------------------------------------ quality meter (B4)
+let lowSince = 0;
+function updateQuality(q) {
+  if (!state.features.quality_meter) return;
+  $("quality-bar").style.width = Math.round(q * 100) + "%";
+  $("quality-bar").style.background = q > 0.6 ? "var(--signer)" : q > 0.3 ? "#f3d23b" : "var(--danger)";
+}
+
+// ------------------------------------------------------------------ start-up
+$("btn-cam").onclick = () => state.camOn ? stopCamera() : startCamera();
+$("btn-mic").onclick = () => state.micOn ? stopMic() : startMic();
+
+async function init() {
+  try {
+    const cfg = await (await fetch("/api/config")).json();
+    state.features = cfg.features || {}; state.signCfg = cfg.sign || {};
+  } catch (e) {
+    showBanner("Cannot reach the server. Is scripts/run_demo.sh running?");
+  }
+  try {
+    const h = await (await fetch("/api/health")).json();
+    if (h.stt_error) showBanner("Speech recognition unavailable: " + h.stt_error);
+  } catch (e) {}
+  document.dispatchEvent(new CustomEvent("demo-ready"));
+  // hands-free: start both right away (the browser asks for permission the first time)
+  startCamera();
+  startMic();
+}
+window.addEventListener("error", e => { console.error(e); });
+init();

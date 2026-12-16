@@ -1,0 +1,47 @@
+# Settings for the two-way demo app (app/server.py). All thresholds live here.
+
+server:
+  host: 127.0.0.1
+  port: 8000
+
+model:
+  checkpoint: models/demo_model.pt
+  config: models/demo_config.yaml
+  beam_width: 10
+  threads: 2              # torch threads for the recogniser
+
+sign:                     # webcam -> keypoints -> recording state machine
+  start_frames: 5         # IDLE -> RECORDING after this many frames in a row with a raised hand
+  raise_margin: 0.0       # wrist must be this far above the elbow (fraction of image height)
+  stop_lost_s: 0.8        # stop when no raised hand for this long
+  still_s: 1.0            # ... or when the hands stay nearly still for this long
+  still_thresh: 0.08      # "nearly still" = wrists move less than this (shoulder widths) over still_s
+  max_s: 8.0              # hard limit of one recording
+  min_s: 0.6              # shorter recordings are ignored
+  min_conf: 0.0           # results below this confidence get the "please sign again" message
+  fps: 30.0               # resample to the training frame rate
+  jpeg_max_width: 640
+
+speech:                   # microphone -> VAD -> Whisper
+  vad_order: [webrtcvad, silero, energy]   # first one that loads is used
+  webrtc_aggressiveness: 2                 # 0..3, higher = stricter
+  energy_threshold: 0.015                  # RMS, only for the energy fallback
+  frame_ms: 30
+  start_frames: 4          # voiced 30 ms frames in a row to start a phrase
+  end_silence_s: 0.8       # silence that ends a phrase
+  max_phrase_s: 15.0
+  min_phrase_s: 0.4
+  partial_every_s: 1.5
+  whisper_model: base      # small was 6.5x real time on this laptop (OVERNIGHT_LOG.md) -> base
+  whisper_compute: int8
+  whisper_threads: 4
+  languages: [en, hi]      # auto-detect, but only between these
+  model_dir: models/whisper
+
+features:                 # Part B extras (true = on)
+  letter_reveal: false
+  name_correction: false
+  quick_phrases: false
+  quality_meter: false
+  transcript_download: false
+  settings_panel: false
