@@ -22,6 +22,12 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   Colab notebook got an optional "both datasets" section; `scripts/pack_for_colab.sh` makes the
   optional `isign_data.tgz`. Tests: `tests/test_isign_dataset.py`.
 
+### Fixed
+- e2e test `test_two_person_layout`: bubble side is now measured on screen (this Chromium
+  reports a different align-self keyword), and the caption check is "exactly the speaker's
+  sentence" (the old "signed word not in caption" could never pass: the sentence contains the
+  signed name). All 4 new e2e tests pass (`results/demo_tests/e2e_results.json`).
+
 ### Changed
 - **Upload is easy to find:** the button is now a big green dashed button inside the Signer panel,
   "⬆ Upload a signing video → get text and speech" (was a small "Upload video" next to Record).

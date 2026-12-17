@@ -20,9 +20,12 @@ SPOKEN = "Hello Priya, please take a seat."
 
 
 def _side(page, selector: str) -> str:
-    """'left' or 'right': where a chat bubble sits (CSS align-self)."""
-    return page.evaluate(f"getComputedStyle(document.querySelector('{selector}')).alignSelf") \
-        .replace("flex-start", "left").replace("flex-end", "right")
+    """'left' or 'right': where a chat bubble really sits on screen, measured against its
+    chat column (the computed align-self keyword differs between Chromium versions)."""
+    return page.evaluate(f"""(() => {{ const m = document.querySelector('{selector}');
+        const b = m.getBoundingClientRect(), c = m.parentElement.getBoundingClientRect();
+        const gapLeft = b.left - c.left, gapRight = c.right - b.right;
+        return Math.abs(gapLeft - gapRight) < 2 ? 'centre' : (gapLeft < gapRight ? 'left' : 'right'); }})()""")
 
 
 def test_two_person_layout(server, media):
@@ -79,7 +82,9 @@ def test_two_person_layout(server, media):
     assert "Signer" in who[0] and "Speaker" in who[1]
     assert all(":" in w for w in who), "no time in the name label"
     assert label.strip().startswith("🎤 Speaker says:") or "Speaker says:" in label
-    assert SPOKEN in caption and SIGNED not in caption.lower(), "caption bar must show only the speaker"
+    # exactly the speaker's sentence and nothing else (the sentence itself contains the signed
+    # name "Priya", so "SIGNED not in caption" cannot be used)
+    assert caption.strip() == SPOKEN, f"caption bar must show only the speaker: {caption!r}"
     assert SPOKEN in live
     assert SIGNED in words
     assert n_spoken_after == n_spoken + 1, "Speak again did not speak the last word"

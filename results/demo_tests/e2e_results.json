@@ -55,7 +55,7 @@
   "video_playable": true
  },
  "_last_run": {
-  "time": "2026-12-17 11:59:02",
+  "time": "2026-12-17 21:14:18",
   "server": {
    "ok": true,
    "model": "models/demo_model.pt",
@@ -64,7 +64,7 @@
    "vad": "webrtcvad",
    "stt": "faster-whisper base int8",
    "stt_error": null,
-   "uptime_s": 2
+   "uptime_s": 129
   }
  },
  "speech_captions": {
@@ -155,8 +155,12 @@
    ],
    "overlay_frames": 76,
    "duration_s": 2.5,
-   "seconds_total": 9.2,
-   "video_playable": true
+   "seconds_total": 20.0,
+   "video_playable": true,
+   "spoken": [
+    "raebareli"
+   ],
+   "signer_status_after": "waiting"
   },
   "hVk5kRmbmiE_seg004": {
    "reference": "antigua",
@@ -168,8 +172,12 @@
    ],
    "overlay_frames": 108,
    "duration_s": 3.57,
-   "seconds_total": 10.4,
-   "video_playable": true
+   "seconds_total": 22.7,
+   "video_playable": true,
+   "spoken": [
+    "antigua"
+   ],
+   "signer_status_after": "waiting"
   },
   "pjZl_1NeN4c_seg007": {
    "reference": "pragyan",
@@ -181,8 +189,12 @@
    ],
    "overlay_frames": 46,
    "duration_s": 1.5,
-   "seconds_total": 6.4,
-   "video_playable": true
+   "seconds_total": 13.1,
+   "video_playable": true,
+   "spoken": [
+    "pragyan"
+   ],
+   "signer_status_after": "waiting"
   }
  },
  "upload_errors": {
@@ -206,5 +218,48 @@
   "raw": "rwanda",
   "vocab_word": "rwanda",
   "distance": 0
+ },
+ "ui_two_person_layout": {
+  "status": {
+   "signer_idle": "Waiting",
+   "speaker_idle": "Listening",
+   "signer_recognising": "Recognising",
+   "signer_after_result": "Waiting",
+   "speaker_partial": "Transcribing",
+   "speaker_final": "Listening"
+  },
+  "sides": {
+   "signer": "left",
+   "speaker": "right"
+  },
+  "bubble_colours": [
+   "rgb(47, 191, 136)",
+   "rgb(61, 139, 255)"
+  ],
+  "who": [
+   "\u270b Signer \u00b7 09:14:10 PM",
+   "\ud83c\udfa4 Speaker \u00b7 09:14:10 PM"
+  ],
+  "caption": "Hello Priya, please take a seat.",
+  "caption_label": "\ud83c\udfa4 Speaker says:"
+ },
+ "ui_recording_status": {
+  "uid": "Azzs12Fapes_seg000",
+  "shown": "Recording 0.9 s"
+ },
+ "ui_alphabet": {
+  "letters": "abcdefghijklmnopqrstuvwxyz",
+  "canvases": 26,
+  "animated": true,
+  "opened": "Letter V",
+  "speed": "0.80\u00d7",
+  "spoken": [
+   "v"
+  ],
+  "info": "ISL-FS clip dfGReyQzBAc_seg000, frames 166\u2013176 (11 frames at 29.97 fps, train split), both hands seen in 100% of frames; chosen from 237 examples."
+ },
+ "upload_button": {
+  "text": "\u2b06 Upload a signing video \u2192 get text and speech",
+  "in_signer_panel": true
  }
 }
