@@ -95,3 +95,27 @@ def test_configs():
     assert both["data"]["use_isign"] is True and both["data"]["isign_weight"] == 0.5
     assert both["train"]["frame_loss_weight"] == 0.3
     assert both["out"]["results_dir"] == "results/runs/train_both"
+
+
+def test_quality_filter_drops_segments_with_hands_missing(tmp_path):
+    """B2 filter: a segment is dropped if a hand is missing in more than max_pct % of its frames."""
+    n = 10
+    mask = np.ones((n, 54), np.uint8)
+    mask[5:, 21:42] = 0                                  # right hand missing in frames 5..9
+    np.savez(tmp_path / "c1.npz", mask=mask, fps=10.0, frame_idx=np.arange(n))
+    segs = pd.DataFrame({"uid": ["a", "b"], "clip_uid": ["c1", "c1"],
+                         "start_sec": [0.0, 0.5], "end_sec": [0.45, 0.95]})
+    assert isign.hand_missing_pct(mask[5:], "any") == 100.0
+    assert isign.hand_missing_pct(mask[5:], "both") == 0.0
+    kept, dropped = isign.quality_filter(segs, tmp_path, 40, "any")
+    assert list(kept["uid"]) == ["a"] and dropped == 1
+    kept, dropped = isign.quality_filter(segs, tmp_path, 40, "both")    # one hand is enough
+    assert list(kept["uid"]) == ["a", "b"] and dropped == 0
+
+
+def test_finetune_config():
+    ft = load_config("configs/finetune_isign.yaml")
+    assert ft["train"]["init_checkpoint"] == "models/demo_model.pt"
+    assert ft["data"]["use_isign"] and ft["data"]["isign_max_missing_pct"] == 40
+    assert ft["train"]["frame_loss_weight"] == 0.3 and ft["train"]["lr"] < 0.001
+    assert ft["model"]["name"] == "mlp_bilstm"

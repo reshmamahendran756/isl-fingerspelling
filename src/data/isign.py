@@ -136,6 +136,34 @@ def cut_segment(d: dict, start_sec: float, end_sec: float) -> dict:
             "fps": d["fps"], "width": d["width"], "height": d["height"]}
 
 
+def hand_missing_pct(mask: np.ndarray, kind: str = "any") -> float:
+    """% of frames (mask T x 54) where a hand is missing: kind "any" = at least one of the
+    two hands, "both" = no hand at all. Point 0 / 21 = left / right wrist."""
+    if len(mask) == 0:
+        return 100.0
+    left, right = mask[:, 0] == 0, mask[:, 21] == 0
+    miss = (left | right) if kind == "any" else (left & right)
+    return 100.0 * float(miss.mean())
+
+
+def quality_filter(segs: pd.DataFrame, kp_dir: Path, max_pct: float, kind: str = "any"):
+    """Drop segments whose frames miss a hand too often (weak keypoints). Returns
+    (kept segments, dropped count). Reads every clip file once (fast: only masks)."""
+    keep = []
+    for clip, group in segs.groupby("clip_uid", sort=False):
+        try:
+            d = np.load(kp_dir / f"{clip}.npz")
+            t, mask = d["frame_idx"] / float(d["fps"]), d["mask"]
+        except (OSError, ValueError, EOFError, KeyError):
+            continue
+        for r in group.itertuples():
+            sel = (t >= r.start_sec) & (t <= r.end_sec)
+            if hand_missing_pct(mask[sel], kind) <= max_pct:
+                keep.append(r.Index)
+    kept = segs.loc[sorted(keep)].reset_index(drop=True)
+    return kept, len(segs) - len(kept)
+
+
 def video_of_isl_fs_uid(uid: str) -> str:
     """ISL-FS segment uid 'Azzs12Fapes_seg000' -> source video 'Azzs12Fapes'."""
     return uid.rsplit("_seg", 1)[0]

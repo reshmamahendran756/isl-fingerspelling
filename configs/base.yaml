@@ -17,6 +17,8 @@ data:
   use_isign: false        # true = add the kept iSign segments to the training set
   isign_weight: 0.5       # loss weight of one iSign sample (ISL-FS = 1); weak labels count less
   isign_allow_missing: false  # true = use only clips whose keypoints exist (extraction running)
+  isign_max_missing_pct: null  # quality filter: drop segments with a hand missing in > X % of frames
+  isign_missing_kind: any      # any = one of the two hands missing counts; both = no hand at all
   isign_keypoint_dir: data/keypoints/isign_fs
   isign_manifest: data/raw/isign_fs/manifest.csv
 

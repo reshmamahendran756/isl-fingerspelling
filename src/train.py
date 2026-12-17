@@ -24,6 +24,13 @@ What happens:
      metrics.json, predictions.csv, log.csv, config.yaml, run_info.json in
      results/runs/<model>/<split>/seed<k>/.
 
+  Fine-tuning (train.init_checkpoint: a .pt file): start from those weights instead of a
+     random model (a new frame head, if any, starts random). The starting model's validation
+     CER is "epoch 0": if no epoch beats it, best.pt stays the starting model.
+  Time budget (--deadline): training stops between epochs once the deadline is passed OR
+     the next epoch would not finish before it (estimated from the last epoch).
+     --finish-at-deadline then tests best.pt as if training had ended normally.
+
   Optional second source, iSign (data.use_isign, default false; src/data/isign.py): extra
      weakly labelled segments in the TRAIN set only. Each sample's CTC loss is multiplied by
      its weight (1 for ISL-FS, data.isign_weight for iSign) before averaging over the batch.
@@ -174,6 +181,42 @@ def frame_loss(frame_logits, frame_y):
                                              frame_y, ignore_index=-100)
 
 
+def bench_batches(model, loader, opt, ctc, device, grad_clip, frame_w: float, n: int) -> dict:
+    """Time n training batches (after 3 warm-up batches): for choosing the thread count."""
+    model.train()
+    times = []
+    for i, batch in enumerate(loader):
+        if i >= n + 3:
+            break
+        t0 = time.time()
+        x, x_lens = batch["x"].to(device), batch["x_lens"].to(device)
+        if frame_w > 0:
+            lp, fl = model(x, x_lens, return_frame=True)
+            loss = weighted_ctc(ctc, lp, batch, x_lens, device) + frame_w * frame_loss(fl, batch["frame_y"].to(device))
+        else:
+            lp = model(x, x_lens)
+            loss = weighted_ctc(ctc, lp, batch, x_lens, device)
+        opt.zero_grad(); loss.backward()
+        if grad_clip:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        opt.step()
+        if i >= 3:
+            times.append(time.time() - t0)
+    per = float(np.mean(times))
+    return {"threads": torch.get_num_threads(), "seconds_per_batch": round(per, 3),
+            "batches_per_epoch": len(loader), "estimated_epoch_minutes": round(per * len(loader) / 60, 1)}
+
+
+def load_init_checkpoint(model, path: str) -> None:
+    """Fine-tuning: copy the weights of a trained model. Only a missing frame head is allowed
+    (it is new); anything else that does not fit is an error."""
+    sd = torch.load(path, map_location="cpu", weights_only=False)["model"]
+    missing, unexpected = model.load_state_dict(sd, strict=False)
+    assert not unexpected, f"init checkpoint has weights this model does not: {unexpected}"
+    assert all(k.startswith("frame_out") for k in missing), f"init checkpoint misses {missing}"
+    print(f"fine-tuning from {path} (new, random: {missing or 'nothing'})")
+
+
 def train_one_epoch(model, loader, opt, ctc, device, grad_clip, frame_loss_weight: float = 0.0):
     """One pass over the training set. Returns (mean total loss, mean CTC loss,
     mean frame loss); the frame loss is 0 when frame_loss_weight is 0."""
@@ -236,7 +279,16 @@ def main(args) -> bool:
 
     state = {"epoch": 0, "best_cer": float("inf"), "best_epoch": 0, "bad_epochs": 0, "log": []}
     last = ckpt_dir / "last.pt"
-    if args.resume and last.exists():
+    resuming = args.resume and last.exists()
+    if tc.get("init_checkpoint") and not resuming:
+        load_init_checkpoint(model, tc["init_checkpoint"])
+    if args.bench_batches:
+        loader = make_loader(train_ds, tc["batch_size"], shuffle=True, num_workers=tc["num_workers"],
+                             seed=args.seed)
+        print(json.dumps(bench_batches(model, loader, opt, ctc, device, tc["grad_clip"], frame_w,
+                                       args.bench_batches)), flush=True)
+        return True
+    if resuming:
         ck = torch.load(last, map_location=device, weights_only=False)
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
         sched.load_state_dict(ck["sched"]); set_rng_state(ck["rng"])
@@ -247,6 +299,14 @@ def main(args) -> bool:
         ckpt_dir.mkdir(parents=True, exist_ok=True)
         yaml.safe_dump(cfg, open(res_dir / "config.yaml", "w"), sort_keys=False)
 
+    if tc.get("init_checkpoint") and not resuming and not args.time_epochs:
+        # epoch 0 = the starting model: fine-tuning must beat it to replace best.pt
+        cer0 = scores(predict(model, val_loader, device))["cer_greedy"]
+        state.update(best_cer=cer0, best_epoch=0)
+        state["log"].append({"epoch": 0, "val_cer_greedy": round(cer0, 5), "lr": tc["lr"]})
+        torch.save({"model": model.state_dict(), "epoch": 0, "val_cer": cer0}, ckpt_dir / "best.pt")
+        print(f"epoch   0  (starting model)  val CER {cer0:.4f}", flush=True)
+
     max_epochs = args.time_epochs or tc["max_epochs"]
     def keep_going() -> bool:
         # CTC models output only blanks for the first epochs (val CER stays 1.0), so early
@@ -256,12 +316,16 @@ def main(args) -> bool:
         return state["epoch"] < tc.get("min_epochs", 0) or state["bad_epochs"] < tc["patience"]
 
     while keep_going():
-        if args.deadline and time.time() > args.deadline:
-            # time limit (Kaggle/Colab sessions end after a few hours): last.pt is already
-            # saved, so the same command with --resume continues from here
-            print(f"time limit reached after epoch {state['epoch']}: stopping; run again to resume",
-                  flush=True)
-            return False
+        last_secs = state["log"][-1].get("seconds_total", 0) if state["log"] else 0
+        if args.deadline and time.time() + last_secs > args.deadline:
+            # time limit (Kaggle/Colab sessions end after a few hours; or the overnight run's
+            # 05:30 budget): last.pt is already saved, so the same command with --resume
+            # continues from here
+            print(f"time limit: stopping after epoch {state['epoch']} (the next epoch would end "
+                  f"after the deadline); run again with --resume to continue", flush=True)
+            if not args.finish_at_deadline:
+                return False
+            break
         epoch = state["epoch"] + 1
         t0 = time.time()
         # a new shuffle order each epoch, fixed by (seed, epoch): also right after a resume
@@ -318,7 +382,7 @@ def main(args) -> bool:
                "best_epoch": state["best_epoch"], "best_val_cer_greedy": state["best_cer"],
                "epochs_run": state["epoch"], "n_params": n_params,
                "n_train": len(train_ds), "n_val": len(val_ds), "n_test": len(test_ds),
-               "train_minutes": round(sum(r["seconds_total"] for r in state["log"]) / 60, 1),
+               "train_minutes": round(sum(r.get("seconds_total", 0) for r in state["log"]) / 60, 1),
                "test_seconds": round(time.time() - t0, 1), "device": device}
     pd.DataFrame(pred).to_csv(res_dir / "predictions.csv", index=False)
     save_run_info(res_dir, cfg, metrics, git=git_at_start)
@@ -341,6 +405,10 @@ def parse_args(argv=None):
     p.add_argument("--max-epochs", type=int, default=0, help="override train.max_epochs")
     p.add_argument("--time-epochs", type=int, default=0,
                    help="only run this many epochs to measure the time; saves nothing")
+    p.add_argument("--bench-batches", type=int, default=0,
+                   help="only time this many training batches (thread benchmark); saves nothing")
+    p.add_argument("--finish-at-deadline", action="store_true",
+                   help="at the --deadline, test best.pt and write metrics.json (training ends)")
     return p.parse_args(argv)
 
 

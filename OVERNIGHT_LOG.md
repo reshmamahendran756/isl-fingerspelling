@@ -24,6 +24,13 @@
   `sign.framing: false` until the validation run (canvas 1280x720, scales 1.0/0.5/0.3, with
   and without crop) — waiting for the LM grid to finish (≤ 2 extra processes in phase A).
   Smoke test (2 clips): runs, zoom 2.2 at scale 1.0, 4.3 at 0.5.
+- 23:15 C prep: train.init_checkpoint, deadline-aware epochs, --finish-at-deadline,
+  --bench-batches; configs/finetune_isign.yaml (base = baseline_mlp_laptop, iSign w 0.5,
+  frame loss 0.3, lr 2e-4 — the base run ended at 6.25e-05 so 2e-4 is "lower than scratch
+  1e-3 but can still move", patience 6, lr_patience 2). B2 filter in the dataset
+  (data.isign_max_missing_pct). Dry run on the clips extracted so far (allow_missing): 6,795
+  segments with keypoints, filter 40 % drops 184; epoch-84 weights load (only frame_out new);
+  1 thread under full load: 3.0 s/batch, 239 batches → ~12 min/epoch.
 
 ---
 

@@ -26,6 +26,8 @@ Second source, iSign (off by default; src/data/isign.py):
                               (val and test stay ISL-FS only). Split 'standard' only for now:
                               the signer folds are refused until iSign has signer labels.
     data.isign_weight: 0.5    an iSign sample counts this much in the loss (weakly labelled)
+    data.isign_max_missing_pct: null  e.g. 40 = drop segments where a hand is missing in
+                              more than 40 % of the frames (isign_missing_kind: any | both)
     data.isign_allow_missing: false   true = use only clips whose keypoints exist (while
                               the extraction is still running); false = stop if any are missing
 The iSign segments get their own cache (data/cache/preprocessed/isign_fs_<fingerprint>.npz),
@@ -89,7 +91,15 @@ def isign_segments_with_keypoints(cfg: dict) -> pd.DataFrame:
                                     "finished clips.")
         print("WARNING:", msg, "-> using only the finished clips")
     print(f"iSign segments: {counts} -> with keypoints: {int(have.sum())}")
-    return segs[have].reset_index(drop=True)
+    segs = segs[have].reset_index(drop=True)
+    max_pct = cfg["data"].get("isign_max_missing_pct")
+    if max_pct is not None:
+        # quality filter (B2, 2026-12-18): weak keypoints = a hand missing in too many frames
+        kind = cfg["data"].get("isign_missing_kind", "any")
+        segs, dropped = isign.quality_filter(segs, kp_dir, float(max_pct), kind)
+        print(f"iSign quality filter ({kind} hand missing <= {max_pct}% of frames): "
+              f"dropped {dropped}, kept {len(segs)}")
+    return segs
 
 
 def build_isign_cache(cfg: dict, pcfg: PreprocessConfig, segments: pd.DataFrame) -> Path:

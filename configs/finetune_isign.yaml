@@ -1,0 +1,27 @@
+# Overnight 2026-12-18: fine-tune the demo model (MLP-BiLSTM, epoch 84 of the laptop run) on
+# ISL-FS train + filtered iSign. Split "standard" only (signer folds wait for iSign signer
+# labels). Val / test = ISL-FS only, so the numbers compare with the epoch-84 model.
+#
+#   python -m src.train --config configs/finetune_isign.yaml --split standard --seed 0 \
+#       --threads N --deadline <unix time> --finish-at-deadline [--resume]
+base: configs/baseline_mlp_laptop.yaml
+
+data:
+  use_isign: true
+  isign_weight: 0.5
+  isign_allow_missing: true      # clips whose extraction failed twice are left out (logged)
+  isign_max_missing_pct: 40      # quality filter (B2): see results/isign_fs/keypoint_quality.md
+  isign_missing_kind: any
+
+train:
+  init_checkpoint: models/demo_model.pt   # = epoch 84 of results/runs/baseline_mlp_laptop/standard/seed0
+  frame_loss_weight: 0.3         # frame-level letter loss on ISL-FS clips only
+  lr: 0.0002                     # lower than from scratch (0.001); the base run ended at 6.25e-05
+  min_epochs: 0                  # no all-blank phase when fine-tuning
+  patience: 6                    # early stopping on ISL-FS validation CER
+  lr_patience: 2
+  max_epochs: 60
+
+out:
+  results_dir: results/runs/finetune_isign
+  ckpt_dir: checkpoints/finetune_isign

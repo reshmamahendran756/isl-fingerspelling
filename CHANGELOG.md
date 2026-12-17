@@ -33,6 +33,15 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   uploads (`extract_timed/extract_parallel(crop=...)`). `tools/eval_framing.py` measures it on
   ISL-FS validation clips placed on a 1280x720 canvas (person far away). Tests: `tests/test_framing.py`.
 
+- **Fine-tuning** in `src/train.py`: `train.init_checkpoint` (start from trained weights; the
+  starting model is "epoch 0" and must be beaten), `--deadline` now also stops when the next
+  epoch would end after it, `--finish-at-deadline` (test best.pt at the deadline),
+  `--bench-batches N` (thread benchmark). `configs/finetune_isign.yaml`: epoch-84 demo model
+  on ISL-FS train + iSign (weight 0.5), frame loss 0.3, lr 2e-4, patience 6.
+- **iSign quality filter** `data.isign_max_missing_pct` / `isign_missing_kind`
+  (`src/data/isign.quality_filter`); `tools/isign_keypoint_quality.py` (per-group missing-hand
+  rates, filter table incl. 40 %).
+
 ### Changed (overnight)
 - `configs/demo.yaml`: `model.checkpoint/config` replaced by `model.default` + `model.choices`
   (old configs still work: one choice "base").
