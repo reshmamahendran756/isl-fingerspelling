@@ -43,9 +43,13 @@ models/*.pt
 *.ckpt
 *.onnx
 
-# --- Per-run outputs (logs, predictions, checkpoints' run folders): local only ---
-# Summaries that the docs cite stay tracked (results/demo_model_eval/, results/*/summary.md ...).
-results/runs/
+# --- Per-run outputs: local only, EXCEPT metrics.json and run_info.json (shared with the team) ---
+# (log.csv, predictions.csv, config.yaml stay local; run_info.json holds the config anyway.
+#  run_info.json records repo-relative paths only: src/utils/run_log.py)
+results/runs/**
+!results/runs/**/
+!results/runs/**/metrics.json
+!results/runs/**/run_info.json
 
 # --- Whisper / Hugging Face / other model caches ---
 models/whisper/

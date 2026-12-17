@@ -17,8 +17,8 @@ counted. Letter accuracy = 1 − CER. "Greedy" and "beam" are the two decoding m
 | **epoch 84 (final, early-stopped at 104)** | **202** | **0.0332** | **0.0332** | **96.7%** | 146 / 202 | `results/demo_model_eval/final.json`, `final.predictions.csv` |
 
 Validation CER (greedy) of the final checkpoint: 0.0396. 1,712,668 parameters; 140.2 minutes
-of training on the laptop CPU (local run folder `results/runs/baseline_mlp_laptop/standard/seed0/`,
-not in git).
+of training on the laptop CPU (`results/runs/baseline_mlp_laptop/standard/seed0/metrics.json`;
+only `metrics.json` and `run_info.json` of each run are in git).
 
 > **Important:** the `standard` split uses the **same 3 signers in train and test**
 > (different videos). This is **not** a result on new signers, and it is a **single seed**:
@@ -32,7 +32,8 @@ not in git).
 | Two-hand Conformer (ours) | not run yet | not run yet | not run yet |
 
 HandReader-KP 1-epoch pipeline check (not a result): it trains and tests end to end; after
-1 epoch it still outputs only blanks (greedy CER 1.0, beam 0.903; `results/phase4_summary.md`).
+1 epoch it still outputs only blanks (greedy CER 1.0, beam 0.903;
+`results/runs/handreader_kp_1epoch/standard/seed0/metrics.json`).
 
 ## 2. Overfit tests (can the model memorise 10 clips? a sanity check, not a result)
 | Model | Parameters | Greedy CER | Beam CER | Source |

@@ -93,5 +93,7 @@ How (added 2026-12-17):
 - The pre-commit hook (`scripts/hooks/pre-commit`, install with `bash scripts/install_hooks.sh`)
   blocks commits that change src/, app/ or configs/ without CHANGELOG.md, files > 20 MB,
   data files, weights and face images, and runs the fast unit tests.
-- `results/runs/` is local only (gitignored); cite tracked summaries (e.g.
-  `results/demo_model_eval/*.json`) in the docs.
+- `results/runs/`: only `metrics.json` and `run_info.json` are tracked (shared with the
+  teammate); log.csv, predictions.csv, config.yaml stay local. Decided 2026-12-17.
+- Future commits use the GitHub noreply e-mail (repo git config). Old history (username in
+  paths, Gmail as author) is accepted as is: no history rewrite.

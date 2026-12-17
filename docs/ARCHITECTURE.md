@@ -108,7 +108,7 @@ improvement, early stopping after 20 epochs without a better validation CER (MLP
 epoch 30). A checkpoint is saved every epoch; `--resume` continues after a Colab/Kaggle
 timeout. Every run writes `log.csv`, `metrics.json`, `predictions.csv`, `config.yaml` and
 `run_info.json` (config, git commit, versions) to `results/runs/<model>/<split>/seed<k>/`
-(local only, not in git). Seeds are set in `src/utils/seed.py`. A **leak check** asserts
+(only `metrics.json` and `run_info.json` are in git). Seeds are set in `src/utils/seed.py`. A **leak check** asserts
 that no test signer / test video is in training and that `data/realworld/` is never used.
 
 ## 7. The demo app (`app/`, settings in `configs/demo.yaml`)

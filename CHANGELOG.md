@@ -32,12 +32,16 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ### Changed
 - `requirements.txt` pinned to the versions installed and tested (Python 3.11.16).
-- `.gitignore` extended (results/runs/, face folders, videos/audio, weights, caches,
-  secrets, editor files). `results/runs/` is no longer tracked (files kept on disk); the
-  docs now cite `results/demo_model_eval/final.json` for the final model's test CER (same numbers).
+- `.gitignore` extended (face folders, videos/audio, weights, caches, secrets, editor
+  files). In `results/runs/` only `metrics.json` and `run_info.json` are tracked (shared
+  with the team); log.csv, predictions.csv and config.yaml stay local.
 - `src/utils/run_log.py`: `run_info.json` records the command with paths relative to the
   repo, so result files no longer contain the user's home folder; the three tracked
-  overfit `run_info.json` files were cleaned the same way. New test `tests/test_run_log.py`.
+  overfit `run_info.json` files and the two `results/runs/` ones were cleaned the same way.
+  New test `tests/test_run_log.py`.
+- README: repo links point to `reshmamahendran756/isl-fingerspelling`; full BibTeX for ISL-FS
+  (WSLP 2025), ISL-FS-Dense (ICPR 2026), HandReader (arXiv 2025) and OpenFS (CVPR 2026);
+  team name placeholders.
 
 ## [0.6.0] - 2026-12-17 — Final demo model
 ### Added
@@ -102,10 +106,10 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 - Project structure, requirements, README, CLAUDE.md, environment check (Phase 0).
 - Download + inspection of ISL-FS (Phase 1); working mediapipe/protobuf/streamlit versions pinned.
 
-[Unreleased]: https://github.com/OWNER/REPO/compare/demo-ready...HEAD
-[0.6.0]: https://github.com/OWNER/REPO/compare/demo-ready-core...demo-ready
-[0.5.0]: https://github.com/OWNER/REPO/compare/a7fb8c0...demo-ready-core
-[0.4.0]: https://github.com/OWNER/REPO/compare/086e3ac...a7fb8c0
-[0.3.0]: https://github.com/OWNER/REPO/compare/02439fe...086e3ac
-[0.2.0]: https://github.com/OWNER/REPO/compare/38886a0...02439fe
-[0.1.0]: https://github.com/OWNER/REPO/commits/38886a0
+[Unreleased]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/demo-ready...HEAD
+[0.6.0]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/demo-ready-core...demo-ready
+[0.5.0]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/a7fb8c0...demo-ready-core
+[0.4.0]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/086e3ac...a7fb8c0
+[0.3.0]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/02439fe...086e3ac
+[0.2.0]: https://github.com/reshmamahendran756/isl-fingerspelling/compare/38886a0...02439fe
+[0.1.0]: https://github.com/reshmamahendran756/isl-fingerspelling/commits/38886a0

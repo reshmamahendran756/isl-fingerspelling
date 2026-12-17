@@ -5,7 +5,7 @@ more than speed. Please read [CLAUDE.md](CLAUDE.md) (project rules) once.
 
 ## Setup
 ```bash
-git clone https://github.com/OWNER/REPO.git isl-fingerspelling && cd isl-fingerspelling
+git clone https://github.com/reshmamahendran756/isl-fingerspelling.git isl-fingerspelling && cd isl-fingerspelling
 python3.11 -m venv .venv && source .venv/bin/activate      # Python 3.10 or 3.11
 pip install --upgrade pip
 pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch

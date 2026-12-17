@@ -6,9 +6,9 @@ Language users at real-world service counters.*
 [![Python 3.11](https://img.shields.io/badge/python-3.10%20%7C%203.11-blue.svg)](https://www.python.org/)
 [![Code licence: MIT](https://img.shields.io/badge/code-MIT-green.svg)](LICENSE)
 [![Data licence: CC BY-NC 4.0](https://img.shields.io/badge/data-CC%20BY--NC%204.0-lightgrey.svg)](DATA_LICENSE.md)
-[![tests](https://github.com/OWNER/REPO/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/tests.yml)
+[![tests](https://github.com/reshmamahendran756/isl-fingerspelling/actions/workflows/tests.yml/badge.svg)](https://github.com/reshmamahendran756/isl-fingerspelling/actions/workflows/tests.yml)
 
-> Replace `OWNER/REPO` in this file, CONTRIBUTING.md and CHANGELOG.md after creating the GitHub repo.
+> Replace `reshmamahendran756/isl-fingerspelling` in this file, CONTRIBUTING.md and CHANGELOG.md after creating the GitHub repo.
 
 ## The problem
 At a bank, hospital, railway or police counter, a Deaf person and a clerk who does not
@@ -63,7 +63,7 @@ Real numbers only, each from a file in `results/`. All tables: [docs/RESULTS.md]
 
 | Model | Split | Test clips | Seeds | Greedy CER | Beam CER | Letter accuracy | Source |
 |---|---|---|---|---|---|---|---|
-| MLP-BiLSTM (baseline, demo model, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/demo_model_eval/final.json` |
+| MLP-BiLSTM (baseline, demo model, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json`, `results/demo_model_eval/final.json` |
 
 146 of the 202 test words are recognised exactly (beam search).
 
@@ -78,7 +78,7 @@ was recognised 48/48 times (`results/demo_tests/soak_final_sign_only.json`).
 ## Quick start
 ### 1. Install (Linux / WSL2, Python 3.10 or 3.11)
 ```bash
-git clone https://github.com/OWNER/REPO.git isl-fingerspelling && cd isl-fingerspelling
+git clone https://github.com/reshmamahendran756/isl-fingerspelling.git isl-fingerspelling && cd isl-fingerspelling
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install --upgrade pip
 pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch
@@ -155,7 +155,7 @@ data/realworld/      our real-world recordings (TEST ONLY, never committed)
 docs/                architecture, dataset, results, demo script, pitch, images
 models/              demo model config (weights *.pt and Whisper models: local only)
 notebooks/           Colab and Kaggle training notebooks
-results/             reports, plots and result summaries (per-run folders results/runs/: local only)
+results/             reports, plots, result summaries; results/runs/: only metrics.json + run_info.json in git
 scripts/             run_demo.sh, background training, safety check, git hooks, Colab packing
 src/data/            download, keypoint extraction, preprocessing, augmentation, dataset, splits
 src/models/          MLP-BiLSTM, two-hand Conformer, BiGRU (overfit test)
@@ -197,43 +197,51 @@ checkpoints/         training checkpoints (local only)
   ([DATA_LICENSE.md](DATA_LICENSE.md)). No videos, keypoints or weights are in this repo.
 
 ## Credits
-- **ISL-FS / ISL-FS-Dense** (Kirandevraj et al.): the dataset, official transcripts,
-  signer split and letter boundaries ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/)).
-- **HandReader** (ai-forever): keypoint layout and the HandReader-KP baseline
+- **ISL-FS** (R et al., WSLP 2025) and **ISL-FS-Dense** (R et al., ICPR 2026): the dataset,
+  official transcripts, signer split and letter boundaries ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/)).
+- **HandReader** (Korotaev et al., 2025): keypoint layout and the HandReader-KP baseline
   ([GitHub](https://github.com/ai-forever/HandReader)).
-- **OpenFS**: fingerspelling recognition baseline we compare against (optional).
+- **OpenFS** (Cha et al., CVPR 2026): fingerspelling recognition baseline we compare against (optional).
 - **MediaPipe** (Google): hand and body keypoints.
 - **Whisper** (OpenAI) via **faster-whisper**: speech recognition.
 - **ISLTranslate** (Joshi et al., 2023): source of the interpreter figure.
 
 ## Citation
-If you use this code, please cite the works it builds on. Entries marked `TODO` must be
-completed from the official pages before the paper is submitted (we do not guess them).
+If you use this code, please cite the works it builds on:
 
 ```bibtex
-@misc{islfs,
-  title        = {{ISL-FS}: Indian Sign Language Fingerspelling dataset},
-  author       = {Kirandevraj and others},
-  howpublished = {\url{https://kirandevraj.github.io/ISL-Fingerspelling/}},
-  note         = {TODO: complete authors, venue and year from the project page}
+@inproceedings{r-etal-2025-continuous,
+  title     = {Continuous Fingerspelling Dataset for {I}ndian {S}ign {L}anguage},
+  author    = {R, Kirandevraj and Kurmi, Vinod K. and Namboodiri, Vinay P. and Jawahar, C. V.},
+  booktitle = {Proceedings of the Workshop on Sign Language Processing (WSLP), co-located with IJCNLP-AACL 2025},
+  pages     = {33--38},
+  year      = {2025},
+  address   = {IIT Bombay, Mumbai, India},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/2025.wslp-main.6/}
 }
 
-@misc{islfsdense,
-  title        = {{ISL-FS-Dense}},
-  author       = {Kirandevraj and others},
-  note         = {ICPR 2026. TODO: complete title, authors and pages from the paper}
+@inproceedings{kirandevraj2026dense,
+  title     = {Dense Frame Annotations for Low-Resource {ISL} Fingerspelling Recognition},
+  author    = {R, Kirandevraj and Kurmi, Vinod K. and Namboodiri, Vinay P. and Jawahar, C. V.},
+  booktitle = {Pattern Recognition - 28th International Conference, ICPR 2026, Proceedings},
+  publisher = {Springer},
+  year      = {2026}
 }
 
-@misc{handreader,
-  title        = {{HandReader}: Advanced Techniques for Efficient Fingerspelling Recognition},
-  author       = {ai-forever},
-  howpublished = {\url{https://github.com/ai-forever/HandReader}},
-  note         = {TODO: complete authors and arXiv id from the repository}
+@article{korotaev2025handreader,
+  title   = {{HandReader}: Advanced Techniques for Efficient Fingerspelling Recognition},
+  author  = {Korotaev, Pavel and Surovtsev, Petr and Kapitanov, Alexander and Kvanchiani, Karina and Nagaev, Alexander},
+  journal = {arXiv preprint arXiv:2505.10267},
+  year    = {2025}
 }
 
-@misc{openfs,
-  title        = {{OpenFS}},
-  note         = {TODO: complete from the official paper / repository}
+@inproceedings{cha2026openfs,
+  title     = {{OpenFS}: Multi-Hand-Capable Fingerspelling Recognition with Implicit Signing-Hand Detection and Frame-Wise Letter-Conditioned Synthesis},
+  author    = {Cha, Junuk and Kim, Jihyeon and Park, Han-Mu},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2026},
+  note      = {arXiv:2602.22949}
 }
 
 @article{lugaresi2019mediapipe,
@@ -263,7 +271,7 @@ completed from the official pages before the paper is submitted (we do not guess
 ```
 
 ## Team
-- *Author 1 name*: *role / affiliation / contact*
-- *Author 2 name*: *role / affiliation / contact*
+- <NAME 1>
+- <NAME 2>
 
 Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
