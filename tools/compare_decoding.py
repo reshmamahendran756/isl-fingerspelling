@@ -33,7 +33,7 @@ CACHE = Path("data/cache/logprobs")
 OUT = Path("results/lm")
 
 
-def compute_log_probs(model_path, config_path, split, speeds, threads=2):
+def compute_log_probs(model_path, config_path, split, speeds, threads=2, mode="logprob"):
     """[(uid, reference, (T, C) log-probs)] for every clip of the split (ISL-FS only)."""
     from src.data.dataset import ISLFSDataset
     from src.infer import model_log_probs
@@ -50,7 +50,7 @@ def compute_log_probs(model_path, config_path, split, speeds, threads=2):
     out, t0 = [], time.time()
     for uid in ds.uids:
         coords, mask = ds.cache[uid]
-        out.append((uid, ds.text[uid], model_log_probs(model, coords, mask, ds.pcfg, speeds)))
+        out.append((uid, ds.text[uid], model_log_probs(model, coords, mask, ds.pcfg, speeds, mode)))
     ms = 1000 * (time.time() - t0) / max(len(out), 1)
     return out, ms
 
@@ -72,16 +72,19 @@ def main(args):
     torch.set_num_threads(args.threads)
     speeds = tuple(args.tta) if args.tta else (1.0,)
     CACHE.mkdir(parents=True, exist_ok=True)
-    cache = CACHE / f"{args.tag}_{args.split}_{'-'.join(map(str, speeds))}.npz"
+    tta_tag = '-'.join(map(str, speeds)) + (f"_{args.tta_mode}" if len(speeds) > 1 else "")
+    cache = CACHE / f"{args.tag}_{args.split}_{tta_tag}.npz"
     if cache.exists():
         z = np.load(cache, allow_pickle=True)
         clips, model_ms = list(z["clips"]), float(z["model_ms"])
     else:
-        clips, model_ms = compute_log_probs(args.model, args.config, args.split, speeds, args.threads)
+        clips, model_ms = compute_log_probs(args.model, args.config, args.split, speeds, args.threads,
+                                            args.tta_mode)
         np.savez(cache, clips=np.array(clips, dtype=object), model_ms=model_ms)
     refs = [r for _, r, _ in clips]
 
     res = {"model": args.model, "config": args.config, "split": args.split, "tta_speeds": speeds,
+           "tta_mode": args.tta_mode if len(speeds) > 1 else None,
            "n_clips": len(clips), "model_ms_per_clip": round(model_ms, 1),
            "greedy": {"cer": cer(refs, [decode(greedy_decode(lp)).strip() for _, _, lp in clips])}}
     lm_paths = {v: f"data/lm/char_lm_{v}.json" for v in args.lm}
@@ -114,6 +117,7 @@ if __name__ == "__main__":
     p.add_argument("--tag", required=True)
     p.add_argument("--split", default="val", choices=["val", "test"])
     p.add_argument("--tta", type=float, nargs="*", default=None, help="speeds, e.g. 0.9 1.0 1.1")
+    p.add_argument("--tta-mode", default="logprob", choices=["logprob", "prob"])
     p.add_argument("--lm", nargs="*", default=[], help="LM variants (data/lm/char_lm_<v>.json)")
     p.add_argument("--alpha", type=float, nargs="*", default=[0.3])
     p.add_argument("--beta", type=float, nargs="*", default=[1.0])

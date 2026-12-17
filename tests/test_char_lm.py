@@ -58,7 +58,8 @@ def test_tta_single_speed_is_exact_and_three_speeds_are_probabilities():
     with torch.no_grad():
         plain = model(torch.from_numpy(feats)[None], torch.tensor([len(feats)]))[0].numpy()
     assert np.array_equal(model_log_probs(model, coords, mask, pcfg, (1.0,)), plain)
-    tta = model_log_probs(model, coords, mask, pcfg, (0.9, 1.0, 1.1))
-    assert tta.shape == plain.shape
-    assert np.allclose(np.exp(tta).sum(1), 1.0, atol=1e-5)
+    for mode in ("logprob", "prob"):
+        tta = model_log_probs(model, coords, mask, pcfg, (0.9, 1.0, 1.1), mode)
+        assert tta.shape == plain.shape
+        assert np.allclose(np.exp(tta).sum(1), 1.0, atol=1e-5)
     assert np.allclose(stretch_probs(np.eye(3), 3), np.eye(3))

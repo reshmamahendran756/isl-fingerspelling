@@ -265,13 +265,15 @@ def stretch_probs(probs: np.ndarray, T: int) -> np.ndarray:
 
 @torch.no_grad()
 def model_log_probs(model, coords: np.ndarray, mask: np.ndarray, pcfg,
-                    speeds=(1.0,)) -> np.ndarray:
+                    speeds=(1.0,), mode: str = "logprob") -> np.ndarray:
     """Cleaned + normalised keypoints -> (T, C) CTC log-probabilities.
 
     Test-time augmentation (TTA) when `speeds` has several factors, e.g. (0.9, 1.0, 1.1):
     the clip is also played slower / faster (the same time resampling as the training
     augmentation), each version goes through the model, each output is stretched back to
-    the original number of frames, and the PROBABILITIES are averaged (then log again).
+    the original number of frames and they are averaged:
+      mode "logprob": the mean of the log-probabilities (then renormalised per frame)
+      mode "prob":    the mean of the probabilities
     One model run per speed, so TTA costs ~3x the model time (MediaPipe is unchanged)."""
     from src.data.augment import speed
     T = len(coords)
@@ -285,9 +287,13 @@ def model_log_probs(model, coords: np.ndarray, mask: np.ndarray, pcfg,
         lp = model(torch.from_numpy(feats)[None], torch.tensor([len(feats)]))[0].numpy()
         if len(speeds) == 1 and f == 1.0:
             return lp                                  # no TTA: exactly the plain output
-        p = stretch_probs(np.exp(lp.astype(np.float64)), T)
+        lp = lp.astype(np.float64)
+        p = stretch_probs(lp if mode == "logprob" else np.exp(lp), T)
         acc = p if acc is None else acc + p
     acc /= len(speeds)
+    if mode == "logprob":                          # renormalise: log-softmax per frame
+        acc = acc - np.logaddexp.reduce(acc, axis=1, keepdims=True)
+        return acc.astype(np.float32)
     return np.log(np.maximum(acc / acc.sum(axis=1, keepdims=True), 1e-30)).astype(np.float32)
 
 
@@ -301,11 +307,12 @@ class Recognizer:
 
     def __init__(self, model_path: str, config_path: str, beam_width: int | None = None,
                  threads: int = 2, lm_path: str | None = None, lm_alpha: float = 0.0,
-                 lm_beta: float = 0.0, tta_speeds=None):
+                 lm_beta: float = 0.0, tta_speeds=None, tta_mode: str = "logprob"):
         torch.set_num_threads(threads)
         self.lm = CharNgramLM.load(lm_path) if lm_path else None
         self.lm_alpha, self.lm_beta = float(lm_alpha), float(lm_beta)
         self.tta_speeds = tuple(tta_speeds) if tta_speeds else (1.0,)
+        self.tta_mode = tta_mode
         self.cfg = yaml.safe_load(open(config_path))
         self.pcfg = PreprocessConfig.from_dict(self.cfg["preprocess"])
         from src.data.preprocess import feature_dim
@@ -330,7 +337,7 @@ class Recognizer:
         t0 = time.time()
         d = {"kp": kp, "mask": mask, "width": width, "height": height}
         coords, m, _ = clean_and_normalize(d, self.pcfg)
-        lp = model_log_probs(self.model, coords, m, self.pcfg, self.tta_speeds)   # (T, C)
+        lp = model_log_probs(self.model, coords, m, self.pcfg, self.tta_speeds, self.tta_mode)
         greedy = decode(greedy_decode(lp))
         nbest = beam_search_nbest(lp, beam_width=self.beam_width, n=self.beam_width,
                                   lm=self.lm, alpha=self.lm_alpha, beta=self.lm_beta)

@@ -17,7 +17,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   data/names.txt); files in data/lm/ (not committed), counts in `results/lm/corpus_stats.json`.
 - **Test-time augmentation** helper `src/infer.model_log_probs(..., speeds)` (average of the
   CTC probabilities at several playback speeds); `Recognizer` takes `lm_path`, `lm_alpha`,
-  `lm_beta`, `tta_speeds` (all off by default).
+  `lm_beta`, `tta_speeds`, `tta_mode` (logprob = mean of log-probabilities, as asked; prob =
+  mean of probabilities) (all off by default).
 - `tools/compare_decoding.py`: greedy / beam / beam+LM grid / TTA on ISL-FS validation.
 - Tests: `tests/test_char_lm.py`.
 - **Model dropdown** (Settings → Sign model, `GET /api/models`, `POST /api/model`): every

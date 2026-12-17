@@ -120,7 +120,7 @@ def load_recognizer(key: str, c: dict) -> Recognizer | None:
     r = Recognizer(str(ckpt), str(ROOT / c["config"]), beam_width=mc["beam_width"],
                    threads=mc["threads"], lm_path=str(lm_path) if lm_path else None,
                    lm_alpha=c.get("lm_alpha", 0.0), lm_beta=c.get("lm_beta", 0.0),
-                   tta_speeds=c.get("tta_speeds"))
+                   tta_speeds=c.get("tta_speeds"), tta_mode=c.get("tta_mode", "logprob"))
     r.key, r.label, r.checkpoint = key, c.get("label", key), c["checkpoint"]
     log.info("sign model %s loaded: %s (epoch %s, LM %s a=%s b=%s, TTA %s)", key, c["checkpoint"],
              r.ckpt_epoch, "on" if r.lm and (r.lm_alpha or r.lm_beta) else "off", r.lm_alpha,

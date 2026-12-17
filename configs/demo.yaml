@@ -11,7 +11,8 @@ model:
   # Every choice whose checkpoint exists is loaded and offered in the settings dropdown.
   # Decoding options per model (tuned on ISL-FS VALIDATION only, tools/compare_decoding.py):
   #   lm: character LM file (tools/build_char_lm.py; missing file = no LM), lm_alpha / lm_beta
-  #   (0 / 0 = LM off), tta_speeds: test-time augmentation ([1.0] = off).
+  #   (0 / 0 = LM off), tta_speeds: test-time augmentation ([1.0] = off), tta_mode:
+  #   logprob (mean of log-probabilities) or prob (mean of probabilities).
   choices:
     base:
       label: "Base (ISL-FS, epoch 84)"
@@ -21,6 +22,7 @@ model:
       lm_alpha: 0.0
       lm_beta: 0.0
       tta_speeds: [1.0]
+      tta_mode: logprob
     isign:
       label: "ISL-FS + iSign"
       checkpoint: models/demo_model_isign.pt
@@ -29,6 +31,7 @@ model:
       lm_alpha: 0.0
       lm_beta: 0.0
       tta_speeds: [1.0]
+      tta_mode: logprob
 
 sign:                     # webcam -> keypoints -> recording state machine
   start_frames: 5         # IDLE -> RECORDING after this many frames in a row with a raised hand

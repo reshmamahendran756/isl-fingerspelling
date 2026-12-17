@@ -100,6 +100,17 @@ been run yet** (`results/phase5_summary.md`).
   only one, so a slightly less likely letter early on can still win. Both are reported.
 - **CER** = (substitutions + deletions + insertions) / reference characters, lowercased,
   space counted as a character. Letter accuracy = 1 − CER.
+- **Spelling-correction LM (optional, 2026-12-18)** (`src/utils/char_lm.py`): a character
+  5-gram language model (pure Python, interpolated Witten-Bell smoothing) learned from
+  ISL-FS TRAIN transcripts, iSign labels and public lists of Indian given names, surnames
+  (Wikidata, CC0) and places (GeoNames, CC BY 4.0); built by `tools/build_char_lm.py` into
+  `data/lm/` (not in git; sources in `data/lm/SOURCES.md`). "Shallow fusion": the beam
+  search ranks texts by log P_ctc + α·log P_lm + β·length, plus α·log P_lm(end of text).
+  α, β and the LM variant are tuned on ISL-FS VALIDATION only (`tools/compare_decoding.py`).
+  Without an LM (or α = β = 0) the search is exactly the plain beam search.
+- **Test-time augmentation (optional)** (`src/infer.model_log_probs`): the clip is also run
+  at 0.9x and 1.1x speed (same time resampling as the training augmentation); the outputs
+  are stretched back to the original length and their probabilities averaged.
 
 ## 6. Training (`src/train.py`)
 
@@ -120,6 +131,14 @@ preprocessing and text cleaning); validation and test stay ISL-FS only. Every sa
 (iSign frames are -100 = ignored; a batch with no labelled frame gives 0, not NaN). The leak
 check covers both sources (no iSign segment from a val/test source video, no uid clash) and
 refuses the signer-independent splits until the iSign clips have signer labels.
+Quality filter `data.isign_max_missing_pct` (e.g. 40): segments where a hand is missing in more
+than that share of frames are left out (`isign_missing_kind`: any / both hands).
+
+**Fine-tuning** (`train.init_checkpoint`, `configs/finetune_isign.yaml`): start from a trained
+checkpoint (e.g. the epoch-84 demo model) instead of random weights; a new frame head starts
+random. The starting model is scored as "epoch 0", so fine-tuning has to beat it on
+validation to replace `best.pt`. `--deadline <unix time>` stops between epochs when the next
+epoch would end after it; `--finish-at-deadline` then tests `best.pt` and writes the metrics.
 
 ## 7. The demo app (`app/`, settings in `configs/demo.yaml`)
 
