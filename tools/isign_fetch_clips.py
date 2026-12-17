@@ -266,7 +266,7 @@ def main(args) -> None:
         return
 
     todo = found[: args.limit] if args.limit else found
-    stats = {"done": 0, "skipped": 0, "got": 0, "seen": 0, "stop": False, "fetched": 0}
+    stats = {"done": 0, "failed": 0, "skipped": 0, "got": 0, "seen": 0, "stop": False, "fetched": 0}
     lock = threading.Lock()
     t0 = time.time()
     total_bytes = sum(members[u].compress_size for u in todo)
@@ -287,12 +287,20 @@ def main(args) -> None:
                 log.error("free disk below %.0f GB, stopping", MIN_FREE_GB)
                 stats["stop"] = True
                 break
-            # one request for the whole entry: local header (30 B + name + extra) + data
-            wjoined.prefetch(info.header_offset, 30 + len(info.filename) + 1024 + info.compress_size)
             tmp = out.with_suffix(out.suffix + ".part")
-            with wzf.open(info.filename) as src, open(tmp, "wb") as dst:  # zipfile checks the CRC
-                shutil.copyfileobj(src, dst)
-            tmp.rename(out)
+            try:
+                # one request for the whole entry: local header (30 B + name + extra) + data
+                wjoined.prefetch(info.header_offset, 30 + len(info.filename) + 1024 + info.compress_size)
+                with wzf.open(info.filename) as src, open(tmp, "wb") as dst:  # zipfile checks the CRC
+                    shutil.copyfileobj(src, dst)
+                tmp.rename(out)
+            except Exception as e:   # e.g. network down: log it, skip this clip, keep going
+                log.error("clip %s failed: %s", uid, e)
+                tmp.unlink(missing_ok=True)
+                with lock:
+                    stats["failed"] += 1
+                    stats["seen"] += 1
+                continue
             with lock:
                 stats["done"] += 1
                 stats["seen"] += 1
@@ -319,6 +327,7 @@ def main(args) -> None:
     done, skipped, got = stats["done"], stats["skipped"], stats["got"]
     el = time.time() - t0
     summary.update({"clips_downloaded_now": done, "clips_already_there": skipped,
+                    "clips_failed": stats["failed"],
                     "seconds": round(el, 1), "mb_per_s": round(got / max(el, 1e-6) / 1e6, 2),
                     "bytes_fetched_total": stats["fetched"], "workers": args.workers,
                     "mode": "local parts" if args.parts_dir else "http range"})
@@ -326,6 +335,10 @@ def main(args) -> None:
         SUMMARY.parent.mkdir(parents=True, exist_ok=True)
         SUMMARY.write_text(json.dumps(summary, indent=2) + "\n")
     log.info("finished: %s", json.dumps(summary))
+    have = done + skipped
+    if have < len(todo):
+        log.warning("INCOMPLETE: %d of %d clips on disk; run the same command again to fetch the rest",
+                    have, len(todo))
 
 
 if __name__ == "__main__":
