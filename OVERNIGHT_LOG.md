@@ -1,3 +1,21 @@
+# Overnight log 2026-12-17 → 18 (newest night first)
+
+- 22:36 Start. `git tag night-start` (63fbac7). iSign keypoint extraction (pid 8422, 6 workers)
+  at 2621/5175 after 1 h 35 min → expected end ~00:15. Demo server (watchdog) running on :8000.
+  Phase A = low-CPU coding only, tests with ≤ 2 threads.
+- 22:55 A1 LM: `src/utils/char_lm.py` (5-gram, interpolated Witten-Bell, pure Python),
+  shallow fusion in `beam_search_nbest` (lm, alpha, beta; no LM = identical old search),
+  `tools/build_char_lm.py`. Sources: ISL-FS standard TRAIN texts (895 distinct), iSign labels (3,991 distinct),
+  Wikidata (CC0) given (3,615) + family (3,340) names of Indian citizens, GeoNames IN (CC BY 4.0) places (6,620)
+  ≥ 5,000 people + states/districts, data/names.txt. Variants islfs / islfs_isign / all.
+  Val perplexity 10.8 / 8.66 / 8.44. Honesty note: val texts found verbatim in iSign labels
+  16/101, in ISL-FS train 20/101 (results/lm/corpus_stats.json). Decision: tune variant +
+  alpha + beta on ISL-FS VAL with epoch 84 now (2 workers, ~40 min), grid alpha
+  {0.1..1.0} x beta {0..3}. First check: beam 0.0405 → 0.0351 (all, a 0.3, b 1).
+  Caveat: val = 101 clips / ~1,390 letters, so 0.001 CER ≈ 1.4 letters: small differences are noise.
+
+---
+
 # Overnight log
 
 Decisions and problems, in time order.

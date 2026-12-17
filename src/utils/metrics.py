@@ -21,7 +21,8 @@ from collections import defaultdict
 
 import numpy as np
 
-from src.data.text import BLANK
+from src.data.text import BLANK, ID_TO_CHAR
+from src.utils.char_lm import EOS
 
 NEG_INF = -np.inf
 
@@ -70,17 +71,25 @@ def greedy_decode(log_probs: np.ndarray, blank: int = BLANK) -> list[int]:
 
 
 def beam_search_decode(log_probs: np.ndarray, beam_width: int = 10, blank: int = BLANK,
-                       top_k: int | None = None) -> list[int]:
+                       top_k: int | None = None, lm=None, alpha: float = 0.0,
+                       beta: float = 0.0) -> list[int]:
     """CTC prefix beam search on (T, C) log-probabilities. Returns the best class ids.
     (The search itself is in beam_search_nbest; this keeps only the best result.)"""
-    return beam_search_nbest(log_probs, beam_width, 1, blank, top_k)[0][0]
+    return beam_search_nbest(log_probs, beam_width, 1, blank, top_k, lm, alpha, beta)[0][0]
 
 
 def beam_search_nbest(log_probs: np.ndarray, beam_width: int = 10, n: int = 10,
-                      blank: int = BLANK, top_k: int | None = None) -> list[tuple[list[int], float]]:
-    """CTC prefix beam search; returns the n best [(class ids, log-probability), ...],
-    most likely first. Used by beam_search_decode (n=1) and by the demo's vocabulary mode
-    (which compares the n best guesses with a word list).
+                      blank: int = BLANK, top_k: int | None = None, lm=None,
+                      alpha: float = 0.0, beta: float = 0.0) -> list[tuple[list[int], float]]:
+    """CTC prefix beam search; returns the n best [(class ids, score), ...], best first.
+    Without an LM the score is the CTC log-probability of the text. Used by
+    beam_search_decode (n=1) and by the demo's vocabulary mode (which compares the n best
+    guesses with a word list).
+
+    Optional character LM ("shallow fusion", src/utils/char_lm.py): beams are ranked by
+        log P_ctc + alpha * log P_lm(text) + beta * len(text)
+    and at the end the LM's "text ends here" probability is added (alpha * log P_lm(end)).
+    lm=None or alpha=beta=0 gives exactly the plain beam search.
 
     For every kept prefix we track two log-probabilities:
       pb  = all paths that produce this prefix and END IN A BLANK
@@ -91,6 +100,19 @@ def beam_search_nbest(log_probs: np.ndarray, beam_width: int = 10, n: int = 10,
     """
     lp = np.asarray(log_probs, dtype=np.float64)
     beams = {(): (0.0, NEG_INF)}                       # empty text, probability 1 (log 0)
+    use_lm = lm is not None and (alpha != 0.0 or beta != 0.0)
+    lm_score = {(): 0.0}                               # alpha*log P_lm(prefix) + beta*len
+
+    def fused(prefix, pb_pnb):
+        """Ranking score of a beam (just the CTC probability without an LM)."""
+        s = np.logaddexp(*pb_pnb)
+        if use_lm:
+            if prefix not in lm_score:                 # one new letter after its parent
+                parent, text = prefix[:-1], "".join(ID_TO_CHAR[i] for i in prefix[:-1])
+                lm_score[prefix] = (lm_score[parent] + beta
+                                    + alpha * lm.logp(text, ID_TO_CHAR[prefix[-1]]))
+            s += lm_score[prefix]
+        return s
     for t in range(lp.shape[0]):
         frame = lp[t]
         symbols = range(len(frame)) if top_k is None else np.argsort(frame)[-top_k:]
@@ -110,9 +132,15 @@ def beam_search_nbest(log_probs: np.ndarray, beam_width: int = 10, n: int = 10,
                     nxt[prefix][1] = np.logaddexp(nxt[prefix][1], pnb + p)
                 else:
                     nxt[new][1] = np.logaddexp(nxt[new][1], total + p)
-        beams = dict(sorted(nxt.items(), key=lambda kv: -np.logaddexp(*kv[1]))[:beam_width])
-    ranked = sorted(beams.items(), key=lambda kv: -np.logaddexp(*kv[1]))[:max(1, n)]
-    return [(list(prefix), float(np.logaddexp(pb, pnb))) for prefix, (pb, pnb) in ranked]
+        beams = dict(sorted(nxt.items(), key=lambda kv: -fused(*kv))[:beam_width])
+
+    def final(prefix, pb_pnb):
+        s = fused(prefix, pb_pnb)
+        if use_lm:                                     # the LM's "the text ends here"
+            s += alpha * lm.logp("".join(ID_TO_CHAR[i] for i in prefix), EOS)
+        return s
+    ranked = sorted(((p, final(p, v)) for p, v in beams.items()), key=lambda ps: -ps[1])
+    return [(list(prefix), float(score)) for prefix, score in ranked[:max(1, n)]]
 
 
 def sequence_log_prob(log_probs: np.ndarray, beams_result: list[int], blank: int = BLANK) -> float:

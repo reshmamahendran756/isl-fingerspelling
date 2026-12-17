@@ -8,6 +8,19 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
+### Added (overnight 2026-12-17 → 18: spelling-correction LM, TTA)
+- **Character n-gram language model** (`src/utils/char_lm.py`, pure Python, 5-gram,
+  interpolated Witten-Bell) and **shallow fusion** in the CTC beam search
+  (`beam_search_nbest(..., lm, alpha, beta)`; without an LM the search is unchanged).
+  `tools/build_char_lm.py` builds it from ISL-FS standard TRAIN transcripts, iSign labels and
+  public lists (Wikidata CC0 Indian given/family names, GeoNames CC BY 4.0 Indian places,
+  data/names.txt); files in data/lm/ (not committed), counts in `results/lm/corpus_stats.json`.
+- **Test-time augmentation** helper `src/infer.model_log_probs(..., speeds)` (average of the
+  CTC probabilities at several playback speeds); `Recognizer` takes `lm_path`, `lm_alpha`,
+  `lm_beta`, `tta_speeds` (all off by default).
+- `tools/compare_decoding.py`: greedy / beam / beam+LM grid / TTA on ISL-FS validation.
+- Tests: `tests/test_char_lm.py`.
+
 ### Changed (demo: webcam overlay drawn in the browser)
 - **No more lagging keypoint dots:** the browser runs MediaPipe Tasks for JavaScript
   (`@mediapipe/tasks-vision` 1.4.0, HandLandmarker every frame + PoseLandmarker lite every 3rd

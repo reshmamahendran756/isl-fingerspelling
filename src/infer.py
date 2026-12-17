@@ -34,6 +34,7 @@ from src.data.extract_keypoints import LEFT, N_POINTS, POSE, POSE_IDS, RIGHT, ex
 from src.data.preprocess import PreprocessConfig, clean_and_normalize, frame_features
 from src.data.text import BLANK, ID_TO_CHAR, NUM_CLASSES, clean_text, decode
 from src.models import build_model
+from src.utils.char_lm import CharNgramLM
 from src.utils.metrics import beam_search_nbest, cer, greedy_decode
 
 # Same MediaPipe settings as the training data (see extract_keypoints.extract_video)
@@ -243,12 +244,60 @@ def letter_confidences(probs: np.ndarray) -> list[tuple[str, float]]:
     return [(a, b) for a, b in out]
 
 
+def stretch_probs(probs: np.ndarray, T: int) -> np.ndarray:
+    """(T', C) per-frame probabilities -> (T, C), linear interpolation in time."""
+    if len(probs) == T:
+        return probs
+    src = np.linspace(0, len(probs) - 1, T)
+    i0 = np.floor(src).astype(int)
+    i1 = np.minimum(i0 + 1, len(probs) - 1)
+    w = (src - i0)[:, None]
+    return (1 - w) * probs[i0] + w * probs[i1]
+
+
+@torch.no_grad()
+def model_log_probs(model, coords: np.ndarray, mask: np.ndarray, pcfg,
+                    speeds=(1.0,)) -> np.ndarray:
+    """Cleaned + normalised keypoints -> (T, C) CTC log-probabilities.
+
+    Test-time augmentation (TTA) when `speeds` has several factors, e.g. (0.9, 1.0, 1.1):
+    the clip is also played slower / faster (the same time resampling as the training
+    augmentation), each version goes through the model, each output is stretched back to
+    the original number of frames, and the PROBABILITIES are averaged (then log again).
+    One model run per speed, so TTA costs ~3x the model time (MediaPipe is unchanged)."""
+    from src.data.augment import speed
+    T = len(coords)
+    acc = None
+    for f in speeds:
+        if f == 1.0:
+            c, m = coords, mask
+        else:
+            c, m = speed(coords, mask, np.random.default_rng(0), f, f)
+        feats = frame_features(c, m, pcfg)
+        lp = model(torch.from_numpy(feats)[None], torch.tensor([len(feats)]))[0].numpy()
+        if len(speeds) == 1 and f == 1.0:
+            return lp                                  # no TTA: exactly the plain output
+        p = stretch_probs(np.exp(lp.astype(np.float64)), T)
+        acc = p if acc is None else acc + p
+    acc /= len(speeds)
+    return np.log(np.maximum(acc / acc.sum(axis=1, keepdims=True), 1e-30)).astype(np.float32)
+
+
 class Recognizer:
-    """Loads a trained checkpoint + its config and turns keypoints into text."""
+    """Loads a trained checkpoint + its config and turns keypoints into text.
+
+    Optional (all off by default, switched on from configs/demo.yaml -> recognizer:):
+      lm_path, lm_alpha, lm_beta: character LM for spelling correction (src/utils/char_lm.py)
+      tta_speeds: test-time augmentation, e.g. [0.9, 1.0, 1.1] (model_log_probs)
+    """
 
     def __init__(self, model_path: str, config_path: str, beam_width: int | None = None,
-                 threads: int = 2):
+                 threads: int = 2, lm_path: str | None = None, lm_alpha: float = 0.0,
+                 lm_beta: float = 0.0, tta_speeds=None):
         torch.set_num_threads(threads)
+        self.lm = CharNgramLM.load(lm_path) if lm_path else None
+        self.lm_alpha, self.lm_beta = float(lm_alpha), float(lm_beta)
+        self.tta_speeds = tuple(tta_speeds) if tta_speeds else (1.0,)
         self.cfg = yaml.safe_load(open(config_path))
         self.pcfg = PreprocessConfig.from_dict(self.cfg["preprocess"])
         from src.data.preprocess import feature_dim
@@ -273,11 +322,10 @@ class Recognizer:
         t0 = time.time()
         d = {"kp": kp, "mask": mask, "width": width, "height": height}
         coords, m, _ = clean_and_normalize(d, self.pcfg)
-        feats = frame_features(coords, m, self.pcfg)
-        x = torch.from_numpy(feats)[None]
-        lp = self.model(x, torch.tensor([len(feats)]))[0].numpy()        # (T, C) log-probs
+        lp = model_log_probs(self.model, coords, m, self.pcfg, self.tta_speeds)   # (T, C)
         greedy = decode(greedy_decode(lp))
-        nbest = beam_search_nbest(lp, beam_width=self.beam_width, n=self.beam_width)
+        nbest = beam_search_nbest(lp, beam_width=self.beam_width, n=self.beam_width,
+                                  lm=self.lm, alpha=self.lm_alpha, beta=self.lm_beta)
         text = decode(nbest[0][0])
         candidates, seen = [], set()
         for ids, logp in nbest:
@@ -294,7 +342,7 @@ class Recognizer:
         while letters and letters[-1][0] == " ":
             letters = letters[:-1]
         return {"text": text.strip(), "confidence": round(conf, 3), "greedy": greedy.strip(),
-                "letters": [(ch, round(p, 3)) for ch, p in letters], "frames": len(feats),
+                "letters": [(ch, round(p, 3)) for ch, p in letters], "frames": len(lp),
                 "candidates": candidates, "ms": round((time.time() - t0) * 1000, 1)}
 
     def recognize_video(self, path: str) -> dict:
