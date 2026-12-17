@@ -11,6 +11,7 @@ current model before a new one).
 
     python -m tools.choose_demo_setup val      # -> results/overnight/val_comparison.{json,md}
     python -m tools.choose_demo_setup test     # old vs chosen default on TEST (run once, at the end)
+    python -m tools.choose_demo_setup install "<note>"   # copy the model, set demo.yaml
 """
 import json
 import os
@@ -118,8 +119,60 @@ def test_report() -> None:
     print("\n".join(lines))
 
 
+CHOICE_KEY = {"epoch84": "base", "finetune_isign": "isign"}   # model -> configs/demo.yaml choice
+
+
+def _set_choice(text: str, key: str, values: dict) -> str:
+    """Change `name: value` lines inside one `model.choices.<key>` block of demo.yaml (text
+    edit, so the comments stay)."""
+    import re
+    lines, inside = text.split("\n"), False
+    for i, line in enumerate(lines):
+        if re.match(rf"^    {key}:\s*$", line):
+            inside = True
+            continue
+        if inside and re.match(r"^    \S", line):            # next choice
+            inside = False
+        if inside:
+            for name, v in values.items():
+                m = re.match(rf"^(      {name}:\s*)([^#]*?)(\s*#.*)?$", line)
+                if m:
+                    lines[i] = f"{m.group(1)}{v}{m.group(3) or ''}"
+    return "\n".join(lines)
+
+
+def install(source_note: str) -> None:
+    """Copy the fine-tuned model into models/, give every model choice its best VALIDATION
+    decoding (LM / TTA) and make the chosen set-up the default in configs/demo.yaml."""
+    import shutil
+    comp = json.load(open(OUT / "val_comparison.json"))
+    ckpt, cfg = MODELS["finetune_isign"]
+    shutil.copy(ckpt, "models/demo_model_isign.pt")
+    shutil.copy(cfg, "models/demo_config_isign.yaml")
+    Path("models/demo_model_isign_source.txt").write_text(source_note.strip() + "\n")
+    text = Path("configs/demo.yaml").read_text()
+    for model, key in CHOICE_KEY.items():
+        rows = [r for r in comp["rows"] if r["model"] == model]
+        if not rows:
+            continue
+        best = min(rows, key=lambda r: (round(r["cer_beam"], 6), list(TTAS).index(r["tta"]), r["lm"] is not None))
+        speeds = "[0.9, 1.0, 1.1]" if best["tta"] != "none" else "[1.0]"
+        mode = "prob" if best["tta"] == "tta_prob" else "logprob"
+        lm = best["lm"] or {"alpha": 0.0, "beta": 0.0}
+        text = _set_choice(text, key, {"lm_alpha": lm["alpha"], "lm_beta": lm["beta"],
+                                       "tta_speeds": speeds, "tta_mode": mode})
+        print(f"{key}: val beam CER {best['cer_beam']:.4f} with TTA {best['tta']}, LM {best['lm']}")
+    default = CHOICE_KEY[comp["chosen"]["model"]]
+    import re
+    text = re.sub(r"(?m)^(  default: )\S+", rf"\g<1>{default}", text, count=1)
+    Path("configs/demo.yaml").write_text(text)
+    print("default model:", default)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "val":
         choose(sys.argv[2] if len(sys.argv) > 2 else None)    # optional: one model only (pre-compute)
+    elif sys.argv[1] == "install":
+        install(sys.argv[2])                                  # note for models/demo_model_isign_source.txt
     else:
         test_report()
