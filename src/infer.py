@@ -301,7 +301,7 @@ class Recognizer:
         """Run MediaPipe on a video file (same function as the training extraction), then
         recognise. Used by the /clips page and the test below."""
         t0 = time.time()
-        kp, mask, _, fps, w, h = extract_video(Path(path), MODEL_COMPLEXITY)
+        kp, mask, _, fps, w, h, _ = extract_video(Path(path), MODEL_COMPLEXITY)
         t_mp = time.time() - t0
         res = self.recognize(kp, mask, w, h)
         res["mediapipe_s"] = round(t_mp, 2)

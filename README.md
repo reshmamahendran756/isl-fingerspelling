@@ -115,6 +115,7 @@ python -m tools.isign_fs_manifest        # clip list + source-video leak check -
 python -m tools.isign_fetch_clips --list-only   # size check
 nohup python -m tools.isign_fetch_clips --workers 4 > /dev/null 2>&1 &   # resumable; log: logs/isign_fs_download.log
 python -m tools.isign_fetch_clips --verify      # afterwards: CRC check, deletes bad clips (re-run to refetch)
+nohup python -m src.data.extract_keypoints --source isign --workers 6 > logs/isign_keypoints.log 2>&1 &   # ~6.5 h, resumable
 ```
 
 ### 3. Extract keypoints

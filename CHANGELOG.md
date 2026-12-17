@@ -9,6 +9,12 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 ## [Unreleased]
 
 ### Added
+- **iSign keypoints**: `python -m src.data.extract_keypoints --source isign` extracts the kept
+  iSign clips into `data/keypoints/isign_fs/` with the same MediaPipe settings and 54 points,
+  only inside the automatic segments +-1 s (merged; `--margin`, `--full-clips`), with a fresh
+  tracker per window. New npz fields `frame_idx`, `windows`, `source`. `extract_video()` takes
+  optional `windows` and also returns `frame_idx` (ISL-FS behaviour unchanged). Tests for the
+  window logic in `tests/test_isign_tools.py`.
 - **iSign extra clips (data only, no training yet).** `tools/isign_fs_manifest.py` lists the
   9,584 iSign clips with the ISL-FS authors' automatic fingerspelling segments and removes
   every clip whose source video is in val/test of any split (1,902 removed, 7,682 kept);

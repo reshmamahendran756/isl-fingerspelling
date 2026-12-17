@@ -32,6 +32,10 @@ Usage (from the repo root):
     python -m src.data.extract_keypoints                       # all videos
     python -m src.data.extract_keypoints --limit 20 --workers 6
     python -m src.data.extract_keypoints --model-complexity 1 --out some/dir
+    python -m src.data.extract_keypoints --source isign       # kept iSign clips, segments +-1 s
+                                                              # -> data/keypoints/isign_fs/
+iSign files also store frame_idx (original frame number of each row), windows (start/end s)
+and source ("isign"); the tracker restarts at every window, like a fresh ISL-FS video.
 Already finished videos are skipped, so the command can be re-run after a crash.
 """
 import argparse
@@ -47,9 +51,14 @@ import pandas as pd
 from tqdm import tqdm
 
 RAW_DIR = Path("data/raw/isl_fs")
-OUT_DIR = Path("data/keypoints/isl_fs")
+OUT_DIRS = {"isl_fs": Path("data/keypoints/isl_fs"), "isign": Path("data/keypoints/isign_fs")}
 FAILED_LOG = Path("results/keypoints/failed.txt")
 LABELS = Path("data/splits/signer_labels.csv")
+# iSign extra clips (docs/DATASET.md): videos, manifest and automatic segment CSVs
+ISIGN_VIDEOS = Path("data/raw/isign_fs/videos")
+ISIGN_MANIFEST = Path("data/raw/isign_fs/manifest.csv")
+ISIGN_SEGMENTS = [Path("data/raw/isl_fs_official/automatic_segments_detection.csv"),
+                  Path("data/raw/isl_fs_official/automatic_segments_sliding_window.csv")]
 
 N_HAND = 21
 POSE_IDS = list(range(11, 23))            # MediaPipe pose 11..22 (shoulders .. thumbs)
@@ -67,10 +76,26 @@ def landmarks_to_array(landmarks, ids=None):
     return xyz, vis
 
 
-def extract_video(path: Path, model_complexity: int):
-    """Run Holistic on every frame of one video.
+def window_of_frame(frame_idx: np.ndarray, fps: float, windows) -> np.ndarray:
+    """Window number (0, 1, ...) of every frame, or -1 if the frame is in no window.
 
-    Returns kp (T,54,3), mask (T,54), pose_vis (T,12), fps, width, height.
+    windows: list of (start_sec, end_sec). Frame i shows time i / fps.
+    """
+    t = frame_idx / fps
+    win = np.full(len(frame_idx), -1, dtype=np.int32)
+    for w, (s, e) in enumerate(windows):
+        win[(t >= s) & (t < e) & (win < 0)] = w
+    return win
+
+
+def extract_video(path: Path, model_complexity: int, windows=None):
+    """Run Holistic on every frame of one video (or only on frames inside `windows`).
+
+    windows: None = all frames (ISL-FS). Otherwise a list of (start_sec, end_sec): only those
+             frames are processed, and the tracker is restarted at the start of each window,
+             exactly like a fresh ISL-FS segment video (used for iSign clips).
+    Returns kp (T,54,3), mask (T,54), pose_vis (T,12), fps, width, height, frame_idx (T,)
+    where frame_idx is the original frame number of each returned frame.
     """
     import mediapipe as mp   # imported here so every worker process loads its own copy
 
@@ -81,46 +106,66 @@ def extract_video(path: Path, model_complexity: int):
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-    kps, masks, vises = [], [], []
-    with mp.solutions.holistic.Holistic(static_image_mode=False,   # video tracking mode
-                                        model_complexity=model_complexity,
-                                        refine_face_landmarks=False) as holistic:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            result = holistic.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    def new_tracker():
+        return mp.solutions.holistic.Holistic(static_image_mode=False,   # video tracking mode
+                                              model_complexity=model_complexity,
+                                              refine_face_landmarks=False)
 
-            kp = np.full((N_POINTS, 3), np.nan, dtype=np.float32)    # NaN = missing
-            mask = np.zeros(N_POINTS, dtype=np.uint8)
-            vis = np.full(len(POSE_IDS), np.nan, dtype=np.float32)
-            if result.left_hand_landmarks:
-                kp[LEFT], _ = landmarks_to_array(result.left_hand_landmarks)
-                mask[LEFT] = 1
-            if result.right_hand_landmarks:
-                kp[RIGHT], _ = landmarks_to_array(result.right_hand_landmarks)
-                mask[RIGHT] = 1
-            if result.pose_landmarks:
-                kp[POSE], vis = landmarks_to_array(result.pose_landmarks, POSE_IDS)
-                mask[POSE] = 1
-            kps.append(kp); masks.append(mask); vises.append(vis)
+    kps, masks, vises, idxs = [], [], [], []
+    holistic, current_window, i = None, None, -1
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        i += 1
+        if windows is None:
+            w = 0
+        else:
+            w = int(window_of_frame(np.array([i]), fps, windows)[0])
+            if w < 0:
+                continue                       # frame outside every window: skip
+        if w != current_window:                # new window -> fresh tracker
+            if holistic is not None:
+                holistic.close()
+            holistic, current_window = new_tracker(), w
+        result = holistic.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+        kp = np.full((N_POINTS, 3), np.nan, dtype=np.float32)    # NaN = missing
+        mask = np.zeros(N_POINTS, dtype=np.uint8)
+        vis = np.full(len(POSE_IDS), np.nan, dtype=np.float32)
+        if result.left_hand_landmarks:
+            kp[LEFT], _ = landmarks_to_array(result.left_hand_landmarks)
+            mask[LEFT] = 1
+        if result.right_hand_landmarks:
+            kp[RIGHT], _ = landmarks_to_array(result.right_hand_landmarks)
+            mask[RIGHT] = 1
+        if result.pose_landmarks:
+            kp[POSE], vis = landmarks_to_array(result.pose_landmarks, POSE_IDS)
+            mask[POSE] = 1
+        kps.append(kp); masks.append(mask); vises.append(vis); idxs.append(i)
+    if holistic is not None:
+        holistic.close()
     cap.release()
     if not kps:
         raise IOError(f"no frames could be read from {path}")
-    return np.stack(kps), np.stack(masks), np.stack(vises), fps, width, height
+    return (np.stack(kps), np.stack(masks), np.stack(vises), fps, width, height,
+            np.array(idxs, dtype=np.int32))
 
 
 def process_one(job: dict) -> tuple[str, str | None, float]:
     """Worker: extract one video and save it. Returns (uid, error or None, seconds)."""
     start = time.time()
     try:
-        kp, mask, vis, fps, w, h = extract_video(job["video"], job["model_complexity"])
+        kp, mask, vis, fps, w, h, frame_idx = extract_video(job["video"], job["model_complexity"],
+                                                           job.get("windows"))
         out = Path(job["out"])
         tmp = out.with_suffix(".tmp.npz")          # write to a temp file, then rename:
         np.savez_compressed(tmp, kp=kp, mask=mask, pose_vis=vis, fps=fps,   # a crash never
                             width=w, height=h, uid=job["uid"], text=job["text"],  # leaves a
                             signer=job["signer"],                                 # half file
-                            model_complexity=job["model_complexity"])
+                            model_complexity=job["model_complexity"],
+                            source=job.get("source", "isl_fs"), frame_idx=frame_idx,
+                            windows=np.array(job.get("windows") or [], dtype=np.float32).reshape(-1, 2))
         os.replace(tmp, out)
         return job["uid"], None, time.time() - start
     except Exception:
@@ -148,6 +193,45 @@ def build_jobs(raw_dir: Path, out_dir: Path, model_complexity: int,
     return jobs
 
 
+def merge_windows(intervals, margin: float):
+    """Widen each (start, end) by `margin` seconds and merge the ones that overlap."""
+    iv = sorted((max(0.0, s - margin), e + margin) for s, e in intervals)
+    merged = [list(iv[0])]
+    for s, e in iv[1:]:
+        if s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    return [(round(s, 3), round(e, 3)) for s, e in merged]
+
+
+def build_jobs_isign(out_dir: Path, model_complexity: int, limit: int | None, seed: int,
+                     margin: float, full_clips: bool) -> list[dict]:
+    """Jobs for the kept iSign clips (manifest `exclude == False`).
+
+    By default only the automatic fingerspelling segments (+- `margin` s, merged) are
+    processed; `full_clips` processes every frame. Text and signer are filled in later
+    (one clip can hold several segments with different words; signers come from
+    face clustering), so they are stored as "" / "unknown" here.
+    """
+    man = pd.read_csv(ISIGN_MANIFEST)
+    keep = man.loc[~man["exclude"], "clip_uid"].astype(str)
+    if limit:
+        keep = keep.sample(limit, random_state=seed)
+    segs = pd.concat([pd.read_csv(p, usecols=["uid", "start_sec", "end_sec"]) for p in ISIGN_SEGMENTS])
+    by_clip = {u: list(zip(g["start_sec"], g["end_sec"])) for u, g in segs.groupby("uid")}
+    jobs = []
+    for uid in keep:
+        out = out_dir / f"{uid}.npz"
+        if out.exists():
+            continue                            # already done -> skip
+        jobs.append({"uid": uid, "text": "", "video": ISIGN_VIDEOS / f"{uid}.mp4",
+                     "out": str(out), "signer": "unknown", "source": "isign",
+                     "windows": None if full_clips else merge_windows(by_clip[uid], margin),
+                     "model_complexity": model_complexity})
+    return jobs
+
+
 def check_handedness(npz_dir: Path) -> None:
     """Print how often each hand's wrist is closer to the matching pose wrist.
 
@@ -170,9 +254,13 @@ def check_handedness(npz_dir: Path) -> None:
 
 
 def main(args) -> None:
-    out_dir = Path(args.out)
+    out_dir = Path(args.out) if args.out else OUT_DIRS[args.source]
     out_dir.mkdir(parents=True, exist_ok=True)
-    jobs = build_jobs(Path(args.raw), out_dir, args.model_complexity, args.limit, args.seed)
+    if args.source == "isign":
+        jobs = build_jobs_isign(out_dir, args.model_complexity, args.limit, args.seed,
+                                args.margin, args.full_clips)
+    else:
+        jobs = build_jobs(Path(args.raw), out_dir, args.model_complexity, args.limit, args.seed)
     print(f"{len(jobs)} videos to process (finished ones are skipped), "
           f"{args.workers} workers, model_complexity={args.model_complexity}")
 
@@ -206,8 +294,12 @@ def main(args) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", default="isl_fs", choices=["isl_fs", "isign"])
     parser.add_argument("--raw", default=str(RAW_DIR))
-    parser.add_argument("--out", default=str(OUT_DIR))
+    parser.add_argument("--out", default=None, help="default data/keypoints/isl_fs/ or data/keypoints/isign_fs/")
+    parser.add_argument("--margin", type=float, default=1.0,
+                        help="iSign: seconds added before/after each automatic segment")
+    parser.add_argument("--full-clips", action="store_true", help="iSign: every frame of the clip")
     parser.add_argument("--model-complexity", type=int, default=1, choices=[0, 1, 2])
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--limit", type=int, default=None, help="only N random videos (testing)")

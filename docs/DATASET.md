@@ -55,6 +55,20 @@ be less reliable. Mixed frame rates (25 and 29.97 fps) must be handled when the 
 times (`start_sec`/`end_sec`) are turned into frames. Pose files: not downloaded (we extract
 our own MediaPipe keypoints).
 
+**Check (2026-12-17):** 7,682 / 7,682 clips present; every clip opens in OpenCV and its first
+and last frames decode (none to re-fetch).
+
+**Keypoints** (`python -m src.data.extract_keypoints --source isign` -> `data/keypoints/isign_fs/`,
+log `logs/isign_keypoints.log`): same MediaPipe Holistic settings (0.10.21, model complexity 1,
+tracking mode) and the same 54 points / NaN + mask format as ISL-FS. Only the automatic
+fingerspelling segments are processed, each widened by 1 s on both sides (boundary errors) and
+merged when they overlap: ~7.3 h of video instead of the full 21.9 h (~6.5 h of CPU instead of
+~13 h+). The tracker restarts at every window, like a fresh ISL-FS segment video. Extra fields
+per file: `frame_idx` (original frame number of each row; use it with `fps` to cut a segment
+`start_sec`/`end_sec`), `windows` (start/end s), `source = "isign"`. Text and signer are not
+stored in the file (a clip can hold several words; signers come from face clustering).
+`--full-clips` processes every frame instead.
+
 **Leak check, part 1: source video** (`tools/isign_fs_manifest.py`). A clip is excluded
 if its source video is in val or test of ANY split file (`data/splits/*.json`). This is
 stricter than a time-range check: every time range of such a video is dropped.

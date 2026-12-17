@@ -45,3 +45,12 @@ def test_clip_key_and_source():
     assert clip_key("iSign-videos_v1.1/-02o_0vVwzI--11.mp4") == "-02o_0vVwzI--11"
     assert source_of("-02o_0vVwzI--11") == "-02o_0vVwzI"
     assert source_of("1782bea75c7d-41") == "1782bea75c7d"
+
+
+def test_merge_windows_and_window_of_frame():
+    import numpy as np
+    from src.data.extract_keypoints import merge_windows, window_of_frame
+    # two overlapping segments merge, a far one stays separate, start is clipped at 0
+    assert merge_windows([(0.5, 1.0), (1.8, 2.5), (10.0, 11.0)], margin=0.5) == [(0.0, 3.0), (9.5, 11.5)]
+    win = window_of_frame(np.arange(0, 12), fps=1.0, windows=[(0.0, 3.0), (9.5, 11.5)])
+    assert win.tolist() == [0, 0, 0, -1, -1, -1, -1, -1, -1, -1, 1, 1]
