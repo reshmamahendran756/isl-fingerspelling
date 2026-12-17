@@ -39,6 +39,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   epoch would end after it, `--finish-at-deadline` (test best.pt at the deadline),
   `--bench-batches N` (thread benchmark). `configs/finetune_isign.yaml`: epoch-84 demo model
   on ISL-FS train + iSign (weight 0.5), frame loss 0.3, lr 2e-4, min_epochs 12, patience 8.
+  `train.lr_schedule_start` (default = min_epochs): first epoch at which the plateau LR
+  scheduler may act (0 for fine-tuning).
 - `tools/choose_demo_setup.py` (phase D: pick the demo set-up on validation, old-vs-new test
   table) and `scripts/overnight_finetune.sh` (background fine-tune with deadline + resume).
 - **iSign quality filter** `data.isign_max_missing_pct` / `isign_missing_kind`

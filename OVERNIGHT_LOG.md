@@ -76,6 +76,11 @@
   is cropped and still "raebareli"; the normal clip is not cropped. Cost ~0.6 s per clip warm
   (one Pose model reused, grab() sampling).
 - 00:51 C: epochs 4-5 val CER 0.0522 / 0.0504 (start 0.0396).
+- 01:01 C bug found + fixed: the LR scheduler only stepped from min_epochs on (meant for the
+  all-blank phase of a fresh model), so raising min_epochs to 12 had also frozen the LR at
+  2e-4; val CER sat at 0.050–0.054 for epochs 4–7. New `train.lr_schedule_start` (default =
+  min_epochs, old configs unchanged), 0 for the fine-tune. Resumed after epoch 7 (attempt 3 of
+  the wrapper = its last automatic retry; I watch it and resume by hand if needed).
 
 ---
 

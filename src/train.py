@@ -342,7 +342,9 @@ def main(args) -> bool:
         t_train = time.time() - t0
         val_cer = scores(predict(model, val_loader, device))["cer_greedy"]
         if isinstance(sched, torch.optim.lr_scheduler.ReduceLROnPlateau):
-            if epoch >= tc.get("min_epochs", 0):          # not during the all-blank phase
+            # not during the all-blank phase of a fresh model (fine-tuning sets
+            # lr_schedule_start: 0, because it has no such phase)
+            if epoch >= tc.get("lr_schedule_start", tc.get("min_epochs", 0)):
                 sched.step(val_cer)
         else:
             sched.step()
