@@ -42,6 +42,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   `train.lr_schedule_start` (default = min_epochs): first epoch at which the plateau LR
   scheduler may act (0 for fine-tuning). `train.patience_after_min_epochs`: early stopping
   counts only epochs after min_epochs (fine-tuning first has to recover its starting score).
+- `tools/snapshot_best_finetuned.py`: keeps best_finetuned.pt (best epoch ≥ 1 on validation)
+  next to best.pt during a fine-tune.
 - `tools/choose_demo_setup.py` (phase D: pick the demo set-up on validation, old-vs-new test
   table) and `scripts/overnight_finetune.sh` (background fine-tune with deadline + resume).
 - **iSign quality filter** `data.isign_max_missing_pct` / `isign_missing_kind`

@@ -94,6 +94,11 @@
   metrics_stopped_epoch12_by_patience_bug.json, local only). FIX: train.patience_after_min_epochs
   (fine-tune only; baseline configs unchanged): only epochs after min_epochs count. Resumed
   from last.pt (epoch 12) with a fresh wrapper at 01:43. ~10 min lost.
+- 01:47 DECISION: phase D compares the best FINE-TUNED epoch (≥ 1, lowest val greedy CER, same
+  criterion as best.pt) — `best_finetuned.pt`, kept by tools/snapshot_best_finetuned.py (watcher,
+  copies last.pt after each new best epoch). Reason: if the fine-tune never beats its start,
+  best.pt stays the epoch-84 weights and an "ISL-FS + iSign" model made from it would be the old
+  model under a new name. Epoch 12 (val 0.0423) snapshotted by hand before epoch 13 began.
 
 ---
 

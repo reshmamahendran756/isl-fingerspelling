@@ -22,7 +22,8 @@ from pathlib import Path
 OUT = Path("results/overnight")
 MODELS = {   # key -> (checkpoint, config); the first one is the CURRENT default model
     "epoch84": ("models/demo_model.pt", "models/demo_config.yaml"),
-    "finetune_isign": ("checkpoints/finetune_isign/standard/seed0/best.pt",
+    # best FINE-TUNED epoch (>= 1); best.pt may still be the starting model (tools/snapshot_best_finetuned.py)
+    "finetune_isign": ("checkpoints/finetune_isign/standard/seed0/best_finetuned.pt",
                        "results/runs/finetune_isign/standard/seed0/config.yaml"),
 }
 TTAS = {"none": [], "tta_logprob": ["--tta", "0.9", "1.0", "1.1", "--tta-mode", "logprob"],
