@@ -20,6 +20,7 @@ Usage (from the repo root):
     python -m tools.isign_fetch_clips --limit 5              # test on 5 clips, report speed
     python -m tools.isign_fetch_clips --workers 8            # more parallel requests (default 4)
     python -m tools.isign_fetch_clips                        # all kept clips (manifest exclude == False)
+    python -m tools.isign_fetch_clips --verify               # CRC-check saved clips, delete bad ones
     python -m tools.isign_fetch_clips --parts-dir data/raw/isign_parts   # Plan B
 """
 import argparse
@@ -30,6 +31,7 @@ import shutil
 import threading
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import pandas as pd
@@ -202,6 +204,33 @@ def free_gb(path: Path) -> float:
     return shutil.disk_usage(path).free / 1e9
 
 
+def verify_clips(uids, members) -> None:
+    """Check every saved clip against the CRC32 stored in the zip; delete bad ones.
+
+    A deleted clip is fetched again by the next normal run (resume skips only good files).
+    """
+    good = bad = absent = 0
+    for uid in uids:
+        info = members[uid]
+        out = OUT_DIR / f"{uid}{Path(info.filename).suffix}"
+        if not out.exists():
+            absent += 1
+            continue
+        crc = 0
+        with open(out, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                crc = zlib.crc32(chunk, crc)
+        if crc == info.CRC and out.stat().st_size == info.file_size:
+            good += 1
+        else:
+            bad += 1
+            log.warning("bad clip (CRC/size mismatch), deleted: %s", out.name)
+            out.unlink()
+    for tmp in OUT_DIR.glob("*.part"):      # unfinished writes from a stopped run
+        tmp.unlink()
+    log.info("verify: %d good, %d bad (deleted), %d not downloaded yet", good, bad, absent)
+
+
 def main(args) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -229,6 +258,9 @@ def main(args) -> None:
                                        "missing": missing}, indent=1))
     summary = {"clips_wanted": len(wanted), "clips_in_zip": len(found), "clips_missing": len(missing),
                "bytes_needed": need_bytes, "zip_total_bytes": joined.total}
+    if args.verify:
+        verify_clips(found, members)
+        return
     if args.list_only:
         print(json.dumps(summary, indent=2))
         return
@@ -302,5 +334,7 @@ if __name__ == "__main__":
     parser.add_argument("--parts-dir", default=None, help="Plan B: folder with the 2 part files")
     parser.add_argument("--limit", type=int, default=None, help="only the first N clips (test)")
     parser.add_argument("--workers", type=int, default=4, help="parallel download threads")
+    parser.add_argument("--verify", action="store_true",
+                        help="check saved clips against the zip CRC, delete bad ones")
     parser.add_argument("--list-only", action="store_true", help="read the table of contents only")
     main(parser.parse_args())

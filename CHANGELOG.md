@@ -18,6 +18,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   log in `logs/isign_fs_download.log`. Test: 45 clips, 1.4 MB/s with 4 workers
   (`results/isign_fs/fetch_test.md`). Licence CC BY-NC-SA 4.0 (docs/DATASET.md,
   DATA_LICENSE.md). Tests: `tests/test_isign_tools.py`.
+  `--verify` re-checks every saved clip against the zip CRC32 and deletes bad ones (the next
+  run fetches them again), e.g. after two download runs overlapped.
 - **Full-frame-rate live recognition** (demo app): the browser records the camera at 30 fps
   (MediaRecorder webm, rolling buffer of 2 recorders); when a word ends, that time range is
   uploaded to `/api/recognize_segment` and MediaPipe runs on EVERY frame (same settings as

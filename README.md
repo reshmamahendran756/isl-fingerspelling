@@ -114,6 +114,7 @@ Only the needed clips are read out of the remote 58 GB zip (see docs/DATASET.md)
 python -m tools.isign_fs_manifest        # clip list + source-video leak check -> data/raw/isign_fs/manifest.csv
 python -m tools.isign_fetch_clips --list-only   # size check
 nohup python -m tools.isign_fetch_clips --workers 4 > /dev/null 2>&1 &   # resumable; log: logs/isign_fs_download.log
+python -m tools.isign_fetch_clips --verify      # afterwards: CRC check, deletes bad clips (re-run to refetch)
 ```
 
 ### 3. Extract keypoints
