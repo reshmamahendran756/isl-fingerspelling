@@ -68,12 +68,18 @@ def _decode_one(job):
             "hyps": hyps}
 
 
+def fingerprint(path: str) -> str:
+    """Changes whenever the checkpoint file changes (a training run rewrites best.pt)."""
+    st = Path(path).stat()
+    return f"{st.st_size}-{int(st.st_mtime)}"
+
+
 def main(args):
     torch.set_num_threads(args.threads)
     speeds = tuple(args.tta) if args.tta else (1.0,)
     CACHE.mkdir(parents=True, exist_ok=True)
     tta_tag = '-'.join(map(str, speeds)) + (f"_{args.tta_mode}" if len(speeds) > 1 else "")
-    cache = CACHE / f"{args.tag}_{args.split}_{tta_tag}.npz"
+    cache = CACHE / f"{args.tag}_{args.split}_{tta_tag}_{fingerprint(args.model)}.npz"
     if cache.exists():
         z = np.load(cache, allow_pickle=True)
         clips, model_ms = list(z["clips"]), float(z["model_ms"])
@@ -83,7 +89,8 @@ def main(args):
         np.savez(cache, clips=np.array(clips, dtype=object), model_ms=model_ms)
     refs = [r for _, r, _ in clips]
 
-    res = {"model": args.model, "config": args.config, "split": args.split, "tta_speeds": speeds,
+    res = {"model": args.model, "model_fingerprint": fingerprint(args.model), "config": args.config,
+           "split": args.split, "tta_speeds": speeds, "lm_grid": [args.lm, args.alpha, args.beta],
            "tta_mode": args.tta_mode if len(speeds) > 1 else None,
            "n_clips": len(clips), "model_ms_per_clip": round(model_ms, 1),
            "greedy": {"cer": cer(refs, [decode(greedy_decode(lp)).strip() for _, _, lp in clips])}}

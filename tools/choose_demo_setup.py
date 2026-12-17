@@ -13,6 +13,7 @@ current model before a new one).
     python -m tools.choose_demo_setup test     # old vs chosen default on TEST (run once, at the end)
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,19 +28,34 @@ TTAS = {"none": [], "tta_logprob": ["--tta", "0.9", "1.0", "1.1", "--tta-mode", 
         "tta_prob": ["--tta", "0.9", "1.0", "1.1", "--tta-mode", "prob"]}
 ALPHA, BETA = ["0.3", "0.5", "0.7", "1.0"], ["1", "2", "3"]
 CURRENT = {"model": "epoch84", "tta": "none", "lm": None}     # the old default (before tonight)
+WORKERS = os.environ.get("DECODE_WORKERS", "4")
 
 
 def run(model: str, tta: str, split: str, extra: list) -> dict:
+    """compare_decoding for one model + TTA; reuses an earlier result only if it was made
+    from the same checkpoint file (fingerprint) with the same LM grid."""
+    from tools.compare_decoding import fingerprint
     ckpt, cfg = MODELS[model]
     tag = f"D_{model}_{tta}"
+    out = Path(f"results/lm/decoding_{tag}_{split}.json")
+    if out.exists():
+        old = json.load(open(out))
+        lm = extra[extra.index("--lm") + 1:extra.index("--alpha")] if "--lm" in extra else []
+        alpha = [float(a) for a in extra[extra.index("--alpha") + 1:extra.index("--beta")]] if lm else None
+        beta = [float(b) for b in extra[extra.index("--beta") + 1:]] if lm else None
+        if old.get("model_fingerprint") == fingerprint(ckpt) and (not lm or old.get("lm_grid") == [lm, alpha, beta]):
+            print(f"reusing {out}")
+            return old
     subprocess.run([sys.executable, "-m", "tools.compare_decoding", "--model", ckpt, "--config", cfg,
-                    "--tag", tag, "--split", split, "--workers", "4", *TTAS[tta], *extra], check=True)
+                    "--tag", tag, "--split", split, "--workers", WORKERS, *TTAS[tta], *extra], check=True)
     return json.load(open(f"results/lm/decoding_{tag}_{split}.json"))
 
 
-def choose() -> None:
+def choose(only: str | None = None) -> None:
     rows = []
     for model, (ckpt, _) in MODELS.items():
+        if only and model != only:
+            continue
         if not Path(ckpt).exists():
             print(f"skip {model}: {ckpt} not found")
             continue
@@ -101,4 +117,7 @@ def test_report() -> None:
 
 
 if __name__ == "__main__":
-    {"val": choose, "test": test_report}[sys.argv[1]]()
+    if sys.argv[1] == "val":
+        choose(sys.argv[2] if len(sys.argv) > 2 else None)    # optional: one model only (pre-compute)
+    else:
+        test_report()
