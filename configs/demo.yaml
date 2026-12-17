@@ -63,6 +63,13 @@ sign:                     # webcam -> keypoints -> recording state machine
   full_rate_timeout_s: 10  # not done by then (busy CPU) -> use the live frames instead (fallback)
   full_rate_timeout_browser_s: 30  # browser overlay: no live (server) frames to fall back on -> wait longer
   recorder_period_s: 5     # a new rolling recorder starts every 5 s (2 run at once)
+  # Signer framing (src/framing.py): before Holistic, crop each recorded word / uploaded video
+  # to the signer's upper body so it is framed like ISL-FS (one stable box per clip, from
+  # MediaPipe Pose on `framing_frames` frames). Only when it zooms in >= framing_min_zoom.
+  # Default decided on ISL-FS VALIDATION (results/framing/val_framing.md).
+  framing: false
+  framing_frames: 5
+  framing_min_zoom: 1.25
   recorder_bitrate: 2500000
 
 speech:                   # microphone -> VAD -> Whisper

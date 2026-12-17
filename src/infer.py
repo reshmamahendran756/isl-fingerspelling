@@ -102,7 +102,7 @@ class VideoTooLong(Exception):
 
 
 def extract_timed(path: str, t_range: tuple[float, float] | None = None,
-                  max_s: float | None = None, progress=None, on_frame=None):
+                  max_s: float | None = None, progress=None, on_frame=None, crop=None):
     """MediaPipe Holistic on EVERY frame of a video file, with the same settings as the
     training extraction (src/data/extract_keypoints.extract_video: a fresh tracker in video
     mode, model complexity 1, the same 54 points).
@@ -116,6 +116,8 @@ def extract_timed(path: str, t_range: tuple[float, float] | None = None,
     max_s:            raise VideoTooLong as soon as a frame later than max_s is read.
     progress(done, total): called every 10 frames (total = 0 if the file does not say).
     on_frame():       called after every frame that went through MediaPipe.
+    crop=(x0,y0,x1,y1): MediaPipe sees only this part of every frame (signer framing,
+                      src/framing.py); keypoints are mapped back to full-frame coordinates.
 
     Returns times (T,), kp (T,54,3) NaN = missing, mask (T,54), width, height.
     Raises IOError if the file cannot be read as a video.
@@ -156,7 +158,12 @@ def extract_timed(path: str, t_range: tuple[float, float] | None = None,
             if tracker is None:
                 tracker = HolisticTracker()               # fresh, like extract_video
             height, width = frame.shape[:2]
-            kp, mask = tracker.process(frame)
+            if crop is None:
+                kp, mask = tracker.process(frame)
+            else:
+                from src.framing import crop_frame, uncrop_keypoints
+                kp, mask = tracker.process(crop_frame(frame, crop))
+                kp = uncrop_keypoints(kp, crop, width, height)
             times.append(t); kps.append(kp); masks.append(mask)
             if on_frame:
                 on_frame()
@@ -184,7 +191,7 @@ def video_info(path: str) -> tuple[float, int]:
 
 
 def extract_parallel(path: str, t_range: tuple[float, float] | None = None, workers: int = 3,
-                     max_s: float | None = None, on_frame=None, warmup_s: float = 0.35):
+                     max_s: float | None = None, on_frame=None, warmup_s: float = 0.35, crop=None):
     """extract_timed, split over `workers` threads to be faster (MediaPipe releases the GIL,
     so the threads really run at the same time; ~2.5x faster with 3 on our laptop).
 
@@ -194,12 +201,13 @@ def extract_parallel(path: str, t_range: tuple[float, float] | None = None, work
     and those warm-up frames are thrown away (with no warm-up, 1 of 4 test clips changed:
     "rwanda" -> "rwamda"). Without a range, the whole file is split (needs a known length;
     otherwise one thread is used). Same return value and errors as extract_timed.
+    crop: one crop box for every part (see extract_timed).
     """
     from concurrent.futures import ThreadPoolExecutor
     if t_range is None:
         fps, n = video_info(path)
         if n == 0 or workers <= 1:
-            return extract_timed(path, max_s=max_s, on_frame=on_frame)
+            return extract_timed(path, max_s=max_s, on_frame=on_frame, crop=crop)
         if max_s is not None and n / fps > max_s + 0.5:
             raise VideoTooLong(f"{n / fps:.0f} s")
         t_range = (0.0, n / fps + 1.0)
@@ -212,7 +220,7 @@ def extract_parallel(path: str, t_range: tuple[float, float] | None = None, work
     def run(i_part):
         a, b = parts[i_part]
         start = max(t0, a - warmup_s) if i_part else a
-        times, kp, mask, w, h = extract_timed(path, t_range=(start, b), on_frame=on_frame)
+        times, kp, mask, w, h = extract_timed(path, t_range=(start, b), on_frame=on_frame, crop=crop)
         keep = times >= a                         # drop the warm-up frames
         return times[keep], kp[keep], mask[keep], w, h
 

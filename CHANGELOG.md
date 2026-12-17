@@ -26,6 +26,12 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 - Webcam asks for **1280x720 at 30 fps** (fallbacks 640x480, any) and logs the real size.
 - Firefox: the overlay note says "Use Chrome for smooth hand tracking".
 - e2e test `test_model_dropdown_and_camera_report`.
+- **Signer framing** (`src/framing.py`, `sign.framing`, OFF until validated): MediaPipe Pose on
+  5 frames → one upper-body crop per clip framed like ISL-FS (shoulders 52.6 % of the crop
+  width, measured on the 994 train videos), only if it zooms in ≥ 1.25x; Holistic runs on the
+  crop and keypoints are mapped back to full-frame coordinates. Used for full-rate words and
+  uploads (`extract_timed/extract_parallel(crop=...)`). `tools/eval_framing.py` measures it on
+  ISL-FS validation clips placed on a 1280x720 canvas (person far away). Tests: `tests/test_framing.py`.
 
 ### Changed (overnight)
 - `configs/demo.yaml`: `model.checkpoint/config` replaced by `model.default` + `model.choices`

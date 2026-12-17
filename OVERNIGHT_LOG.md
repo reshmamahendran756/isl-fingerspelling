@@ -18,6 +18,12 @@
   isign), all installed ones loaded at start, switch = global (simplest for a one-laptop demo;
   resets on restart). LM/TTA per model, OFF until validation says otherwise. Firefox note by
   user-agent check (not browser-tested: no Firefox in Playwright here). New e2e test passes.
+- 23:00 A2 framing code: crop rule from ISL-FS train framing (tools/eval_framing.py --measure:
+  shoulder width 0.526 of width, midpoint 0.504/0.46, H/W 1.18). One box per clip from Pose
+  on 5 frames; crop only if zoom ≥ 1.25 (so ISL-FS-like clips are never touched). Config
+  `sign.framing: false` until the validation run (canvas 1280x720, scales 1.0/0.5/0.3, with
+  and without crop) — waiting for the LM grid to finish (≤ 2 extra processes in phase A).
+  Smoke test (2 clips): runs, zoom 2.2 at scale 1.0, 4.3 at 0.5.
 
 ---
 

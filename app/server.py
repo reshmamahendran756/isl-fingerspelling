@@ -49,6 +49,7 @@ from app.sign_session import RECORDING, SignSession, keypoints_from_browser, seg
 from app.speech import SR, PhraseSegmenter, Transcriber, make_vad
 from app.vocab import load_vocab, match_vocab, parse_vocab, save_vocab
 from src.data.text import clean_text
+from src.framing import find_signer_box
 from src.infer import (HolisticTracker, Recognizer, VideoTooLong, extract_parallel, resample_to_fps,
                        video_info)
 
@@ -218,6 +219,23 @@ class FullRateTimeout(Exception):
     """Full-rate processing did not finish within sign.full_rate_timeout_s."""
 
 
+def framing_box(path, t_range=None):
+    """Signer framing (src/framing.py, configs/demo.yaml -> sign.framing): one crop box for
+    the whole clip / recorded word, or None (off, no person found, or already large)."""
+    sc = CFG["sign"]
+    if not sc.get("framing", False):
+        return None
+    t = time.time()
+    try:
+        box = find_signer_box(str(path), t_range, n=int(sc.get("framing_frames", 5)),
+                              min_zoom=float(sc.get("framing_min_zoom", 1.25)))
+    except Exception:                                 # noqa: BLE001 - never block recognition
+        log.exception("signer framing failed; using the full frame")
+        return None
+    log.info("signer framing: %s (%.2f s)", box or "full frame", time.time() - t)
+    return box
+
+
 def recognize_video_part(path: Path, t0: float, t1: float, timeout_s: float | None = None) -> tuple[dict, float]:
     """Full-frame-rate path: MediaPipe on EVERY frame of [t0, t1] (seconds in the file),
     resampled to the training frame rate, then the model. Same pipeline as the training data.
@@ -231,8 +249,9 @@ def recognize_video_part(path: Path, t0: float, t1: float, timeout_s: float | No
         if time.time() > deadline:
             raise FullRateTimeout()
 
+    box = framing_box(path, (t0, t1))
     times, kp, mask, w, h = extract_parallel(str(path), t_range=(t0, t1), workers=mp_workers(),
-                                             on_frame=check_deadline)
+                                             on_frame=check_deadline, crop=box)
     t_mp = time.time() - t_start
     if len(times) < 2:
         raise ValueError(f"only {len(times)} frames in the recorded part")
@@ -240,7 +259,7 @@ def recognize_video_part(path: Path, t0: float, t1: float, timeout_s: float | No
     res = recognize_safe(kp30, m30, w, h)
     span = float(times[-1] - times[0])
     res.update({"frames_video": int(len(times)), "video_fps": round((len(times) - 1) / span, 1) if span else 0,
-                "mediapipe_s": round(t_mp, 2), "size": [w, h]})
+                "mediapipe_s": round(t_mp, 2), "size": [w, h], "crop": box})
     return res, hand_fraction(mask)
 
 
@@ -762,8 +781,11 @@ def process_upload(job_id: str, path: Path, vocab_on: bool):
     job["state"] = "processing"
     Models.recording.add("upload-" + job_id)
     try:
+        box = framing_box(path)
+        job["crop"] = box
         times, kp, mask, w, h = extract_parallel(str(path), workers=mp_workers(),
-                                                 max_s=CFG["upload"]["max_s"], on_frame=on_frame)
+                                                 max_s=CFG["upload"]["max_s"], on_frame=on_frame,
+                                                 crop=box)
         job["state"] = "recognising"
         job["overlay"] = _overlay_frames(times, kp, mask)
         job["size"], job["duration_s"] = [w, h], round(float(times[-1]), 2) if len(times) else 0

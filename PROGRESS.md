@@ -10,7 +10,7 @@ Status: todo / doing / done / failed / skipped
 | Step | Status | Notes |
 |---|---|---|
 | A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | doing | code committed; val grid running (logs/lm_grid_epoch84.log) |
-| A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | todo | |
+| A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | doing | code committed (off); val run pending (tools/eval_framing.py) |
 | A3 webcam 1280x720@30 request + log real resolution | done | fake cam gives 640x480 (logged); fallbacks 640x480, any |
 | A4 TTA speed 0.9/1.0/1.1 (keep only if val CER better and < 6 s) | todo | |
 | A5 model dropdown + top-bar model name; Firefox note "Use Chrome…" | done | e2e test passes; Firefox note not browser-tested (no Firefox in Playwright) |
