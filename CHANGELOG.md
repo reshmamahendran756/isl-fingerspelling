@@ -20,6 +20,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   DATA_LICENSE.md). Tests: `tests/test_isign_tools.py`.
   `--verify` re-checks every saved clip against the zip CRC32 and deletes bad ones (the next
   run fetches them again), e.g. after two download runs overlapped.
+- iSign clips downloaded: 7,682/7,682, 4.64 GB, all CRC-checked; 21.9 h of video, 88% at
+  300×300 px, 25 and 29.97 fps (`results/isign_fs/video_stats.json`, docs/DATASET.md).
 
 ### Fixed
 - `tools/isign_fetch_clips.py`: a network error on one clip no longer kills a download worker

@@ -13,3 +13,14 @@ Plan A: HTTP range requests on the two Hugging Face part files (`tools/isign_fet
 
 Estimated full download at 1.4 MB/s: 4.59 GB / 1.4 MB/s ≈ 55 min (4 workers); more workers
 may be faster. Disk: 78 GB free before, so the 15 GB guard is far away.
+
+## Full download (2026-12-17)
+| Run | Result |
+|---|---|
+| 14:16-14:29 and 14:29-15:36 (4 workers) | 6,985 clips; stopped early: a DNS outage at 15:35 made all 4 workers give up (bug, fixed in `ac82ff4`) |
+| `--verify` | 6,985 good, 0 bad |
+| 15:37-15:49 re-run | the missing 697 clips, 0 failed, 597.5 s, 0.64 MB/s |
+| Final `--verify` | **7,682 good, 0 bad, 0 missing**; 4,638,190,639 bytes on disk |
+
+Wall-clock time 14:16-15:49 ≈ 1 h 33 min for 4.59 GB (average ~0.8 MB/s, server speed varied
+between ~0.6 and 2.1 MB/s). Video stats: `video_stats.json`.

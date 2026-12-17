@@ -46,9 +46,14 @@ clips) must be shared under the same CC BY-NC-SA 4.0 licence. We do not publish 
 | Source YouTube videos | 2,905; **397 of them are ISL-FS videos** (of 499) |
 | Excluded by the video leak check | 1,902 clips (every one of the 397 videos is in val/test of some split) |
 | **Kept** | **7,682 clips**, 2,508 videos, 5,721 detection + 5,401 sliding-window segments, **4.59 GB** |
-| Video format (first 45 clips) | mostly 300×300 px (31/45), others ~650×720; 29.97 fps; mean 11.6 s per clip |
+| Downloaded (2026-12-17, 14:16-15:49) | **7,682 / 7,682 clips, 4.64 GB on disk, all CRC-checked**, 0 unreadable by OpenCV |
+| Video format (`results/isign_fs/video_stats.json`) | 6,739 at 300×300 px, 908 ≥ 600 px high (~650×720), 35 other; 29.97 fps (5,410), 25 fps (1,969), 29/30 fps (303) |
+| Duration | 21.94 h in total; 10.3 s mean per clip (1.3-47.3 s) |
 
-Clip size is much smaller than ISL-FS (~950×1040), so hand keypoints may be less reliable.
+88% of the clips are 300×300 px, much smaller than ISL-FS (~950×1040), so hand keypoints may
+be less reliable. Mixed frame rates (25 and 29.97 fps) must be handled when the segment
+times (`start_sec`/`end_sec`) are turned into frames. Pose files: not downloaded (we extract
+our own MediaPipe keypoints).
 
 **Leak check, part 1: source video** (`tools/isign_fs_manifest.py`). A clip is excluded
 if its source video is in val or test of ANY split file (`data/splits/*.json`). This is

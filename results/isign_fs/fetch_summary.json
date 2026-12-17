@@ -1,0 +1,15 @@
+{
+  "clips_wanted": 7682,
+  "clips_in_zip": 7682,
+  "clips_missing": 0,
+  "bytes_needed": 4594930893,
+  "zip_total_bytes": 57898527163,
+  "clips_downloaded_now": 697,
+  "clips_already_there": 6985,
+  "clips_failed": 0,
+  "seconds": 597.5,
+  "mb_per_s": 0.64,
+  "bytes_fetched_total": 445440043,
+  "workers": 4,
+  "mode": "http range"
+}
