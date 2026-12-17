@@ -44,6 +44,22 @@
   which is the setup that matters, it is worse). Base model default = LM on (a 0.7, b 2).
   Check: e2e uploads (3 test clips) + vocabulary + model dropdown pass with the LM on.
   Started tools/eval_framing.py (2 workers, scales 1.0 / 0.5 / 0.3).
+- 00:13 B0 extraction finished (all 5,175 queued clips); its final handedness check crashed
+  on the 19 zero-byte files from the power cut.
+- 00:14 B1: deleted the 19 zero-byte .npz (list: logs/isign_zero_byte_files.txt), re-ran the
+  extraction: 19/19 done in 44 s, 0 failures. FINAL: 7,682 iSign clip files, 0 empty; all
+  9,156 usable segments (7,680 clips) have keypoints. Handedness check 99.3 %.
+- 00:15 B2 quality (tools/isign_keypoint_quality.py → results/isign_fs/keypoint_quality.md):
+  frames with a hand missing: iSign 300 px 7.65 %, iSign large 8.81 %, ISL-FS 6.28 %.
+  Threshold 40 % keeps 97.3 % of iSign segments while 99.5 % of ISL-FS videos would pass, so
+  it only removes outliers worse than nearly all ISL-FS. DECISION: 40 % (as suggested; 30 %
+  would also drop ISL-FS-quality clips: 98.3 % pass). On the 9,156 training segments: 252
+  dropped, 8,904 kept.
+- 00:21 C thread benchmark (20 batches each, framing eval running in parallel): 2 threads
+  1.14 s/batch (5.9 min/epoch), 4 threads 1.52, 6 threads 1.58 → 2 threads (hybrid CPU,
+  same as the earlier profile). Train = 994 ISL-FS + 8,904 iSign = 9,898.
+- 00:23 C fine-tune started: scripts/overnight_finetune.sh (deadline 05:30, --resume up to
+  3 attempts, --finish-at-deadline). Epoch 0 (= epoch 84 model) val CER 0.0396 ✓.
 
 ---
 
