@@ -37,5 +37,13 @@ committed or shared, and contain faces: they stay on the authors' machines.
 ## Third-party models
 - MediaPipe (Apache 2.0), Whisper / faster-whisper (MIT) model weights are downloaded at
   run time and not committed.
+- **MediaPipe Tasks for JavaScript** (`@mediapipe/tasks-vision` 1.4.0: JS bundle + wasm) and
+  the `hand_landmarker.task` / `pose_landmarker_lite.task` models (float16, v1), used for the
+  webcam overlay in the browser: **Apache License 2.0**, © Google. Downloaded once by
+  `bash scripts/fetch_mediapipe_web.sh` (pinned versions, checksums in
+  `app/static/vendor/mediapipe/SHA256SUMS`) into `app/static/vendor/mediapipe/`, together with
+  their `LICENSE` and `NOTICE`; served locally, never from a CDN; not committed. The bundle has a
+  built-in usage logger (to a Google server); the demo server's `Content-Security-Policy:
+  connect-src 'self'` header blocks it, so nothing is sent.
 - The optional insightface `buffalo_s` face model (signer clustering only) is for
   non-commercial research use only.

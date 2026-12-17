@@ -43,6 +43,10 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
   **at the full camera frame rate**: a rolling 30 fps recording in the browser; MediaPipe runs on
   every frame of each word (3 threads), with an automatic fallback to the live frames if the CPU is too busy
 - Automatic start/stop of a recording from the hand position, plus a manual **Record** button
+- **Smooth webcam overlay drawn in the browser** (MediaPipe Tasks for JS, hands + pose on the GPU,
+  fps shown in the corner); only its landmarks go to the server, for the start/stop. Recognition
+  still uses Python MediaPipe Holistic on the 30 fps recording. Falls back to the server overlay
+  (with a note) if the browser models cannot load
 - **Upload a signing video → get text and speech** (big button in the Signer panel; mp4/webm/mov, ≤ 60 s): words found with the same hands-up/down logic, shown with
   a keypoint overlay, added to the chat, spoken, downloadable as text
 - Optional **Vocabulary mode**: choose the closest word from an editable list (clearly labelled)
@@ -142,6 +146,7 @@ Checkpoints: `checkpoints/<model>/<split>/seed<k>/` (`last.pt` every epoch, `bes
 ### 5. Run the demo
 ```bash
 cp checkpoints/baseline_mlp/standard/seed0/best.pt models/demo_model.pt   # your trained model
+bash scripts/fetch_mediapipe_web.sh      # once, with internet: browser overlay files (~29 MB, Apache-2.0)
 bash scripts/run_demo.sh                 # -> open http://localhost:8000 in Chrome
 bash scripts/run_demo.sh stop
 ```

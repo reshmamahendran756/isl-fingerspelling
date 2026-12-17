@@ -4,8 +4,11 @@ Start (from the repo root):   bash scripts/run_demo.sh      (or: python -m app.s
 Open in Chrome:               http://localhost:8000          (backup page: /clips)
 
 Pieces:
-  /ws/sign     small webcam JPEG frames (~480x360) -> MediaPipe Holistic (worker thread,
-               latest frame only) -> keypoint overlay + SignSession state machine (start/stop).
+  /ws/sign     browser overlay (default, 2026-12-17): the browser draws the overlay itself
+               (MediaPipe Tasks for JS) and sends only its landmarks ({"type": "kp"}, ~20/s)
+               -> SignSession state machine (start/stop). Fallback when the browser models
+               cannot load: small webcam JPEG frames (~480x360) -> MediaPipe Holistic (worker
+               thread, latest frame only) -> keypoint overlay + the same state machine.
                full_rate (default): the end of a word is sent to the browser as a time range;
                the browser uploads that part of its 30 fps recording to
   /api/recognize_segment   -> MediaPipe on EVERY frame -> Recognizer -> text
@@ -23,6 +26,7 @@ Everything runs offline on the CPU: models are loaded from models/ only.
 import asyncio
 import json
 import logging
+import mimetypes
 import os
 import struct
 import subprocess
@@ -41,7 +45,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebS
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.sign_session import RECORDING, SignSession, segment_frames
+from app.sign_session import RECORDING, SignSession, keypoints_from_browser, segment_frames
 from app.speech import SR, PhraseSegmenter, Transcriber, make_vad
 from app.vocab import load_vocab, match_vocab, parse_vocab, save_vocab
 from src.data.text import clean_text
@@ -113,6 +117,24 @@ async def lifespan(_app):
 
 app = FastAPI(title="Two-way ISL Conversation", lifespan=lifespan)
 
+# MediaPipe Tasks for JS (app/static/vendor/mediapipe/): an ES module, a wasm binary (must be
+# served as application/wasm for fast loading) and .task model files
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("application/wasm", ".wasm")
+mimetypes.add_type("application/octet-stream", ".task")
+
+# Offline + privacy: the MediaPipe JS bundle has a built-in usage logger that POSTs to a Google
+# server every 60 s. "connect-src 'self'" lets pages talk ONLY to this server (fetch, XHR,
+# WebSocket), so the browser blocks that request and the logger stops (nothing leaves the laptop).
+CSP = "connect-src 'self'"
+
+
+@app.middleware("http")
+async def content_security_policy(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = CSP
+    return response
+
 
 def recognize_safe(kp, mask, w, h) -> dict:
     with Models.rec_lock:
@@ -148,13 +170,14 @@ class FullRateTimeout(Exception):
     """Full-rate processing did not finish within sign.full_rate_timeout_s."""
 
 
-def recognize_video_part(path: Path, t0: float, t1: float) -> tuple[dict, float]:
+def recognize_video_part(path: Path, t0: float, t1: float, timeout_s: float | None = None) -> tuple[dict, float]:
     """Full-frame-rate path: MediaPipe on EVERY frame of [t0, t1] (seconds in the file),
     resampled to the training frame rate, then the model. Same pipeline as the training data.
     Returns (recognition result, share of frames with a hand).
-    Raises FullRateTimeout after sign.full_rate_timeout_s (the browser then falls back)."""
+    Raises FullRateTimeout after `timeout_s` (default sign.full_rate_timeout_s; the browser
+    then falls back)."""
     t_start = time.time()
-    deadline = t_start + float(CFG["sign"].get("full_rate_timeout_s", 10))
+    deadline = t_start + float(timeout_s or CFG["sign"].get("full_rate_timeout_s", 10))
 
     def check_deadline():                     # called after every MediaPipe frame
         if time.time() > deadline:
@@ -427,7 +450,16 @@ async def ws_sign(ws: WebSocket):
         return t_ms / 1000.0, kp, mask, img.shape[1], img.shape[0], (time.time() - t0) * 1000
 
     async def run_recognition(rec: dict, t_end_wall: float, mode: str = "live_fps", seg_id: str | None = None):
-        """Old path (full_rate off, or fallback): recognise the low-fps overlay keypoints."""
+        """Old path (full_rate off, or fallback): recognise the low-fps overlay keypoints.
+        Never with BROWSER landmarks (another MediaPipe model than the one the recogniser was
+        trained on): then the word is reported as failed and the person signs again."""
+        if rec.get("source") == "browser":
+            await send({"type": "result", "text": "", "confidence": 0.0, "empty": True, "letters": [],
+                        "message": "The 30 fps recording could not be processed. Please sign again.",
+                        "mode": "full_rate_failed", "frames_live": len(rec["times"]), "id": seg_id,
+                        "duration": round(rec["duration"], 2), "reason": rec["reason"],
+                        "latency_ms": round((time.time() - t_end_wall) * 1000)})
+            return
         try:
             kp30, m30 = resample_to_fps(rec["times"], rec["kp"], rec["mask"], CFG["sign"]["fps"])
             w, h = stats["size"]
@@ -456,7 +488,13 @@ async def ws_sign(ws: WebSocket):
                     new_frame.set()
                 elif msg.get("text"):
                     cmd = json.loads(msg["text"])
-                    if cmd.get("type") == "reset":
+                    if cmd.get("type") == "kp":                # browser landmarks (overlay mode)
+                        if slot["data"] is not None:
+                            slot["dropped"] += 1
+                        slot["data"] = cmd
+                        slot["received"] += 1
+                        new_frame.set()
+                    elif cmd.get("type") == "reset":
                         session.reset()
                     elif cmd.get("type") == "config":          # B6 settings panel
                         if "full_rate" in cmd:                 # browser without MediaRecorder: off
@@ -491,14 +529,20 @@ async def ws_sign(ws: WebSocket):
             data, slot["data"] = slot["data"], None
             if data is None:
                 continue
-            if Models.fullrate_busy:              # a word is being processed at full frame rate:
-                slot["dropped"] += 1              # leave the CPU to it (overlay pauses briefly)
-                continue
-            try:
-                t, kp, mask, w, h, proc_ms = await loop.run_in_executor(pool, process, data)
-            except Exception as e:                    # noqa: BLE001 - one bad frame: keep going
-                await send({"type": "error", "message": str(e)})
-                continue
+            browser = isinstance(data, dict)     # landmarks from the browser: no MediaPipe here
+            if browser:
+                kp, mask = keypoints_from_browser(data.get("l"), data.get("r"), data.get("pose"))
+                t = float(data.get("t", 0.0)) / 1000.0
+                w, h, proc_ms = int(data.get("w") or 640), int(data.get("h") or 480), 0.0
+            else:
+                if Models.fullrate_busy:          # a word is being processed at full frame rate:
+                    slot["dropped"] += 1          # leave the CPU to it (overlay pauses briefly)
+                    continue
+                try:
+                    t, kp, mask, w, h, proc_ms = await loop.run_in_executor(pool, process, data)
+                except Exception as e:                # noqa: BLE001 - one bad frame: keep going
+                    await send({"type": "error", "message": str(e)})
+                    continue
             stats["size"] = (w, h)
             if stats["t_last"] is not None and t > stats["t_last"]:
                 stats["fps"] = 0.8 * stats["fps"] + 0.2 / (t - stats["t_last"])
@@ -514,7 +558,9 @@ async def ws_sign(ws: WebSocket):
                 Models.recording.add(id(session))
             else:
                 Models.recording.discard(id(session))
-            await send({"type": "frame", "state": session.state, **_overlay(kp, mask),
+            # browser mode: the browser already drew the points, so only the state goes back
+            await send({"type": "frame", "state": session.state, **({} if browser else _overlay(kp, mask)),
+                        "source": "browser" if browser else "server",
                         "proc_ms": round(proc_ms), "fps": round(stats["fps"], 1),
                         "dropped": slot["dropped"], "hands": hands,
                         "quality": round(float(np.mean(stats["detect"])), 2),
@@ -522,6 +568,7 @@ async def ws_sign(ws: WebSocket):
             if was != session.state and session.state == RECORDING:
                 log.info("recording started")
             if rec is not None:
+                rec["source"] = "browser" if browser else "server"
                 if rec.get("ignored"):
                     await send({"type": "ignored", "duration": round(rec["duration"], 2)})
                 elif opts["full_rate"]:
@@ -537,8 +584,8 @@ async def ws_sign(ws: WebSocket):
                                 "frames_live": len(rec["times"]), "duration": round(rec["duration"], 2),
                                 "reason": rec["reason"]})
                     await send({"type": "status", "state": "recognising"})
-                else:
-                    await send({"type": "status", "state": "recognising"})
+                else:                             # low-fps path (never with browser landmarks:
+                    await send({"type": "status", "state": "recognising"})   # see run_recognition)
                     asyncio.create_task(run_recognition(rec, time.time()))
 
     try:
@@ -560,9 +607,12 @@ MAX_SEGMENT_MB = 60
 
 @app.post("/api/recognize_segment")
 async def recognize_segment(request: Request, t0: float, t1: float, vocab: int = 0,
-                            frames_live: int = 0, duration: float = 0.0, reason: str = ""):
+                            frames_live: int = 0, duration: float = 0.0, reason: str = "",
+                            timeout_s: float = 0.0):
     """Body: the browser's 30 fps webm recording (from the recorder's start). t0, t1:
     the word's time range in that recording (seconds, padding already added).
+    timeout_s (optional, 1-60): longer limit sent by the browser overlay mode, which has no
+    low-fps keypoints to fall back on (a busy CPU then only makes the result slower).
     MediaPipe runs on EVERY frame of [t0, t1], then the model (see recognize_video_part)."""
     body = await request.body()
     if not body or len(body) > MAX_SEGMENT_MB * 2**20:
@@ -573,15 +623,15 @@ async def recognize_segment(request: Request, t0: float, t1: float, vocab: int =
     path = SEGMENT_DIR / f"{uuid.uuid4().hex}.webm"
     path.write_bytes(body)
     key = "seg-" + path.stem
+    limit = min(max(timeout_s, 1.0), 60.0) if timeout_s else float(CFG["sign"].get("full_rate_timeout_s", 10))
     Models.recording.add(key)                 # Whisper partials pause meanwhile (CPU)
     Models.fullrate_busy += 1                 # ... and the overlay MediaPipe too
     t_start = time.time()
     try:
         res, hand_frac = await asyncio.get_running_loop().run_in_executor(
-            Models.seg_pool, recognize_video_part, path, t0, t1)
+            Models.seg_pool, recognize_video_part, path, t0, t1, limit)
     except FullRateTimeout:
-        log.warning("full-rate recognition took more than %s s: browser falls back to live frames",
-                    CFG["sign"].get("full_rate_timeout_s", 10))
+        log.warning("full-rate recognition took more than %s s: browser falls back to live frames", limit)
         return JSONResponse({"error": "timeout"}, status_code=504)
     except Exception as e:                    # noqa: BLE001 - the browser falls back
         log.exception("full-rate recognition failed")

@@ -2,50 +2,62 @@
  "live_sign_Azzs12Fapes_seg000": {
   "mode": "full_rate",
   "reference": "raebareli",
-  "predicted": "raebareli",
-  "confidence": 0.999,
-  "cer": 0.0,
-  "latency_ms": 4075,
-  "duration_s": 2.55,
+  "predicted": "ebareli",
+  "confidence": 0.995,
+  "cer": 0.2222,
+  "latency_ms": 8328,
+  "duration_s": 2.17,
   "stop_reason": "hands_down",
-  "frames_live": 35,
-  "frames_video": 83,
-  "video_fps": 29,
-  "mediapipe_s": 3.89,
-  "server_s": 4.06,
-  "upload_kb": 982
+  "frames_live": 23,
+  "frames_video": 52,
+  "video_fps": 27.9,
+  "mediapipe_s": 7.68,
+  "server_s": 7.96,
+  "upload_kb": 932,
+  "overlay": [
+   "browser",
+   "GPU"
+  ]
  },
  "live_sign_hVk5kRmbmiE_seg004": {
   "mode": "full_rate",
   "reference": "antigua",
   "predicted": "antigua",
-  "confidence": 0.992,
+  "confidence": 0.994,
   "cer": 0.0,
-  "latency_ms": 5069,
-  "duration_s": 3.6,
+  "latency_ms": 10623,
+  "duration_s": 3.61,
   "stop_reason": "hands_down",
   "frames_live": 48,
-  "frames_video": 113,
-  "video_fps": 29,
-  "mediapipe_s": 4.86,
-  "server_s": 5.06,
-  "upload_kb": 965
+  "frames_video": 111,
+  "video_fps": 28.5,
+  "mediapipe_s": 9.82,
+  "server_s": 10.27,
+  "upload_kb": 947,
+  "overlay": [
+   "browser",
+   "GPU"
+  ]
  },
  "live_sign_pjZl_1NeN4c_seg007": {
   "mode": "full_rate",
   "reference": "pragyan",
-  "predicted": "pragyan",
-  "confidence": 0.999,
-  "cer": 0.0,
-  "latency_ms": 2717,
-  "duration_s": 1.5,
+  "predicted": "gyan",
+  "confidence": 0.994,
+  "cer": 0.4286,
+  "latency_ms": 5103,
+  "duration_s": 1.18,
   "stop_reason": "hands_down",
-  "frames_live": 19,
-  "frames_video": 53,
+  "frames_live": 13,
+  "frames_video": 32,
   "video_fps": 29,
-  "mediapipe_s": 2.61,
-  "server_s": 2.71,
-  "upload_kb": 639
+  "mediapipe_s": 4.75,
+  "server_s": 4.96,
+  "upload_kb": 525,
+  "overlay": [
+   "browser",
+   "GPU"
+  ]
  },
  "clips_page": {
   "uid": "4PoI7IMEJuM_seg001",
@@ -55,7 +67,7 @@
   "video_playable": true
  },
  "_last_run": {
-  "time": "2026-12-17 21:14:18",
+  "time": "2026-12-17 22:05:45",
   "server": {
    "ok": true,
    "model": "models/demo_model.pt",
@@ -64,7 +76,7 @@
    "vad": "webrtcvad",
    "stt": "faster-whisper base int8",
    "stt_error": null,
-   "uptime_s": 129
+   "uptime_s": 5
   }
  },
  "speech_captions": {
@@ -100,49 +112,61 @@
   "mode": "live_fps",
   "reference": "raebareli",
   "predicted": "raebareli",
-  "confidence": 0.998,
+  "confidence": 0.946,
   "cer": 0.0,
-  "latency_ms": 142,
-  "duration_s": 2.5,
+  "latency_ms": 255,
+  "duration_s": 2.45,
   "stop_reason": "hands_down",
-  "frames_live": 35,
+  "frames_live": 19,
   "frames_video": null,
   "video_fps": null,
   "mediapipe_s": null,
   "server_s": null,
-  "upload_kb": null
+  "upload_kb": null,
+  "overlay": [
+   "server",
+   null
+  ]
  },
  "live_sign_lowfps_hVk5kRmbmiE_seg004": {
   "mode": "live_fps",
   "reference": "antigua",
-  "predicted": "antigua",
-  "confidence": 0.997,
-  "cer": 0.0,
-  "latency_ms": 246,
-  "duration_s": 3.6,
+  "predicted": "tigua",
+  "confidence": 0.93,
+  "cer": 0.2857,
+  "latency_ms": 204,
+  "duration_s": 2.25,
   "stop_reason": "hands_down",
-  "frames_live": 39,
+  "frames_live": 18,
   "frames_video": null,
   "video_fps": null,
   "mediapipe_s": null,
   "server_s": null,
-  "upload_kb": null
+  "upload_kb": null,
+  "overlay": [
+   "server",
+   null
+  ]
  },
  "live_sign_lowfps_pjZl_1NeN4c_seg007": {
   "mode": "live_fps",
   "reference": "pragyan",
-  "predicted": "pragman",
-  "confidence": 0.93,
+  "predicted": "pragan",
+  "confidence": 0.99,
   "cer": 0.1429,
-  "latency_ms": 82,
+  "latency_ms": 191,
   "duration_s": 1.5,
   "stop_reason": "hands_down",
-  "frames_live": 24,
+  "frames_live": 11,
   "frames_video": null,
   "video_fps": null,
   "mediapipe_s": null,
   "server_s": null,
-  "upload_kb": null
+  "upload_kb": null,
+  "overlay": [
+   "server",
+   null
+  ]
  },
  "upload_videos": {
   "Azzs12Fapes_seg000": {
@@ -155,7 +179,7 @@
    ],
    "overlay_frames": 76,
    "duration_s": 2.5,
-   "seconds_total": 20.0,
+   "seconds_total": 18.6,
    "video_playable": true,
    "spoken": [
     "raebareli"
@@ -172,7 +196,7 @@
    ],
    "overlay_frames": 108,
    "duration_s": 3.57,
-   "seconds_total": 22.7,
+   "seconds_total": 21.5,
    "video_playable": true,
    "spoken": [
     "antigua"
@@ -189,7 +213,7 @@
    ],
    "overlay_frames": 46,
    "duration_s": 1.5,
-   "seconds_total": 13.1,
+   "seconds_total": 13.3,
    "video_playable": true,
    "spoken": [
     "pragyan"
@@ -237,15 +261,15 @@
    "rgb(61, 139, 255)"
   ],
   "who": [
-   "\u270b Signer \u00b7 09:14:10 PM",
-   "\ud83c\udfa4 Speaker \u00b7 09:14:10 PM"
+   "\u270b Signer \u00b7 09:58:58 PM",
+   "\ud83c\udfa4 Speaker \u00b7 09:58:59 PM"
   ],
   "caption": "Hello Priya, please take a seat.",
   "caption_label": "\ud83c\udfa4 Speaker says:"
  },
  "ui_recording_status": {
   "uid": "Azzs12Fapes_seg000",
-  "shown": "Recording 0.9 s"
+  "shown": "Recording 0.7 s"
  },
  "ui_alphabet": {
   "letters": "abcdefghijklmnopqrstuvwxyz",
@@ -261,5 +285,90 @@
  "upload_button": {
   "text": "\u2b06 Upload a signing video \u2192 get text and speech",
   "in_signer_panel": true
+ },
+ "browser_overlay": {
+  "mode": "browser",
+  "delegate": "GPU",
+  "note": "",
+  "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (RPL-P), OpenGL ES 3.2)",
+  "detect_ms_first_30_frames": [
+   210,
+   66,
+   61,
+   96,
+   58,
+   65,
+   76,
+   76,
+   82,
+   142,
+   69,
+   65,
+   83,
+   68,
+   61,
+   100,
+   52,
+   67,
+   91,
+   31,
+   37,
+   60,
+   47,
+   38,
+   57,
+   24,
+   22,
+   55,
+   34,
+   21,
+   63,
+   28,
+   23,
+   63,
+   29,
+   40,
+   83,
+   52,
+   31,
+   59,
+   47,
+   48,
+   93,
+   68,
+   54,
+   78,
+   42,
+   43,
+   70,
+   39,
+   36,
+   72,
+   63,
+   48,
+   75,
+   51,
+   43,
+   97,
+   35,
+   42
+  ],
+  "fps_median": 14.4,
+  "fps_min": 8.7,
+  "detect_ms_median": 77.5,
+  "label": "14 fps \u00b7 browser GPU",
+  "jpeg_frames_while_loading": 17,
+  "jpeg_frames_after_switch": 0,
+  "kp_messages": 122,
+  "recording_started": true,
+  "outside_requests": []
+ },
+ "overlay_fallback": {
+  "mode": "server",
+  "note": "Hand tracking in the browser is not available (Failed to fetch dynamically imported module: http://localhost:8010/static/vendor/mediapipe/vision_bundle.mjs) \u2013 the slower server overlay is used. Recognition is not affected.",
+  "jpeg_frames": 12,
+  "label": "4 fps \u00b7 server",
+  "result_mode": "full_rate",
+  "result": "raebareli"
  }
 }

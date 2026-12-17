@@ -10,6 +10,8 @@ const state = {
   spoken: [],                        // everything said aloud for the signer (tests)
   signerWords: [],                   // recognised words shown in the signer panel
   signerStatus: "off", speakerStatus: "off",
+  overlayMode: null,                 // "browser" (MediaPipe JS draws) | "server" (JPEG fallback)
+  overlayFps: 0, overlayDelegate: null, overlayNote: "",
   uploadCfg: { max_s: 60, max_mb: 200, formats: [".mp4", ".webm", ".mov"] },
 };
 window.demoState = state;
@@ -207,12 +209,18 @@ function drawSkeleton(overlay, ctx, video, m) {
 
 function onSignMessage(m) {
   if (m.type === "frame") {
-    lastKp = m;
     if (m.state === "recording") { state.sawRecording = true; if (fullRateOn()) pinRecorder(m.rec_s); }
-    drawOverlay(m);
     badgeFromState(m.state, m.rec_s);
-    $("stats").textContent = `${m.fps.toFixed(1)} fps overlay · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}` +
-      (fullRateOn() ? " · recognition: full 30 fps" : " · recognition: overlay frames");
+    if (m.source === "browser") {          // the browser drew the points already (browserLoop)
+      $("stats").textContent = `overlay ${state.overlayFps.toFixed(0)} fps in the browser (${state.overlayDelegate})` +
+        " · recognition: full 30 fps on the server";
+    } else {
+      lastKp = m;
+      drawOverlay(m);
+      showOverlayFps(m.fps, "server");
+      $("stats").textContent = `${m.fps.toFixed(1)} fps overlay · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}` +
+        (fullRateOn() ? " · recognition: full 30 fps" : " · recognition: overlay frames");
+    }
     updateQuality(m.quality);
   } else if (m.type === "segment") {
     startRecognising();
@@ -271,9 +279,101 @@ async function startCamera() {
   setSignerStatus("waiting");
   $("btn-cam").textContent = "Stop camera"; $("btn-cam").classList.add("stop");
   signSock.open();
-  const interval = 1000 / 20;        // ~20 fps (overlay + start/stop only)
-  sendTimer = setInterval(sendFrame, interval);
   if (fullRateOn()) Recorder.start(camStream);
+  chooseOverlay();
+}
+
+// ------------------------------------------------------------------ webcam overlay
+// Default: the BROWSER runs MediaPipe Tasks for JS (static/browser_pose.js) on every camera
+// frame and draws the skeleton at once (no round trip, no lag); only its landmarks go to the
+// server (~20/s) for the automatic start/stop. Recognition is unchanged: the 30 fps
+// recording + Python Holistic on the server. Fallback ("server" mode): small JPEG frames to
+// the server, which draws the overlay from Python MediaPipe (the old path, slower).
+// Browser mode needs full-rate recognition: the low-fps path would recognise the overlay
+// keypoints, and those must come from the server's Holistic.
+async function chooseOverlay() {
+  let mode = "server", note = "";
+  if (state.signCfg.browser_overlay !== false && fullRateOn()) {
+    // while the models load (a few seconds) the server overlay already runs, so the automatic
+    // start works from the first second; loading is given up after 20 s
+    if (!BrowserPose.info.ready) { startServerOverlay(); showOverlayNote("Loading hand tracking…"); }
+    const timeout = new Promise(res => setTimeout(() => res("timeout"), 20000));
+    const ok = await Promise.race([BrowserPose.init({ poseEvery: state.signCfg.browser_pose_every || 3 }), timeout]);
+    if (ok === true && BrowserPose.info.ready) mode = "browser";      // ready = false after a failure
+    else note = "Hand tracking in the browser is not available (" +
+                (ok === "timeout" ? "loading took too long" : BrowserPose.info.error || "no models") +
+                ") – the slower server overlay is used. Recognition is not affected.";
+  }
+  if (!state.camOn) return;
+  state.overlayMode = mode;
+  state.overlayDelegate = BrowserPose.info.delegate;
+  showOverlayNote(note);
+  clearInterval(sendTimer); sendTimer = null;
+  const id = ++loopId;                                  // an older loop stops by itself
+  if (mode === "browser") {
+    // a word being recorded across the switch is unreliable (the page froze for the GPU
+    // warm-up and the landmarks come from another tracker): drop it, start fresh
+    // (never a manual recording: the person pressed Record on purpose)
+    if (!manualRec) {
+      if (signSock.ready) signSock.send(JSON.stringify({ type: "reset" }));
+      unpinRecorder();
+    }
+    drawOverlay(null);
+    requestAnimationFrame(() => browserLoop(id));
+  } else {
+    startServerOverlay();
+  }
+}
+
+function startServerOverlay() {
+  clearInterval(sendTimer);
+  state.overlayMode = "server";
+  sendTimer = setInterval(sendFrame, 1000 / 20);      // ~20 fps JPEG frames (overlay + start/stop)
+}
+
+function showOverlayNote(text) {
+  state.overlayNote = text;
+  $("overlay-note").textContent = text;
+  $("overlay-note").classList.toggle("hidden", !text);
+}
+
+function showOverlayFps(fps, where) {
+  state.overlayFps = fps;
+  $("overlay-fps").textContent = `${fps.toFixed(0)} fps · ${where}`;
+  $("overlay-fps").classList.toggle("hidden", !state.camOn);
+}
+
+let lastKpSent = 0, lastDetect = 0, loopId = 0;
+function browserLoop(id) {
+  if (id !== loopId || !state.camOn || state.overlayMode !== "browser") return;
+  let m = null;
+  try { m = BrowserPose.detect(video); }
+  catch (e) { console.warn("browser tracking failed, switching to the server overlay", e);
+              BrowserPose.info.ready = false; BrowserPose.info.error = String(e && e.message || e);
+              chooseOverlay(); return; }
+  if (BrowserPose.info.tooSlow) {          // e.g. no usable GPU: the page would stutter
+    BrowserPose.info.ready = false;
+    BrowserPose.info.error = `too slow here: ${BrowserPose.info.ms.toFixed(0)} ms per frame`;
+    chooseOverlay(); return;
+  }
+  if (m) {
+    lastKp = m;
+    drawOverlay(m);
+    if (lastDetect) {                     // smoothed frames per second of the overlay itself
+      const inst = 1000 / Math.max(1, m.t - lastDetect);
+      state.overlayFps = state.overlayFps ? 0.9 * state.overlayFps + 0.1 * inst : inst;
+    }
+    lastDetect = m.t;
+    showOverlayFps(state.overlayFps, `browser ${state.overlayDelegate}`);
+    // landmarks for the start/stop state machine, at the rate the JPEG stream had
+    const every = 1000 / (state.signCfg.browser_kp_fps || 20);
+    if (m.t - lastKpSent >= every - 2 && signSock.ready && signSock.buffered < 100000) {
+      lastKpSent = m.t;
+      signSock.send(JSON.stringify({ type: "kp", t: m.t, w: video.videoWidth, h: video.videoHeight,
+                                     l: m.l, r: m.r, pose: m.pose }));
+    }
+  }
+  requestAnimationFrame(() => browserLoop(id));
 }
 
 // ------------------------------------------------------------------ full-frame-rate recording
@@ -358,8 +458,12 @@ async function uploadSegment(m) {
     const q = new URLSearchParams({ t0: Math.max(0, m.t0 - pad - r.t0).toFixed(3),
                                     t1: (m.t1 + padAfter - r.t0).toFixed(3), vocab: vocabOn() ? 1 : 0,
                                     frames_live: m.frames_live, duration: m.duration, reason: m.reason });
+    // browser overlay: there are no server keypoints to fall back on, so wait longer
+    const limit = state.overlayMode === "browser" ? (state.signCfg.full_rate_timeout_browser_s || 30)
+                                                  : (state.signCfg.full_rate_timeout_s || 10);
+    q.set("timeout_s", limit);
     const ctl = new AbortController();         // safety net; the server stops itself earlier
-    const timer = setTimeout(() => ctl.abort(), 1000 * ((state.signCfg.full_rate_timeout_s || 10) + 8));
+    const timer = setTimeout(() => ctl.abort(), 1000 * (limit + 8));
     const resp = await fetch("/api/recognize_segment?" + q, { method: "POST", body: blob, signal: ctl.signal,
                                                               headers: { "Content-Type": "video/webm" } })
                        .finally(() => clearTimeout(timer));
@@ -372,7 +476,8 @@ async function uploadSegment(m) {
     console.warn("full-rate recognition failed, using the live frames:", e);
     signSock.send(JSON.stringify({ type: "fallback", id: m.id }));
     showBanner((e.message === "timeout" ? "Full-frame-rate recognition took too long (busy CPU)"
-                : "Full-frame-rate recognition failed (" + e.message + ")") + ": used the live frames instead.", "info");
+                : "Full-frame-rate recognition failed (" + e.message + ")") +
+               (state.overlayMode === "browser" ? ". Please sign again." : ": used the live frames instead."), "info");
     setTimeout(() => showBanner(""), 5000);
   } finally {
     unpinRecorder();
@@ -392,7 +497,7 @@ function sendFrame() {
   gctx.drawImage(video, 0, 0, grab.width, grab.height);
   grab.toBlob(blob => {
     encoding = false;
-    if (!blob) return;
+    if (!blob || state.overlayMode !== "server") return;   // switched to the browser overlay meanwhile
     blob.arrayBuffer().then(buf => {
       const out = new Uint8Array(8 + buf.byteLength);
       new DataView(out.buffer).setFloat64(0, t, true);
@@ -403,7 +508,9 @@ function sendFrame() {
 }
 
 function stopCamera() {
-  clearInterval(sendTimer);
+  clearInterval(sendTimer); sendTimer = null;
+  state.overlayMode = null; lastDetect = 0; state.overlayFps = 0;
+  $("overlay-fps").classList.add("hidden"); showOverlayNote("");
   Recorder.stopAll(); unpinRecorder();
   if (camStream) camStream.getTracks().forEach(t => t.stop());
   camStream = null; state.camOn = false;
@@ -659,7 +766,7 @@ function setupSettings() {
     const fr = checkRow("Full-frame-rate recognition (30 fps recording)", fullRateOn());
     if (!Recorder.supported) { fr.disabled = true; fr.parentNode.title = "This browser cannot record video (MediaRecorder)"; }
     fr.onchange = () => { localStorage.setItem("fullRate", fr.checked ? "1" : "0");
-      if (state.camOn) { if (fullRateOn()) Recorder.start(camStream); else Recorder.stopAll(); }
+      if (state.camOn) { if (fullRateOn()) Recorder.start(camStream); else Recorder.stopAll(); chooseOverlay(); }
       sendSignConfig(); };
     if (state.features.vocab_mode) {
       const vb = checkRow("Restrict to vocabulary (Vocabulary mode)", vocabOn());

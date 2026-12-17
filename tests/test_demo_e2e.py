@@ -97,7 +97,11 @@ def make_upload_media() -> dict:
 
 
 def launch(p, video: str, audio: str):
+    # --use-angle=gl: use the laptop's real GPU (Intel, Mesa) like the user's Chrome does;
+    # headless Chromium otherwise draws WebGL in software (SwiftShader), and the browser
+    # overlay (MediaPipe JS) would then fall back to the server overlay
     return p.chromium.launch(headless=True, args=[
+        "--use-angle=gl", "--ignore-gpu-blocklist", "--enable-gpu",
         "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
         f"--use-file-for-fake-video-capture={ROOT / video}",
         f"--use-file-for-fake-audio-capture={ROOT / audio}%noloop"])
@@ -157,6 +161,7 @@ def test_live_sign_recognition(server, media, uid, mode):
         time.sleep(1.0)                                 # let the chat animation finish
         page.screenshot(path=str(OUT / f"live_sign_{mode}_{uid}.png"))
         saw_rec = page.evaluate("window.demoState.sawRecording === true")
+        overlay = page.evaluate("[window.demoState.overlayMode, window.demoState.overlayDelegate]")
         chat = page.inner_text("#chat")
         b.close()
     assert not errors, f"JavaScript errors: {errors}"
@@ -170,8 +175,10 @@ def test_live_sign_recognition(server, media, uid, mode):
                     "stop_reason": res["reason"], "frames_live": res.get("frames_live"),
                     "frames_video": res.get("frames_video"), "video_fps": res.get("video_fps"),
                     "mediapipe_s": res.get("mediapipe_s"), "server_s": res.get("server_s"),
-                    "upload_kb": res.get("upload_kb")}
+                    "upload_kb": res.get("upload_kb"), "overlay": overlay}
     assert res.get("mode") == mode, f"expected the {mode} path, got {res.get('mode')}"
+    # browser overlay only with full-rate recognition; the low-fps path keeps the server overlay
+    assert overlay[0] == ("browser" if mode == "full_rate" else "server"), overlay
     if mode == "full_rate":
         assert res["frames_video"] > res["frames_live"], "full-rate path used no more frames than the live stream"
         assert res["video_fps"] >= 20, f"recording frame rate too low: {res['video_fps']}"
@@ -222,9 +229,15 @@ def test_clips_page(server):
 
 
 def test_no_external_urls():
-    """The app must work offline: no http(s) URLs to other hosts in the app code."""
+    """The app must work offline: no http(s) URLs to other hosts in the app code.
+    app/static/vendor/ (MediaPipe Tasks for JS, third-party, Apache-2.0) is skipped: its only
+    network call (a usage logger) is blocked by the server's CSP header connect-src 'self'
+    (tests/test_demo_unit.py, and test_browser_overlay checks no other host is contacted)."""
     bad = []
+    vendor = ROOT / "app" / "static" / "vendor"
     for f in list((ROOT / "app").rglob("*.py")) + list((ROOT / "app" / "static").rglob("*")):
+        if vendor in f.parents:
+            continue
         if f.is_file() and f.suffix in {".py", ".js", ".html", ".css"}:
             for m in re.finditer(r"https?://([^\s\"'`/:)]+)", f.read_text()):
                 if m.group(1) not in ("localhost", "127.0.0.1"):

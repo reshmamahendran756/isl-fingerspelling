@@ -213,3 +213,9 @@ body {
 .letter-box canvas { width: 100%; aspect-ratio: 1; background: var(--bg); border-radius: 10px; margin-top: 8px; }
 .speed-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; }
 .speed-row input { flex: 1; }
+
+/* --- browser overlay (2026-12-17): fps in the corner, note when the server overlay is used --- */
+.overlay-fps { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 6px; font-size: 12px;
+               font-variant-numeric: tabular-nums; background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+.overlay-note { position: absolute; left: 8px; bottom: 8px; right: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12px;
+                background: rgba(0,0,0,.6); color: #ffd27a; pointer-events: none; }

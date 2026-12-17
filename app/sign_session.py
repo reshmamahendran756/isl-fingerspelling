@@ -47,6 +47,29 @@ def shoulder_width(kp: np.ndarray, mask: np.ndarray) -> float:
     return 0.25                              # fallback: a quarter of the image width
 
 
+def keypoints_from_browser(l, r, pose) -> tuple[np.ndarray, np.ndarray]:
+    """Landmarks sent by the browser (app/static/browser_pose.js: MediaPipe Tasks for JS)
+    -> kp (54,3) with NaN for missing + mask (54,), in the SAME layout as HolisticTracker:
+    left hand 0-20, right hand 21-41, pose 11..22 at 42-53; x, y = image fractions; z = 0.
+    Used ONLY for the start/stop state machine (never for recognition). A part with the
+    wrong number of points counts as missing."""
+    kp = np.full((54, 3), np.nan, dtype=np.float32)
+    mask = np.zeros(54, dtype=np.uint8)
+    for pts, start, n in ((l, 0, 21), (r, 21, 21), (pose, 42, 12)):
+        if not isinstance(pts, list) or len(pts) != n:
+            continue
+        try:
+            xy = np.array(pts, dtype=np.float32).reshape(n, 2)
+        except (TypeError, ValueError):
+            continue
+        if not np.isfinite(xy).all():
+            continue
+        kp[start:start + n, :2] = np.clip(xy, -1.0, 2.0)   # slightly outside the image is fine
+        kp[start:start + n, 2] = 0.0
+        mask[start:start + n] = 1
+    return kp, mask
+
+
 class SignSession:
     """See the module docstring. `cfg` is the `sign:` part of configs/demo.yaml."""
 

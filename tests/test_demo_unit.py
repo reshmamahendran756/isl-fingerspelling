@@ -196,3 +196,62 @@ def test_extract_parallel_same_frames_as_one_tracker(tmp_path):
     assert part[0].min() >= 0.5 and part[0].max() <= 1.0
     with pytest.raises(VideoTooLong):
         extract_parallel(str(path), workers=2, max_s=0.5)     # 1.5 s > 0.5 s + 0.5 s tolerance
+
+
+# ------------------------------------------------------------------ browser overlay (2026-12-17)
+def _as_browser(kp, mask):
+    """A frame in the browser's message format (l, r, pose lists of [x, y] or None)."""
+    def part(s, n):
+        return None if not mask[s] else kp[s:s + n, :2].round(3).tolist()
+    return part(0, 21), part(21, 21), part(42, 12)
+
+
+def test_keypoints_from_browser_layout_and_bad_input():
+    from app.sign_session import keypoints_from_browser
+    kp, mask = body_frame(True, 0.3)
+    kp2, mask2 = keypoints_from_browser(*_as_browser(kp, mask))
+    assert (mask2 == mask).all()
+    assert np.allclose(kp2[mask2 == 1, :2], kp[mask == 1, :2], atol=1e-3)
+    # wrong lengths, non-numbers, NaN: that part counts as missing (no crash)
+    for bad in ([[0.1, 0.2]] * 20, "x", [[0.1, None]] * 21, [[float("nan"), 0.1]] * 21):
+        k, m = keypoints_from_browser(bad, None, None)
+        assert m.sum() == 0 and np.isnan(k).all()
+
+
+def test_browser_landmarks_drive_the_same_state_machine():
+    """The start/stop decisions are the same whether the frames come from the server's
+    Holistic or from the browser's landmarks (same layout)."""
+    from app.sign_session import keypoints_from_browser
+    seq = [(False, False)] * 10 + [(True, True)] * 40 + [(False, False)] * 30
+    a, b = SignSession(CFG["sign"]), SignSession(CFG["sign"])
+    ra, rb = [], []
+    for i, (up, moving) in enumerate(seq):
+        kp, m = body_frame(up, phase=i * 0.7 if moving else 0.0)
+        ra.append(a.update(i / 20, kp, m))
+        rb.append(b.update(i / 20, *keypoints_from_browser(*_as_browser(kp, m))))
+    done_a = [r for r in ra if r is not None]
+    done_b = [r for r in rb if r is not None]
+    assert len(done_a) == len(done_b) == 1
+    assert done_a[0]["reason"] == done_b[0]["reason"] == "hands_down"
+    assert np.allclose(done_a[0]["times"], done_b[0]["times"])
+
+
+def test_server_sends_csp_and_mediapipe_mime_types():
+    """connect-src 'self' blocks the MediaPipe JS usage logger (offline, private); .mjs/.wasm
+    must have the right MIME types or the browser refuses / slows down loading them."""
+    import mimetypes
+    from fastapi.testclient import TestClient
+    from app.server import CSP, app
+    assert CSP == "connect-src 'self'"
+    r = TestClient(app).get("/static/browser_pose.js")      # no `with`: models are not loaded
+    assert r.status_code == 200 and r.headers["content-security-policy"] == CSP
+    assert mimetypes.guess_type("x.wasm")[0] == "application/wasm"
+    assert mimetypes.guess_type("x.mjs")[0] == "text/javascript"
+
+
+def test_browser_overlay_config():
+    assert CFG["sign"]["browser_overlay"] is True and CFG["sign"]["browser_kp_fps"] == 20
+    sums = Path("app/static/vendor/mediapipe/SHA256SUMS").read_text()
+    for f in ("vision_bundle.mjs", "wasm/vision_wasm_internal.wasm", "hand_landmarker.task",
+              "pose_landmarker_lite.task", "LICENSE"):
+        assert f in sums

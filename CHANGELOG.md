@@ -8,6 +8,30 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
+### Changed (demo: webcam overlay drawn in the browser)
+- **No more lagging keypoint dots:** the browser runs MediaPipe Tasks for JavaScript
+  (`@mediapipe/tasks-vision` 1.4.0, HandLandmarker every frame + PoseLandmarker lite every 3rd
+  frame, VIDEO mode, GPU delegate) in requestAnimationFrame and draws the hand + arm skeleton
+  itself (`app/static/browser_pose.js`). The fps is shown in the corner of the camera view.
+- Only the landmarks go to the server (~20/s) for the automatic start/stop (same state machine,
+  `keypoints_from_browser` in `app/sign_session.py`); the low-fps JPEG preview frames are no
+  longer sent. **Recognition is unchanged**: the 30 fps recording + Python MediaPipe Holistic
+  0.10.21 on the server. Browser landmarks are never recognised: a failed full-rate upload now
+  says "please sign again", and the server waits up to 30 s in this mode
+  (`sign.full_rate_timeout_browser_s`; `/api/recognize_segment?timeout_s=`).
+- Offline: JS bundle, wasm and the two `.task` models are fetched once by
+  `scripts/fetch_mediapipe_web.sh` (pinned, checksummed, ~29 MB, not in git) into
+  `app/static/vendor/mediapipe/` and served locally. Apache-2.0 (DATA_LICENSE.md). The server
+  sends `Content-Security-Policy: connect-src 'self'`, which blocks the bundle's built-in usage
+  logger. Correct MIME types for `.mjs` / `.wasm`.
+- Fallback to the old server overlay, with a small note, if the browser models are missing or
+  fail, WebGL is software-only, detection is too slow (median > 80 ms) or loading takes > 20 s.
+  The server overlay also runs while the browser models load; a recording in progress is
+  dropped at the switch.
+- Tests: `tests/test_demo_unit.py` (landmark conversion, same start/stop decisions, CSP, MIME),
+  `tests/test_demo_e2e_ui.py::test_browser_overlay`, `::test_overlay_fallback_to_server`; the
+  e2e browser now uses the laptop's GPU (`--use-angle=gl`).
+
 ### Added (training data, code only: nothing trained)
 - **iSign as a second training source** (`src/data/isign.py`, `data.use_isign`, default off;
   `data.isign_weight` 0.5). Train = ISL-FS train + 9,156 kept iSign segments (from 7,680 clips);

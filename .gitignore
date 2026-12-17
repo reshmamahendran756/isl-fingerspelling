@@ -95,3 +95,7 @@ Thumbs.db
 
 # --- Local AI-assistant files (personal settings) ---
 .claude/settings.local.json
+
+# --- MediaPipe Tasks for JS (browser overlay), fetched by scripts/fetch_mediapipe_web.sh ---
+app/static/vendor/mediapipe/*
+!app/static/vendor/mediapipe/SHA256SUMS

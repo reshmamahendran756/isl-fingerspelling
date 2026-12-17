@@ -38,6 +38,8 @@
       <video id="video" autoplay muted playsinline></video>
       <canvas id="overlay"></canvas>
       <div id="cam-placeholder" class="cam-placeholder">Camera is off</div>
+      <div id="overlay-fps" class="overlay-fps hidden" title="How often the hand skeleton is redrawn">– fps</div>
+      <div id="overlay-note" class="overlay-note hidden"></div>
     </div>
     <div id="badge" class="badge idle">Raise your hands to fingerspell</div>
     <div id="quality" class="quality hidden">
@@ -108,6 +110,7 @@
 </div>
 
 <script src="/static/common.js"></script>
+<script src="/static/browser_pose.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

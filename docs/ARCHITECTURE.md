@@ -154,11 +154,26 @@ flowchart LR
 ```
 
 ### Sign side: two streams (since 2026-12-17)
-1. **Overlay stream** (`/ws/sign`): small JPEG frames (`sign.overlay_width: 480`) at up to
-   ~20 fps. MediaPipe runs only on the newest frame (older ones are dropped when busy). It
-   draws the keypoint overlay and drives the **recording state machine**
-   (`app/sign_session.py`): recording starts when a wrist is above its elbow for 5 frames,
-   and stops when the hands drop (0.8 s), stay still (1 s) or after 8 s.
+1. **Overlay stream** (`/ws/sign`). Default (`sign.browser_overlay: true`, evening of
+   2026-12-17): the **browser** runs MediaPipe Tasks for JavaScript (`app/static/browser_pose.js`:
+   HandLandmarker on every camera frame, PoseLandmarker lite on every 3rd frame, VIDEO mode, GPU
+   delegate; files in `app/static/vendor/mediapipe/`, fetched once by
+   `scripts/fetch_mediapipe_web.sh`) and draws the skeleton itself, so it follows the fingers
+   without a server round trip. Hands are put on the signer's side by the nearest pose wrist
+   (like Holistic). Only the landmarks go to the server (`{"type": "kp"}`, `sign.browser_kp_fps:
+   20` per second, converted to the 54-point layout by `keypoints_from_browser`); no JPEG frames.
+   **Fallback** (models missing or failing, software-only WebGL, a median detect time > 80 ms on
+   frames 31-60, loading > 20 s, or full-rate recognition switched off): small JPEG frames
+   (`sign.overlay_width: 480`) at ~20 fps; Python MediaPipe runs only on the newest frame and
+   the server draws the overlay (it also runs while the browser models load). A small note says
+   so; the fps is shown in the corner in both modes. Either stream drives the same **recording
+   state machine** (`app/sign_session.py`): recording starts when a wrist is above its elbow for
+   5 frames, and stops when the hands drop (0.8 s), stay still (1 s) or after 8 s. The browser
+   landmarks are NEVER recognised (the model was trained on Holistic keypoints): if the
+   full-rate upload fails in browser mode, the word is reported as failed ("please sign again")
+   instead of the low-fps fallback, and the server waits up to `full_rate_timeout_browser_s` (30 s)
+   instead of 10 s. The server sends `Content-Security-Policy: connect-src 'self'`, which blocks
+   the MediaPipe JS bundle's built-in usage logger (nothing leaves the laptop).
 2. **Full-frame-rate recording** (`sign.full_rate: true`): the browser records the camera
    at its full frame rate (30 fps) with MediaRecorder (webm, VP8). A webm file can only be
    read from its start, so a new recorder starts every 5 s and the two newest are kept

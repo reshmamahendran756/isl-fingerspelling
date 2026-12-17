@@ -7,9 +7,11 @@ Messages are injected into the page's own handlers (onSignMessage / onSpeechMess
 code path a real server message takes, so the checks do not depend on recognition accuracy.
 Results: results/demo_tests/e2e_results.json (key "ui_*"), screenshots in results/demo_tests/.
 """
+import time
+
 import pytest
 
-from tests.test_demo_e2e import (OUT, RESULTS, launch, media, open_page, server,  # noqa: F401 (fixtures)
+from tests.test_demo_e2e import (OUT, RESULTS, URL, launch, media, open_page, server,  # noqa: F401 (fixtures)
                                  wait_for)
 
 pytestmark = [pytest.mark.browser, pytest.mark.data]
@@ -155,3 +157,98 @@ def test_alphabet_page(server):
     assert moved, "the skeleton is not animated"
     assert title == "Letter V" and speed == "0.80×" and spoken == ["v"]
     assert "ISL-FS clip" in info
+
+
+# ------------------------------------------------------------------ browser overlay (2026-12-17)
+COUNT_WS = """window.__ws = {binary: 0, kp: 0};
+const _send = WebSocket.prototype.send;
+WebSocket.prototype.send = function (d) {
+  if (this.url.includes('/ws/sign')) {
+    if (typeof d === 'string') { if (d.includes('"type": "kp"') || d.includes('"type":"kp"')) window.__ws.kp++; }
+    else window.__ws.binary++;
+  }
+  return _send.call(this, d);
+};"""
+
+
+def test_browser_overlay(server, media):
+    """A test clip as the webcam: MediaPipe Tasks for JS draws the overlay in the browser
+    (fps shown in the corner), only landmarks go to the server (no JPEG frames), the
+    automatic start still works, and no host other than localhost is contacted."""
+    from playwright.sync_api import sync_playwright
+    uid = "Azzs12Fapes_seg000"
+    with sync_playwright() as p:
+        b = launch(p, media["videos"][uid], media["silent_wav"])
+        page, errors = open_page(b, init_js=COUNT_WS)
+        outside = []
+        page.on("request", lambda r: outside.append(r.url) if not r.url.startswith(("http://localhost",
+                "ws://localhost", "data:", "blob:")) else None)
+        # the server overlay runs while the models load; then it switches to the browser
+        mode = wait_for(page, "window.demoState.overlayMode === 'browser' && 'browser'", 60) or \
+            page.evaluate("window.demoState.overlayMode")
+        jpeg_at_switch = page.evaluate("window.__ws.binary")
+        fps_samples, ms_samples = [], []
+        for _ in range(16):                                     # ~8 s of overlay
+            time.sleep(0.5)
+            fps_samples.append(page.evaluate("window.demoState.overlayFps"))
+            ms_samples.append(page.evaluate("window.BrowserPose.info.ms"))
+        label = page.inner_text("#overlay-fps")
+        drawn = page.evaluate("!!(window.demoState && document.getElementById('overlay').width)")
+        rec = wait_for(page, "window.demoState.sawRecording === true", 40)
+        ws = page.evaluate("window.__ws")
+        info = page.evaluate("[window.demoState.overlayDelegate, window.demoState.overlayNote, "
+                             "window.BrowserPose.info.renderer, window.BrowserPose.info.times]")
+        page.screenshot(path=str(OUT / "browser_overlay.png"))
+        b.close()
+    fps = sorted(fps_samples[4:])                               # after the first 2 s
+    RESULTS["browser_overlay"] = {"mode": mode, "delegate": info[0], "note": info[1], "renderer": info[2],
+                                  "detect_ms_first_30_frames": info[3],
+                                  "fps_median": round(fps[len(fps) // 2], 1), "fps_min": round(fps[0], 1),
+                                  "detect_ms_median": round(sorted(ms_samples)[len(ms_samples) // 2], 1),
+                                  "label": label, "jpeg_frames_while_loading": jpeg_at_switch,
+                                  "jpeg_frames_after_switch": ws["binary"] - jpeg_at_switch, "kp_messages": ws["kp"],
+                                  "recording_started": bool(rec), "outside_requests": outside}
+    assert not errors, errors
+    assert mode == "browser", f"overlay mode {mode}: {info}"
+    assert ws["binary"] == jpeg_at_switch, f"{ws['binary'] - jpeg_at_switch} JPEG frames sent in browser mode"
+    assert ws["kp"] > 20, "no landmark messages sent"
+    assert "fps" in label and "browser" in label, label
+    # target with a free CPU: 25-30 fps. This is only a sanity floor: the e2e test also runs
+    # while other jobs (e.g. keypoint extraction) load the CPU; the real numbers are saved above
+    assert fps[len(fps) // 2] >= 10, f"overlay too slow: {fps}"
+    assert rec, "the automatic start did not trigger from the browser landmarks"
+    assert not outside, f"requests to other hosts: {outside}"
+    assert drawn
+
+
+def test_overlay_fallback_to_server(server, media):
+    """If the browser models cannot load, the old server overlay is used (JPEG frames) and a
+    small note says so; recognition is not affected."""
+    from playwright.sync_api import sync_playwright
+    uid = "Azzs12Fapes_seg000"
+    with sync_playwright() as p:
+        b = launch(p, media["videos"][uid], media["silent_wav"])
+        ctx = b.new_context(viewport={"width": 1366, "height": 768})
+        ctx.add_init_script(COUNT_WS)
+        ctx.route("**/static/vendor/mediapipe/**", lambda route: route.abort())
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(URL + "/")
+        page.mouse.click(300, 52)
+        mode = wait_for(page, "window.demoState.overlayMode", 30)
+        note = wait_for(page, "window.demoState.overlayNote", 10)
+        got_frames = wait_for(page, "window.__ws.binary > 10 && window.__ws.binary", 20)
+        label = wait_for(page, "document.getElementById('overlay-fps').innerText.includes('server') && "
+                               "document.getElementById('overlay-fps').innerText", 20)
+        res = wait_for(page, "window.demoState.results.length && window.demoState.results[0]", 60)
+        shown = page.is_visible("#overlay-note")
+        page.screenshot(path=str(OUT / "overlay_fallback.png"))
+        b.close()
+    RESULTS["overlay_fallback"] = {"mode": mode, "note": note, "jpeg_frames": got_frames, "label": label,
+                                   "result_mode": res and res.get("mode"), "result": res and res.get("text")}
+    assert not errors, errors
+    assert mode == "server" and shown and "server overlay" in (note or ""), (mode, note)
+    assert got_frames, "the JPEG fallback stream did not start"
+    assert label, "fps label does not show the server overlay"
+    assert res and res.get("mode") == "full_rate", f"recognition path changed: {res}"

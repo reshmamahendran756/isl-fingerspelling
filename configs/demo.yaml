@@ -23,6 +23,15 @@ sign:                     # webcam -> keypoints -> recording state machine
   fps: 30.0               # resample to the training frame rate
   # The low-fps JPEG stream (/ws/sign) only drives the overlay + automatic start/stop.
   overlay_width: 480       # width of those JPEG frames (smaller = faster; 480x360 for a 4:3 camera)
+  # Browser overlay (2026-12-17): the browser runs MediaPipe Tasks for JS (hands + pose, GPU)
+  # on every camera frame and draws the overlay itself (no lag); it sends only its landmarks
+  # (`browser_kp_fps` per second) for the automatic start/stop. No JPEG frames then. Needs
+  # `bash scripts/fetch_mediapipe_web.sh` once and full-rate recognition on; otherwise (or if
+  # the models fail to load) the JPEG stream above is used and a small note says so.
+  # Recognition is NOT affected: always the 30 fps recording + Python Holistic on the server.
+  browser_overlay: true
+  browser_kp_fps: 20       # landmark messages per second (the JPEG stream also ran at ~20)
+  browser_pose_every: 3    # arms (pose) on every 3rd frame, hands on every frame (speed)
   # Full-frame-rate recognition (2026-12-17): the browser records the camera at 30 fps
   # (MediaRecorder webm, rolling buffer); when a word ends, that time range (+ padding)
   # is uploaded and MediaPipe runs on EVERY frame, like the training data.
@@ -32,6 +41,7 @@ sign:                     # webcam -> keypoints -> recording state machine
   pad_after_s: 0.3         # ... and after it (0 cut off the last letter when the CPU is busy)
   mediapipe_workers: 3     # MediaPipe threads for a word / an uploaded video (~2.5x faster than 1)
   full_rate_timeout_s: 10  # not done by then (busy CPU) -> use the live frames instead (fallback)
+  full_rate_timeout_browser_s: 30  # browser overlay: no live (server) frames to fall back on -> wait longer
   recorder_period_s: 5     # a new rolling recorder starts every 5 s (2 run at once)
   recorder_bitrate: 2500000
 

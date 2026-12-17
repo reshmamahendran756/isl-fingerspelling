@@ -7,7 +7,11 @@
 3. Check the top bar: **● Sign** and **● Speech** must be green.
 4. Sit ~1 m from the camera, upper body visible (shoulders + elbows), light from the front.
    The "Hand tracking" meter should be mostly green when your hands are up.
-5. Close other heavy programs (training, video calls): the live sign path needs CPU. With
+5. Check the corner of the camera view: it should say about **25-30 fps · browser GPU** (the
+   overlay is drawn in the browser). "server" there plus a yellow note means the browser models
+   did not load (`bash scripts/fetch_mediapipe_web.sh` missing, or no usable GPU): the overlay is
+   then slower, recognition is the same.
+   Close other heavy programs (training, video calls, the iSign keypoint extraction): the live sign path needs CPU. With
    full-frame-rate recognition (default) a word takes ~3-5 s to appear on a free CPU; on a busy
    CPU it can take 10 s and then falls back to the faster, less accurate live frames.
 6. Keep the **/clips** page open in a second tab as the backup.
