@@ -49,7 +49,13 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
   (with a note) if the browser models cannot load
 - **Upload a signing video → get text and speech** (big button in the Signer panel; mp4/webm/mov, ≤ 60 s): words found with the same hands-up/down logic, shown with
   a keypoint overlay, added to the chat, spoken, downloadable as text
-- Optional **Vocabulary mode**: choose the closest word from an editable list (clearly labelled)
+- **Spelling correction** with a character language model (names + places; shallow fusion in
+  the beam search, tuned on validation; on by default) — separate from the optional
+  **Vocabulary mode**: choose the closest word from an editable list (clearly labelled)
+- **Signer framing**: if the signer is far from the camera, each word is cropped to the upper
+  body (framed like the training videos) before hand tracking
+- **Model choice** in Settings (all installed models; the top bar shows the active one); the
+  webcam is asked for 1280x720 at 30 fps
 - Live speech captions (webrtcvad + faster-whisper base, int8) with a **Hold to talk** backup
 - Spoken output (browser voice, offline pyttsx3 fallback)
 - Letter-by-letter reveal coloured by confidence; "Did you mean …?" name correction
@@ -173,6 +179,10 @@ python -m src.train --config configs/train_both.yaml --split standard --seed 0 -
 python -m src.infer --n 10               # model on 10 test videos (MediaPipe on the mp4)
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER
 python -m tools.compare_live_modes --port 8000 --runs 2 [--cpu-load 12 --tag loaded]  # old vs full-rate live
+python -m tools.build_char_lm [--download]        # spelling LM (data/lm/), sources in data/lm/SOURCES.md
+python -m tools.compare_decoding --model models/demo_model.pt --config models/demo_config.yaml \
+    --tag epoch84 --lm all --alpha 0.5 0.7 --beta 1 2   # greedy / beam / beam+LM on validation
+python -m tools.eval_framing --workers 4           # signer framing on validation (far-away signer)
 playwright install chromium && python -m pytest tests/test_demo_e2e.py -v
 python -m pytest tests/test_demo_e2e_ui.py -v   # two-person layout, alphabet page, upload button
 bash scripts/test_offline.sh             # browser tests with no network
@@ -222,6 +232,10 @@ checkpoints/         training checkpoints (local only)
 - **Hindi captions are untested** with real speakers (only English was verified).
 - Live recognition needs free CPU: full-frame-rate recognition takes ~3-5 s per word on a free
   CPU and up to 10 s on a busy one (then it falls back to the less accurate live frames).
+- The spelling LM prefers name-like letter sequences: unusual spellings can be "corrected" to a
+  more common name. Its gain was measured on 101 validation clips only.
+- Signer framing was validated on simulated far-away signers (shrunk training-style clips),
+  not on real far-away webcam recordings.
 - Vocabulary mode always answers with a list word: it is a demo aid, not accuracy.
 - Fingerspelling only (no full ISL signs or sentences).
 - Weights and keypoints are CC BY-NC (derived from ISL-FS): research use only.
