@@ -103,6 +103,8 @@
   0.0387 → first epoch better than the start (0.0396): best.pt + best_finetuned.pt = epoch 19.
   Probe (epoch 12, VAL, not used for any choice yet): beam 0.0378, beam+LM 0.0297 — the
   fine-tune helps the beam search more than greedy.
+- 03:15 C epochs 20-32: best 0.0369 (ep 22) → 0.0360 (ep 26) → 0.0351 (ep 30); lr 1e-4 → 5e-5
+  → 2.5e-5 by the plateau scheduler. Early stop expected at epoch 38 (~03:50) unless it improves.
 
 ---
 
