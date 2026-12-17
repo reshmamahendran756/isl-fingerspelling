@@ -81,6 +81,21 @@ def media():
     return json.load(open(MEDIA / "media.json"))
 
 
+def make_upload_media() -> dict:
+    """Small files for the upload error tests (written once to data/cache/e2e_media/)."""
+    import cv2
+    import numpy as np
+    out = {"txt": MEDIA / "not_a_video.txt", "blank": MEDIA / "blank_2s.mp4", "long": MEDIA / "long_61s.mp4"}
+    out["txt"].write_text("this is not a video\n")
+    for key, seconds, fps, size in (("blank", 2, 30, (320, 240)), ("long", 61, 5, (64, 48))):
+        if not out[key].exists():
+            w = cv2.VideoWriter(str(out[key]), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+            for _ in range(int(seconds * fps)):
+                w.write(np.zeros((size[1], size[0], 3), np.uint8))
+            w.release()
+    return out
+
+
 def launch(p, video: str, audio: str):
     return p.chromium.launch(headless=True, args=[
         "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
@@ -89,10 +104,14 @@ def launch(p, video: str, audio: str):
     # no "--autoplay-policy" override: like real Chrome, audio needs one click (see open_page)
 
 
-def open_page(browser, path: str = "/"):
+def open_page(browser, path: str = "/", init_js: str | None = None):
     """New page at 1366x768; clicks once on the page like a real user (Chrome only allows
-    sound and may keep the microphone's audio suspended until the first click)."""
-    page = browser.new_page(viewport={"width": 1366, "height": 768}, accept_downloads=True)
+    sound and may keep the microphone's audio suspended until the first click).
+    init_js runs before the page's own scripts (e.g. to preset a setting in localStorage)."""
+    ctx = browser.new_context(viewport={"width": 1366, "height": 768}, accept_downloads=True)
+    if init_js:
+        ctx.add_init_script(init_js)
+    page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL + path)
@@ -118,9 +137,13 @@ def _clean(t: str) -> str:
 SIGN_UIDS = ["Azzs12Fapes_seg000", "hVk5kRmbmiE_seg004", "pjZl_1NeN4c_seg007"]
 
 
+@pytest.mark.parametrize("mode", ["full_rate", "live_fps"])
 @pytest.mark.parametrize("uid", SIGN_UIDS)
-def test_live_sign_recognition(server, media, uid):
-    """Test video as webcam -> page auto-starts -> recording starts by itself -> result in chat."""
+def test_live_sign_recognition(server, media, uid, mode):
+    """Test video as webcam -> page auto-starts -> recording starts by itself -> result in chat.
+    full_rate (default): the word is cut from the browser's 30 fps recording and MediaPipe runs
+    on every frame. live_fps: the old path (keypoints of the low-fps overlay stream), switched
+    on with the settings toggle, kept as the fallback and for the before/after comparison."""
     from playwright.sync_api import sync_playwright
 
     from src.utils.metrics import cer
@@ -129,20 +152,29 @@ def test_live_sign_recognition(server, media, uid):
                  .set_index("uid")["text"][uid])
     with sync_playwright() as p:
         b = launch(p, media["videos"][uid], media["silent_wav"])
-        page, errors = open_page(b)
-        res = wait_for(page, "window.demoState && window.demoState.results.length && window.demoState.results[0]", 45)
+        page, errors = open_page(b, init_js=f"localStorage.setItem('fullRate', '{1 if mode == 'full_rate' else 0}')")
+        res = wait_for(page, "window.demoState && window.demoState.results.length && window.demoState.results[0]", 60)
         time.sleep(1.0)                                 # let the chat animation finish
-        page.screenshot(path=str(OUT / f"live_sign_{uid}.png"))
+        page.screenshot(path=str(OUT / f"live_sign_{mode}_{uid}.png"))
         saw_rec = page.evaluate("window.demoState.sawRecording === true")
         chat = page.inner_text("#chat")
         b.close()
     assert not errors, f"JavaScript errors: {errors}"
     assert saw_rec, "recording never started by itself"
-    assert res, "no recognition result within 45 s"
+    assert res, "no recognition result within 60 s"
     text = res["text"]
-    RESULTS[f"live_sign_{uid}"] = {"reference": ref, "predicted": text, "confidence": res["confidence"],
-                                   "cer": round(cer([ref], [text]), 4), "latency_ms": res["latency_ms"],
-                                   "duration_s": res["duration"], "stop_reason": res["reason"]}
+    key = f"live_sign_{uid}" if mode == "full_rate" else f"live_sign_lowfps_{uid}"
+    RESULTS[key] = {"mode": res.get("mode"), "reference": ref, "predicted": text,
+                    "confidence": res["confidence"], "cer": round(cer([ref], [text]), 4),
+                    "latency_ms": res["latency_ms"], "duration_s": res["duration"],
+                    "stop_reason": res["reason"], "frames_live": res.get("frames_live"),
+                    "frames_video": res.get("frames_video"), "video_fps": res.get("video_fps"),
+                    "mediapipe_s": res.get("mediapipe_s"), "server_s": res.get("server_s"),
+                    "upload_kb": res.get("upload_kb")}
+    assert res.get("mode") == mode, f"expected the {mode} path, got {res.get('mode')}"
+    if mode == "full_rate":
+        assert res["frames_video"] > res["frames_live"], "full-rate path used no more frames than the live stream"
+        assert res["video_fps"] >= 20, f"recording frame rate too low: {res['video_fps']}"
     assert text, "empty result"
     assert text in chat, "result not shown in the chat"
 
@@ -290,4 +322,117 @@ def test_ui_extras(server, media):
         page.screenshot(path=str(OUT / "ui_extras.png"))
         b.close()
     RESULTS["ui_extras"] = {"checked": checked}
+    assert not errors, errors
+
+
+# ------------------------------------------------------------------ uploaded videos
+UPLOAD_UIDS = SIGN_UIDS                       # 3 standard-split TEST clips (never trained on)
+
+
+def _upload(page, path, timeout=120):
+    """Choose a file in the hidden input (same as the button) and wait for the outcome."""
+    n = page.evaluate("window.demoState.uploads.length")
+    page.set_input_files("#upload-input", str(path))
+    return wait_for(page, f"window.demoState.uploads.length > {n} && window.demoState.uploads[{n}]", timeout)
+
+
+def test_upload_videos(server, media):
+    """Upload 3 test-set clips (mp4): every frame processed, words recognised, added to the
+    chat as 'Signer (video)', video shown with the keypoint overlay, result downloadable."""
+    from playwright.sync_api import sync_playwright
+    import pandas as pd
+    from src.utils.metrics import cer
+    ann = pd.read_csv(ROOT / "data/raw/isl_fs_official/fingerspelling_annotations_updated.csv").set_index("uid")["text"]
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page, errors = open_page(b)
+        page.wait_for_selector("#btn-upload", state="visible", timeout=10000)
+        out = {}
+        for uid in UPLOAD_UIDS:
+            t0 = time.time()
+            r = _upload(page, ROOT / "data/raw/isl_fs/videos" / f"{uid}.mp4")
+            assert r and not r.get("error"), f"{uid}: {r}"
+            words = [x for x in r["results"] if not x["empty"]]
+            assert words, f"{uid}: nothing recognised"
+            ref = _clean(ann[uid])
+            pred = " ".join(x["text"] for x in words)
+            assert wait_for(page, "window.demoState.uploadOverlayDrawn === true", 20), "overlay never drawn"
+            playable = wait_for(page, "document.getElementById('upload-video').readyState >= 2", 20)
+            out[uid] = {"reference": ref, "predicted": pred, "cer": round(cer([ref], [pred]), 4),
+                        "segments": len(r["results"]), "frames_video": [x["frames_video"] for x in r["results"]],
+                        "overlay_frames": r["overlayFrames"], "duration_s": r["duration_s"],
+                        "seconds_total": round(time.time() - t0, 1), "video_playable": bool(playable)}
+            assert playable, "uploaded video could not be shown"
+        page.screenshot(path=str(OUT / "upload_video.png"))
+        with page.expect_download() as dl:
+            page.click("#upload-download")
+        txt = Path(dl.value.path()).read_text()
+        chat = page.inner_text("#chat")
+        b.close()
+    RESULTS["upload_videos"] = out
+    assert not errors, errors
+    assert chat.count("Signer (video)") >= len(UPLOAD_UIDS)
+    last = out[UPLOAD_UIDS[-1]]["predicted"].split()[0]
+    assert last in txt, "download does not contain the result"
+
+
+def test_upload_errors(server, media):
+    """Wrong format, a video with no hands, and a video longer than 60 s give clear messages."""
+    from playwright.sync_api import sync_playwright
+    files = make_upload_media()
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page, errors = open_page(b)
+        page.wait_for_selector("#btn-upload", state="visible", timeout=10000)
+        got = {}
+        for key, expected in (("txt", "wrong_format"), ("blank", "no_hands"), ("long", "too_long")):
+            r = _upload(page, files[key], 60)
+            got[key] = {"error": r and r.get("error"), "message": r and r.get("message"),
+                        "shown": page.inner_text("#upload-status")}
+            assert r and r.get("error") == expected, f"{key}: {r}"
+            assert page.is_visible("#upload-status.error")
+        b.close()
+    RESULTS["upload_errors"] = got
+    assert not errors, errors
+
+
+VOCAB_UID = "2bcHJjXr4oQ_seg000"                 # "rwanda", a standard-split test clip
+
+
+def test_vocabulary_mode(server, media):
+    """Settings: switch on 'Restrict to vocabulary', edit + save the list, upload a clip:
+    the chat shows the list word, the raw prediction and the 'Vocabulary mode' label.
+    The word list file is restored afterwards."""
+    from playwright.sync_api import sync_playwright
+    vocab_file = ROOT / "configs" / "demo_vocab.txt"
+    original = vocab_file.read_text()
+    try:
+        with sync_playwright() as p:
+            b = launch(p, media["blank_video"], media["silent_wav"])
+            page, errors = open_page(b)
+            page.click("#btn-settings")
+            page.wait_for_selector("#vocab-toggle")
+            page.check("#vocab-toggle")
+            assert page.is_visible("#vocab-chip"), "no 'Vocabulary mode' label in the top bar"
+            page.wait_for_function("document.getElementById('vocab-text').value.includes('rwanda')")
+            page.fill("#vocab-text", page.input_value("#vocab-text") + "\nTestword")
+            page.click("#vocab-save")
+            page.wait_for_function("document.getElementById('vocab-text').value.includes('testword')")
+            page.click("#btn-settings")
+            r = _upload(page, ROOT / "data/raw/isl_fs/videos" / f"{VOCAB_UID}.mp4")
+            chat = page.inner_text("#chat")
+            page.screenshot(path=str(OUT / "vocabulary_mode.png"))
+            b.close()
+        assert "testword" in vocab_file.read_text()
+    finally:
+        vocab_file.write_text(original)
+        urllib.request.urlopen(urllib.request.Request(          # server reloads the original list
+            URL + "/api/vocab", data=json.dumps({"text": original}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST"), timeout=10)
+    words = [x for x in r["results"] if not x["empty"]]
+    assert words and words[0].get("vocab"), r
+    RESULTS["vocabulary_mode"] = {"raw": words[0]["text"], "vocab_word": words[0]["vocab"]["word"],
+                                  "distance": words[0]["vocab"]["distance"]}
+    assert words[0]["vocab"]["word"] == "rwanda"
+    assert "Vocabulary mode" in chat and "raw prediction" in chat
     assert not errors, errors

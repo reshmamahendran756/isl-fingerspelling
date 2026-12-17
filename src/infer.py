@@ -13,6 +13,9 @@ Main entry points:
 
     HolisticTracker: one MediaPipe Holistic instance, frame (BGR) -> (kp (54,3), mask (54,))
     resample_to_fps: frames with arbitrary timestamps -> a regular 30 fps sequence
+    extract_timed:   MediaPipe on EVERY frame of a video file (or of a time range of it),
+                     with the timestamp of each frame. Used by the demo for full-frame-rate
+                     recognition of webcam recordings and for uploaded videos.
 
 Run this file to test the model on test-set videos (real MediaPipe extraction from the mp4):
     python -m src.infer --n 10           # -> results/demo_infer/test_videos.csv
@@ -31,7 +34,7 @@ from src.data.extract_keypoints import LEFT, N_POINTS, POSE, POSE_IDS, RIGHT, ex
 from src.data.preprocess import PreprocessConfig, clean_and_normalize, frame_features
 from src.data.text import BLANK, ID_TO_CHAR, NUM_CLASSES, clean_text, decode
 from src.models import build_model
-from src.utils.metrics import beam_search_decode, cer, greedy_decode
+from src.utils.metrics import beam_search_nbest, cer, greedy_decode
 
 # Same MediaPipe settings as the training data (see extract_keypoints.extract_video)
 MODEL_COMPLEXITY = 1
@@ -93,6 +96,140 @@ def resample_to_fps(times: np.ndarray, kp: np.ndarray, mask: np.ndarray, fps: fl
     return out, new_mask
 
 
+class VideoTooLong(Exception):
+    """The video is longer than the allowed maximum (see extract_timed(max_s=...))."""
+
+
+def extract_timed(path: str, t_range: tuple[float, float] | None = None,
+                  max_s: float | None = None, progress=None, on_frame=None):
+    """MediaPipe Holistic on EVERY frame of a video file, with the same settings as the
+    training extraction (src/data/extract_keypoints.extract_video: a fresh tracker in video
+    mode, model complexity 1, the same 54 points).
+
+    Unlike extract_video it also returns the timestamp (seconds) of every frame, so it
+    works for webcam recordings with an uneven frame rate (browser MediaRecorder webm).
+
+    t_range=(t0, t1): only frames inside this time range go through MediaPipe; the
+                      others are decoded and skipped. The tracker starts fresh at t0,
+                      like at the start of a training clip.
+    max_s:            raise VideoTooLong as soon as a frame later than max_s is read.
+    progress(done, total): called every 10 frames (total = 0 if the file does not say).
+    on_frame():       called after every frame that went through MediaPipe.
+
+    Returns times (T,), kp (T,54,3) NaN = missing, mask (T,54), width, height.
+    Raises IOError if the file cannot be read as a video.
+    """
+    import cv2
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        cap.release()
+        raise IOError("cannot open the video file")
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    fps = fps if 1 <= fps <= 240 else 30.0            # browser webm files often report nothing
+    total = int(max(cap.get(cv2.CAP_PROP_FRAME_COUNT), 0))
+    if max_s is not None and total and total / fps > max_s + 0.5:
+        cap.release()
+        raise VideoTooLong(f"{total / fps:.0f} s")
+    tracker = None
+    times, kps, masks = [], [], []
+    width = height = 0
+    i, last_t = 0, -1.0
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+            if not t > last_t:                          # no usable timestamps: use the frame rate
+                t = last_t + 1.0 / fps if i else 0.0
+            last_t = t
+            i += 1
+            if max_s is not None and t > max_s + 0.5:
+                raise VideoTooLong(f"more than {max_s:.0f} s")
+            if progress and i % 10 == 0:
+                progress(i, total)
+            if t_range is not None and not (t_range[0] <= t <= t_range[1]):
+                if t > t_range[1]:
+                    break
+                continue
+            if tracker is None:
+                tracker = HolisticTracker()               # fresh, like extract_video
+            height, width = frame.shape[:2]
+            kp, mask = tracker.process(frame)
+            times.append(t); kps.append(kp); masks.append(mask)
+            if on_frame:
+                on_frame()
+    finally:
+        cap.release()
+        if tracker is not None:
+            tracker.close()
+    if progress:
+        progress(i, total)
+    if i == 0:
+        raise IOError("no frames could be read (not a supported video?)")
+    if not kps:
+        return (np.zeros(0), np.zeros((0, N_POINTS, 3), np.float32),
+                np.zeros((0, N_POINTS), np.uint8), width, height)
+    return np.array(times), np.stack(kps), np.stack(masks), width, height
+
+
+def video_info(path: str) -> tuple[float, int]:
+    """(frames per second, number of frames) as the file states them (0 frames = unknown)."""
+    import cv2
+    cap = cv2.VideoCapture(str(path))
+    fps, n = cap.get(cv2.CAP_PROP_FPS), int(max(cap.get(cv2.CAP_PROP_FRAME_COUNT), 0))
+    cap.release()
+    return (fps if 1 <= fps <= 240 else 30.0), n
+
+
+def extract_parallel(path: str, t_range: tuple[float, float] | None = None, workers: int = 3,
+                     max_s: float | None = None, on_frame=None, warmup_s: float = 0.35):
+    """extract_timed, split over `workers` threads to be faster (MediaPipe releases the GIL,
+    so the threads really run at the same time; ~2.5x faster with 3 on our laptop).
+
+    The time range is cut into `workers` equal parts; each thread opens the file itself,
+    skips to its part and runs its OWN fresh tracker on every frame of it. A fresh tracker
+    needs a few frames to settle, so every part except the first starts `warmup_s` early
+    and those warm-up frames are thrown away (with no warm-up, 1 of 4 test clips changed:
+    "rwanda" -> "rwamda"). Without a range, the whole file is split (needs a known length;
+    otherwise one thread is used). Same return value and errors as extract_timed.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    if t_range is None:
+        fps, n = video_info(path)
+        if n == 0 or workers <= 1:
+            return extract_timed(path, max_s=max_s, on_frame=on_frame)
+        if max_s is not None and n / fps > max_s + 0.5:
+            raise VideoTooLong(f"{n / fps:.0f} s")
+        t_range = (0.0, n / fps + 1.0)
+    t0, t1 = t_range
+    k = max(1, min(workers, int((t1 - t0) * 10) or 1))     # no parts shorter than 0.1 s
+    edges = [t0 + (t1 - t0) * i / k for i in range(k + 1)]
+    # half-open parts [a, b): a frame exactly on a boundary belongs to the later part
+    parts = [(edges[i], edges[i + 1] - 1e-6 if i < k - 1 else edges[i + 1]) for i in range(k)]
+
+    def run(i_part):
+        a, b = parts[i_part]
+        start = max(t0, a - warmup_s) if i_part else a
+        times, kp, mask, w, h = extract_timed(path, t_range=(start, b), on_frame=on_frame)
+        keep = times >= a                         # drop the warm-up frames
+        return times[keep], kp[keep], mask[keep], w, h
+
+    with ThreadPoolExecutor(k, thread_name_prefix="mp-part") as ex:
+        outs = list(ex.map(run, range(k)))
+    outs = [o for o in outs if len(o[0])]
+    if not outs:
+        return _empty_extraction()
+    w, h = outs[0][3], outs[0][4]
+    return (np.concatenate([o[0] for o in outs]), np.concatenate([o[1] for o in outs]),
+            np.concatenate([o[2] for o in outs]), w, h)
+
+
+def _empty_extraction():
+    """extract_timed's return value when no frame was processed."""
+    return (np.zeros(0), np.zeros((0, N_POINTS, 3), np.float32), np.zeros((0, N_POINTS), np.uint8), 0, 0)
+
+
 def letter_confidences(probs: np.ndarray) -> list[tuple[str, float]]:
     """Greedy CTC path -> [(letter, peak probability within its frames), ...]."""
     best = probs.argmax(axis=-1)
@@ -128,7 +265,9 @@ class Recognizer:
     def recognize(self, kp: np.ndarray, mask: np.ndarray, width: float, height: float) -> dict:
         """kp (T,54,3) with NaN for missing points, mask (T,54) uint8, frame size in pixels.
 
-        Returns {"text", "confidence", "greedy", "letters": [(char, prob)], "frames", "ms"}.
+        Returns {"text", "confidence", "greedy", "letters": [(char, prob)], "frames", "ms",
+                 "candidates": [(text, log-probability), ...]} (the beam search's best
+        guesses, most likely first; used by the demo's vocabulary mode).
         confidence = mean peak probability of the emitted letters (0 if nothing emitted).
         """
         t0 = time.time()
@@ -138,7 +277,14 @@ class Recognizer:
         x = torch.from_numpy(feats)[None]
         lp = self.model(x, torch.tensor([len(feats)]))[0].numpy()        # (T, C) log-probs
         greedy = decode(greedy_decode(lp))
-        text = decode(beam_search_decode(lp, beam_width=self.beam_width))
+        nbest = beam_search_nbest(lp, beam_width=self.beam_width, n=self.beam_width)
+        text = decode(nbest[0][0])
+        candidates, seen = [], set()
+        for ids, logp in nbest:
+            c = decode(ids).strip()
+            if c and c not in seen:
+                seen.add(c)
+                candidates.append((c, round(logp, 3)))
         letters = letter_confidences(np.exp(lp))
         conf = float(np.mean([p for _, p in letters])) if letters else 0.0
         if text != greedy:                       # per-letter values belong to the greedy path
@@ -149,7 +295,7 @@ class Recognizer:
             letters = letters[:-1]
         return {"text": text.strip(), "confidence": round(conf, 3), "greedy": greedy.strip(),
                 "letters": [(ch, round(p, 3)) for ch, p in letters], "frames": len(feats),
-                "ms": round((time.time() - t0) * 1000, 1)}
+                "candidates": candidates, "ms": round((time.time() - t0) * 1000, 1)}
 
     def recognize_video(self, path: str) -> dict:
         """Run MediaPipe on a video file (same function as the training extraction), then

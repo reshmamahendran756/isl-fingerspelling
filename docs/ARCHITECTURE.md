@@ -116,34 +116,85 @@ that no test signer / test video is in training and that `data/realworld/` is ne
 ```mermaid
 flowchart LR
   subgraph Browser["Browser (Chrome, plain HTML/JS)"]
-    CAM[Webcam 640x480] -->|JPEG ~20 fps| WS1
+    CAM[Webcam 30 fps] -->|JPEG 480x360, ~20 fps| WS1
+    CAM --> REC[MediaRecorder webm<br/>rolling buffer]
     MIC[Microphone] -->|16 kHz PCM| WS2
     UI[Chat + big captions<br/>+ speechSynthesis]
+    UP[Upload video] --> API2
   end
   subgraph Server["Python server (FastAPI, laptop CPU, offline)"]
     WS1["/ws/sign"] --> MP[MediaPipe Holistic<br/>latest frame only]
     MP --> SM[Recording state machine<br/>hands up → down/still]
-    SM --> RS[Resample to 30 fps]
-    RS --> PRE[Training preprocessing<br/>normalise + features]
+    SM -->|word ended: t0..t1| REC
+    REC -->|that part of the recording| API1["/api/recognize_segment"]
+    API1 --> MPF[MediaPipe on EVERY frame<br/>3 threads]
+    API2["/api/upload_video"] --> MPF
+    MPF --> CUT[cut into words<br/>same state machine]
+    MPF --> RS[Resample to 30 fps]
+    CUT --> RS
+    RS --> PRE[Training preprocessing]
     PRE --> MOD[MLP-BiLSTM + CTC<br/>beam search]
+    MOD --> VOC[optional: vocabulary mode]
     WS2["/ws/speech"] --> VAD[webrtcvad]
     VAD --> STT[faster-whisper base int8]
   end
-  MOD -->|text + confidence| UI
+  VOC -->|text + confidence| UI
   STT -->|partial / final captions| UI
   MP -->|keypoints for overlay| UI
 ```
 
-- **Sign side** (`app/sign_session.py`): recording starts when a wrist is above its elbow
-  for 5 frames, and stops when the hands drop (0.8 s), stay still (1 s) or after 8 s. The
-  clip is resampled to 30 fps (training frame rate), then preprocessed and decoded.
-- **Speech side** (`app/speech.py`): webrtcvad (fallbacks: silero, energy) cuts the audio
+### Sign side: two streams (since 2026-12-17)
+1. **Overlay stream** (`/ws/sign`): small JPEG frames (`sign.overlay_width: 480`) at up to
+   ~20 fps. MediaPipe runs only on the newest frame (older ones are dropped when busy). It
+   draws the keypoint overlay and drives the **recording state machine**
+   (`app/sign_session.py`): recording starts when a wrist is above its elbow for 5 frames,
+   and stops when the hands drop (0.8 s), stay still (1 s) or after 8 s.
+2. **Full-frame-rate recording** (`sign.full_rate: true`): the browser records the camera
+   at its full frame rate (30 fps) with MediaRecorder (webm, VP8). A webm file can only be
+   read from its start, so a new recorder starts every 5 s and the two newest are kept
+   (a rolling buffer); the recorder covering a word in progress is never stopped.
+
+When the state machine ends a word, the server sends its time range (browser clock). The
+browser uploads the recorder's file with the range `[t0 − pad_before_s, t1 + pad_after_s]`
+(0 s / 0.3 s) to `/api/recognize_segment`. The server runs MediaPipe on **every frame** of
+that range (`src/infer.py → extract_parallel`, same settings as the training extraction),
+resamples to 30 fps, preprocesses exactly like training and decodes with beam search.
+- **3 MediaPipe threads** (`sign.mediapipe_workers`): the range is split in 3 parts, each
+  with its own fresh tracker that starts 0.35 s early (warm-up frames are thrown away).
+  About 2.5× faster than one tracker.
+- While a word is processed, the overlay MediaPipe and Whisper partials pause (CPU).
+- **Deadline** `sign.full_rate_timeout_s: 10`: if the CPU is too busy, the server stops and
+  the browser falls back to the low-fps keypoints of that word (the old path). Any upload
+  error falls back the same way. `full_rate: false` (or the settings toggle) = old path only.
+
+Why: with a busy CPU the overlay stream gets only ~6-14 frames per word, while the model was
+trained on 30 fps clips; see [RESULTS.md](RESULTS.md#4b-full-frame-rate-live-recognition-2026-12-17).
+
+### Vocabulary mode (optional, `app/vocab.py`)
+Off by default; switched on in the settings panel ("Restrict to vocabulary"). The beam
+search returns its 10 best guesses (`src/utils/metrics.beam_search_nbest`); the list word
+with the smallest edit distance to any guess wins (ties: the more likely guess). The app
+shows the list word with a "Vocabulary mode" label and the raw prediction next to it. The
+list is `configs/demo_vocab.txt`, editable in the settings panel. It is a demo aid, never
+reported as accuracy.
+
+### Uploaded videos (`/api/upload_video`)
+mp4 / webm / mov, up to 60 s and 200 MB (`upload:` in the config). A background job runs
+MediaPipe on every frame (3 threads, progress polled by the page), cuts the video into words
+with the same state machine (`segment_frames`; the whole video if the hands never go above
+the elbows), and recognises each word. The page shows the video with the keypoint overlay
+(a WebM copy if Chrome cannot play the file), adds each word to the chat as
+"Signer (video)", speaks them, and offers a .txt download. Errors: wrong format, no hands,
+too long, too large. Uploaded files stay in `data/cache/uploads/` (the 10 newest; never in git).
+
+### Speech side and extras
+- **Speech** (`app/speech.py`): webrtcvad (fallbacks: silero, energy) cuts the audio
   into phrases (0.8 s of silence ends one); faster-whisper base int8 transcribes them
   (English and Hindi auto-detect; Hindi not yet verified). Partial captions every 1.5 s.
 - **Speech output**: the browser voice (speechSynthesis), or the server's offline pyttsx3
   voice if the browser has none.
 - Extras, each with a flag in `configs/demo.yaml → features`: letter reveal, "Did you
   mean …?" name correction (`data/names.txt`), quick phrases, tracking-quality meter,
-  transcript download, settings panel. Backup page `/clips` plays test-set videos through
-  the same pipeline.
+  transcript download, settings panel, vocabulary mode, video upload. Backup page `/clips`
+  plays test-set videos through the same pipeline.
 - Everything runs **offline** on the laptop CPU (`scripts/test_offline.sh`).

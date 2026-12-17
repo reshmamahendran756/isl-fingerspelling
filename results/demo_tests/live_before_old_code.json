@@ -1,0 +1,79 @@
+{
+ "note": "OLD demo code (git b96d5d2, before full-frame-rate recognition), measured on 2026-12-17 with a Playwright script that played the 3 e2e test clips as a fake webcam and counted the processed overlay frames ('frame' messages in state 'recording') per recognised word. Overlay JPEGs were 640 px wide then. 'loaded' = 12 busy processes on the 12-thread laptop.",
+ "idle": {
+  "Azzs12Fapes_seg000": [
+   {
+    "frames": 48,
+    "text": "raebareli",
+    "stats": "18.7 fps processed \u00b7 MediaPipe 29 ms \u00b7 dropped 18"
+   },
+   {
+    "frames": 48,
+    "text": "raebareli",
+    "stats": "17.9 fps processed \u00b7 MediaPipe 42 ms \u00b7 dropped 17"
+   }
+  ],
+  "hVk5kRmbmiE_seg004": [
+   {
+    "frames": 65,
+    "text": "antigua",
+    "stats": "21.9 fps processed \u00b7 MediaPipe 27 ms \u00b7 dropped 23"
+   },
+   {
+    "frames": 66,
+    "text": "antiggua",
+    "stats": "18.3 fps processed \u00b7 MediaPipe 30 ms \u00b7 dropped 21"
+   }
+  ],
+  "pjZl_1NeN4c_seg007": [
+   {
+    "frames": 36,
+    "text": "praguan",
+    "stats": "24.4 fps processed \u00b7 MediaPipe 31 ms \u00b7 dropped 9"
+   },
+   {
+    "frames": 33,
+    "text": "pragyan",
+    "stats": "18.2 fps processed \u00b7 MediaPipe 29 ms \u00b7 dropped 10"
+   }
+  ]
+ },
+ "loaded": {
+  "Azzs12Fapes_seg000": [
+   {
+    "frames": 17,
+    "text": "raebarli",
+    "stats": "9.5 fps processed \u00b7 MediaPipe 54 ms \u00b7 dropped 69"
+   },
+   {
+    "frames": 17,
+    "text": "raebreli",
+    "stats": "8.8 fps processed \u00b7 MediaPipe 160 ms \u00b7 dropped 73"
+   }
+  ],
+  "hVk5kRmbmiE_seg004": [
+   {
+    "frames": 21,
+    "text": "antigua",
+    "stats": "10.7 fps processed \u00b7 MediaPipe 54 ms \u00b7 dropped 91"
+   },
+   {
+    "frames": 23,
+    "text": "antiguu",
+    "stats": "13.8 fps processed \u00b7 MediaPipe 66 ms \u00b7 dropped 82"
+   }
+  ],
+  "pjZl_1NeN4c_seg007": [
+   {
+    "frames": 12,
+    "text": "puglan",
+    "stats": "10.9 fps processed \u00b7 MediaPipe 114 ms \u00b7 dropped 52"
+   },
+   {
+    "frames": 12,
+    "text": "pagla",
+    "stats": "12.7 fps processed \u00b7 MediaPipe 57 ms \u00b7 dropped 45"
+   }
+  ]
+ }
+}

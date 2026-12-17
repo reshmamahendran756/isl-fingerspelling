@@ -24,7 +24,9 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
 
 ## What the app does
 - **Sign → speech:** webcam → hand/body keypoints → our recogniser → text in the chat,
-  spoken aloud. Recording starts by itself when the hands are raised.
+  spoken aloud. Recording starts by itself when the hands are raised; each word is then
+  recognised from the full 30 fps recording, like the training videos.
+- **Video → speech:** upload a video (≤ 60 s); every fingerspelled word in it is recognised.
 - **Speech → captions:** microphone → voice detection → Whisper → big live captions.
 - Runs **fully offline on a laptop CPU** in Chrome (`http://localhost:8000`).
 
@@ -33,8 +35,13 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
 *Screenshot placeholder: `docs/images/demo.png` (to be added; must not show ISL-FS interpreters).*
 
 ## Features
-- Live fingerspelling recognition from the webcam (MediaPipe Holistic + MLP-BiLSTM + CTC beam search)
+- Live fingerspelling recognition from the webcam (MediaPipe Holistic + MLP-BiLSTM + CTC beam search),
+  **at the full camera frame rate**: a rolling 30 fps recording in the browser; MediaPipe runs on
+  every frame of each word (3 threads), with an automatic fallback to the live frames if the CPU is too busy
 - Automatic start/stop of a recording from the hand position, plus a manual **Record** button
+- **Upload video** (mp4/webm/mov, ≤ 60 s): words found with the same hands-up/down logic, shown with
+  a keypoint overlay, added to the chat, spoken, downloadable as text
+- Optional **Vocabulary mode**: choose the closest word from an editable list (clearly labelled)
 - Live speech captions (webrtcvad + faster-whisper base, int8) with a **Hold to talk** backup
 - Spoken output (browser voice, offline pyttsx3 fallback)
 - Letter-by-letter reveal coloured by confidence; "Did you mean …?" name correction
@@ -74,6 +81,9 @@ Real numbers only, each from a file in `results/`. All tables: [docs/RESULTS.md]
 Live pipeline (same model, standard test clips): 7/10 exact on test videos run through
 MediaPipe (`results/demo_infer/final/summary.json`); a clip looped for 5 min as the webcam
 was recognised 48/48 times (`results/demo_tests/soak_final_sign_only.json`).
+Full-frame-rate live recognition vs the old low-fps frames (3 test clips × 2 runs as a fake
+webcam): CPU free 5/6 vs 4/6 words exact (84 vs 40 frames per word, but 3.4 s vs 0.13 s delay);
+CPU fully loaded 4/6 vs 2/6 (`results/demo_tests/live_modes_*_final.md`, details in docs/RESULTS.md 4b).
 
 ## Quick start
 ### 1. Install (Linux / WSL2, Python 3.10 or 3.11)
@@ -140,6 +150,7 @@ python -m src.train --config configs/twohand_conformer.yaml --split standard --s
 # demo checks
 python -m src.infer --n 10               # model on 10 test videos (MediaPipe on the mp4)
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER
+python -m tools.compare_live_modes --port 8000 --runs 2 [--cpu-load 12 --tag loaded]  # old vs full-rate live
 playwright install chromium && python -m pytest tests/test_demo_e2e.py -v
 bash scripts/test_offline.sh             # browser tests with no network
 bash scripts/safety_check.sh             # nothing private tracked
@@ -186,7 +197,9 @@ checkpoints/         training checkpoints (local only)
 - The reported CER is on the `standard` split, where test signers are also in training,
   with one seed. **Live accuracy on new signers is not yet evaluated.**
 - **Hindi captions are untested** with real speakers (only English was verified).
-- Live recognition needs free CPU: with heavy background load the accuracy drops.
+- Live recognition needs free CPU: full-frame-rate recognition takes ~3-5 s per word on a free
+  CPU and up to 10 s on a busy one (then it falls back to the less accurate live frames).
+- Vocabulary mode always answers with a list word: it is a demo aid, not accuracy.
 - Fingerspelling only (no full ISL signs or sentences).
 - Weights and keypoints are CC BY-NC (derived from ISL-FS): research use only.
 

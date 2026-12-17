@@ -1,0 +1,15 @@
+# Demo vocabulary (vocabulary mode): one word or name per line. Edited in the app's settings.
+bat
+cat
+ram
+priya
+rahul
+india
+chennai
+delhi
+hello
+aksharalaksham
+pani ki tanki
+patanjali
+armanali
+rwanda

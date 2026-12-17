@@ -13,6 +13,7 @@
     <p class="tagline">Fingerspelled names to speech, speech to captions, for real-world service counters</p>
   </div>
   <div class="top-right">
+    <span id="vocab-chip" class="chip vocab hidden" title="Results are restricted to the word list in Settings: not a measure of accuracy">Vocabulary mode</span>
     <span id="model-info" class="chip" title="What is running on this laptop (all offline)">…</span>
     <span id="conn-sign" class="chip off" title="Sign connection">● Sign</span>
     <span id="conn-speech" class="chip off" title="Speech connection">● Speech</span>
@@ -41,6 +42,8 @@
       <button id="btn-mic" class="btn">Start mic</button>
       <button id="btn-rec" class="btn ghost" title="Backup if the automatic start does not trigger">● Record sign</button>
       <button id="btn-ptt" class="btn ghost" title="Backup if speech is not detected: hold while speaking">🎤 Hold to talk</button>
+      <button id="btn-upload" class="btn ghost hidden" title="Recognise every fingerspelled word in a video file (mp4, webm, mov; up to 60 s)">⬆ Upload video</button>
+      <input id="upload-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
       <span class="stats" id="stats">–</span>
     </div>
     <div id="quick" class="quick hidden"></div>
@@ -63,6 +66,21 @@
 </footer>
 
 <div id="settings" class="settings hidden" role="dialog" aria-label="Settings"></div>
+
+<div id="upload-panel" class="upload-panel hidden" role="dialog" aria-label="Uploaded video">
+  <div class="upload-head">
+    <h3 id="upload-title">Uploaded video</h3>
+    <button id="upload-close" class="btn small ghost">Close</button>
+  </div>
+  <div class="progress"><div id="upload-bar"></div></div>
+  <div id="upload-status" class="upload-status">…</div>
+  <div class="upload-stage hidden" id="upload-stage">
+    <video id="upload-video" controls muted playsinline></video>
+    <canvas id="upload-overlay"></canvas>
+  </div>
+  <ol id="upload-results" class="upload-results"></ol>
+  <button id="upload-download" class="btn small hidden">Download result .txt</button>
+</div>
 
 <script src="/static/common.js"></script>
 <script src="/static/app.js"></script>

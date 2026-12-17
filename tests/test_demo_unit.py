@@ -137,3 +137,62 @@ def test_name_suggestions():
     assert suggest("rahol sharma", names)["suggestion"] == "rahul sharma"
     assert suggest("delhi", names) is None                 # already correct
     assert suggest("xyzxyzxyz", names) is None             # nothing close
+
+
+# ------------------------------------------------------------------ 2026-12-17 additions
+def test_vocab_parse_match_and_save(tmp_path):
+    from app.vocab import load_vocab, match_vocab, parse_vocab, save_vocab
+    words = parse_vocab("# comment line\nBat\n cat , Ram\n\nbat\nPani  ki tanki\nx" * 1 + "\n" + "y" * 50)
+    assert words == ["bat", "cat", "ram", "pani ki tanki", "x"]       # cleaned, no dupes, too long dropped
+    # a less likely beam candidate that IS a list word beats a closer-looking top guess
+    assert match_vocab([("bal", -0.1), ("bat", -2.0)], ["bat", "cat"]) == \
+        {"word": "bat", "distance": 0, "candidate": "bat", "rank": 1}
+    assert match_vocab([("rwnda", -0.1)], ["rwanda", "india"])["word"] == "rwanda"
+    assert match_vocab([], ["bat"]) is None and match_vocab([("bat", 0)], []) is None
+    save_vocab(tmp_path / "v.txt", ["bat", "cat"])
+    assert load_vocab(tmp_path / "v.txt") == ["bat", "cat"]
+
+
+def test_beam_nbest_matches_best_and_is_sorted():
+    from src.utils.metrics import beam_search_decode, beam_search_nbest
+    rng = np.random.default_rng(0)
+    for _ in range(5):
+        lp = np.log(rng.dirichlet(np.ones(6), size=12))
+        nb = beam_search_nbest(lp, beam_width=8, n=5)
+        assert nb[0][0] == beam_search_decode(lp, beam_width=8)
+        assert len(nb) <= 5 and all(a[1] >= b[1] for a, b in zip(nb, nb[1:]))
+
+
+def test_segment_frames_finds_two_words_and_flushes():
+    from app.sign_session import segment_frames
+    cfg = dict(CFG["sign"])
+    seq = [(False, False)] * 10 + [(True, True)] * 40 + [(False, False)] * 30 \
+        + [(True, True)] * 30                                        # 2nd word runs to the end
+    fps = 30.0
+    frames = [body_frame(up, i * 0.7 if mv else 0.0) for i, (up, mv) in enumerate(seq)]
+    times = np.arange(len(seq)) / fps
+    kp = np.stack([f[0] for f in frames]); mask = np.stack([f[1] for f in frames])
+    segs = segment_frames(times, kp, mask, cfg)
+    assert [s["reason"] for s in segs] == ["hands_down", "end_of_video"]
+    assert segs[0]["i0"] <= 10 + cfg["start_frames"] and segs[1]["i1"] == len(seq)
+    padded = segment_frames(times, kp, mask, cfg, 0.3, 0.3)
+    assert padded[0]["i0"] < segs[0]["i0"] and padded[0]["i1"] > segs[0]["i1"] and padded[0]["t0"] >= 0
+
+
+def test_extract_parallel_same_frames_as_one_tracker(tmp_path):
+    """Black test video (no data needed): the parallel extractor returns the same frame
+    times as one tracker, and refuses a video longer than max_s."""
+    import cv2
+    from src.infer import VideoTooLong, extract_parallel, extract_timed
+    path = tmp_path / "black.mp4"
+    w = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (160, 120))
+    for _ in range(45):
+        w.write(np.zeros((120, 160, 3), np.uint8))
+    w.release()
+    a = extract_timed(str(path))
+    b = extract_parallel(str(path), workers=3)
+    assert len(a[0]) == 45 and np.allclose(a[0], b[0]) and (b[2] == 0).all()   # no hands found
+    part = extract_parallel(str(path), t_range=(0.5, 1.0), workers=2)
+    assert part[0].min() >= 0.5 and part[0].max() <= 1.0
+    with pytest.raises(VideoTooLong):
+        extract_parallel(str(path), workers=2, max_s=0.5)     # 1.5 s > 0.5 s + 0.5 s tolerance

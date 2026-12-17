@@ -1,0 +1,194 @@
+{
+ "meta": {
+  "tag": "idle_final",
+  "runs": 2,
+  "cpu_load_processes": 0,
+  "time": "2026-12-17 11:52:31",
+  "clips": [
+   "Azzs12Fapes_seg000",
+   "hVk5kRmbmiE_seg004",
+   "pjZl_1NeN4c_seg007"
+  ],
+  "note": "standard-split test clips played as a fake webcam (signers seen in training)"
+ },
+ "summary": {
+  "full_rate": {
+   "words": 6,
+   "results": 6,
+   "exact": 5,
+   "cer": 0.0217,
+   "frames_per_word_mean": 84.0,
+   "live_frames_per_word_mean": 38.0,
+   "latency_ms_median": 3434,
+   "fallbacks_to_live_frames": 0
+  },
+  "live_fps": {
+   "words": 6,
+   "results": 6,
+   "exact": 4,
+   "cer": 0.0435,
+   "frames_per_word_mean": 39.8,
+   "live_frames_per_word_mean": 39.8,
+   "latency_ms_median": 128,
+   "fallbacks_to_live_frames": 0
+  }
+ },
+ "rows": [
+  {
+   "uid": "Azzs12Fapes_seg000",
+   "mode": "live_fps",
+   "run": 0,
+   "reference": "raebareli",
+   "result_mode": "live_fps",
+   "predicted": "raebareli",
+   "cer": 0.0,
+   "frames_live": 40,
+   "frames_video": null,
+   "latency_ms": 127,
+   "overlay_stats": "20.9 fps overlay \u00b7 MediaPipe 29 ms \u00b7 dropped 13 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "Azzs12Fapes_seg000",
+   "mode": "live_fps",
+   "run": 1,
+   "reference": "raebareli",
+   "result_mode": "live_fps",
+   "predicted": "raebareli",
+   "cer": 0.0,
+   "frames_live": 40,
+   "frames_video": null,
+   "latency_ms": 129,
+   "overlay_stats": "20.0 fps overlay \u00b7 MediaPipe 30 ms \u00b7 dropped 15 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "Azzs12Fapes_seg000",
+   "mode": "full_rate",
+   "run": 0,
+   "reference": "raebareli",
+   "result_mode": "full_rate",
+   "predicted": "raebareli",
+   "cer": 0.0,
+   "frames_live": 38,
+   "frames_video": 83,
+   "latency_ms": 3455,
+   "overlay_stats": "13.1 fps overlay \u00b7 MediaPipe 64 ms \u00b7 dropped 86 \u00b7 recognition: full 30 fps"
+  },
+  {
+   "uid": "Azzs12Fapes_seg000",
+   "mode": "full_rate",
+   "run": 1,
+   "reference": "raebareli",
+   "result_mode": "full_rate",
+   "predicted": "raebarelit",
+   "cer": 0.1111,
+   "frames_live": 33,
+   "frames_video": 83,
+   "latency_ms": 3414,
+   "overlay_stats": "15.1 fps overlay \u00b7 MediaPipe 64 ms \u00b7 dropped 92 \u00b7 recognition: full 30 fps"
+  },
+  {
+   "uid": "hVk5kRmbmiE_seg004",
+   "mode": "live_fps",
+   "run": 0,
+   "reference": "antigua",
+   "result_mode": "live_fps",
+   "predicted": "antigua",
+   "cer": 0.0,
+   "frames_live": 56,
+   "frames_video": null,
+   "latency_ms": 183,
+   "overlay_stats": "20.4 fps overlay \u00b7 MediaPipe 27 ms \u00b7 dropped 20 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "hVk5kRmbmiE_seg004",
+   "mode": "live_fps",
+   "run": 1,
+   "reference": "antigua",
+   "result_mode": "live_fps",
+   "predicted": "antigua",
+   "cer": 0.0,
+   "frames_live": 55,
+   "frames_video": null,
+   "latency_ms": 175,
+   "overlay_stats": "19.9 fps overlay \u00b7 MediaPipe 27 ms \u00b7 dropped 21 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "hVk5kRmbmiE_seg004",
+   "mode": "full_rate",
+   "run": 0,
+   "reference": "antigua",
+   "result_mode": "full_rate",
+   "predicted": "antigua",
+   "cer": 0.0,
+   "frames_live": 54,
+   "frames_video": 115,
+   "latency_ms": 4806,
+   "overlay_stats": "16.3 fps overlay \u00b7 MediaPipe 68 ms \u00b7 dropped 119 \u00b7 recognition: full 30 fps"
+  },
+  {
+   "uid": "hVk5kRmbmiE_seg004",
+   "mode": "full_rate",
+   "run": 1,
+   "reference": "antigua",
+   "result_mode": "full_rate",
+   "predicted": "antigua",
+   "cer": 0.0,
+   "frames_live": 55,
+   "frames_video": 115,
+   "latency_ms": 4620,
+   "overlay_stats": "15.6 fps overlay \u00b7 MediaPipe 66 ms \u00b7 dropped 116 \u00b7 recognition: full 30 fps"
+  },
+  {
+   "uid": "pjZl_1NeN4c_seg007",
+   "mode": "live_fps",
+   "run": 0,
+   "reference": "pragyan",
+   "result_mode": "live_fps",
+   "predicted": "pragman",
+   "cer": 0.1429,
+   "frames_live": 24,
+   "frames_video": null,
+   "latency_ms": 77,
+   "overlay_stats": "20.1 fps overlay \u00b7 MediaPipe 29 ms \u00b7 dropped 10 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "pjZl_1NeN4c_seg007",
+   "mode": "live_fps",
+   "run": 1,
+   "reference": "pragyan",
+   "result_mode": "live_fps",
+   "predicted": "praguan",
+   "cer": 0.1429,
+   "frames_live": 24,
+   "frames_video": null,
+   "latency_ms": 78,
+   "overlay_stats": "20.2 fps overlay \u00b7 MediaPipe 29 ms \u00b7 dropped 8 \u00b7 recognition: overlay frames"
+  },
+  {
+   "uid": "pjZl_1NeN4c_seg007",
+   "mode": "full_rate",
+   "run": 0,
+   "reference": "pragyan",
+   "result_mode": "full_rate",
+   "predicted": "pragyan",
+   "cer": 0.0,
+   "frames_live": 24,
+   "frames_video": 54,
+   "latency_ms": 2661,
+   "overlay_stats": "16.3 fps overlay \u00b7 MediaPipe 77 ms \u00b7 dropped 64 \u00b7 recognition: full 30 fps"
+  },
+  {
+   "uid": "pjZl_1NeN4c_seg007",
+   "mode": "full_rate",
+   "run": 1,
+   "reference": "pragyan",
+   "result_mode": "full_rate",
+   "predicted": "pragyan",
+   "cer": 0.0,
+   "frames_live": 24,
+   "frames_video": 54,
+   "latency_ms": 2597,
+   "overlay_stats": "16.4 fps overlay \u00b7 MediaPipe 77 ms \u00b7 dropped 62 \u00b7 recognition: full 30 fps"
+  }
+ ]
+}

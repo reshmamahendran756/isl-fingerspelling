@@ -9,6 +9,31 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 ## [Unreleased]
 
 ### Added
+- **Full-frame-rate live recognition** (demo app): the browser records the camera at 30 fps
+  (MediaRecorder webm, rolling buffer of 2 recorders); when a word ends, that time range is
+  uploaded to `/api/recognize_segment` and MediaPipe runs on EVERY frame (same settings as
+  the training extraction), split over 3 threads with a 0.35 s warm-up per part. The low-fps
+  stream now only drives the overlay and start/stop (frames 480 px wide, `sign.overlay_width`).
+  Deadline `sign.full_rate_timeout_s` (10 s) and any error fall back to the old low-fps path;
+  the overlay MediaPipe pauses while a word is processed. Settings toggle to switch it off.
+  Results: CPU free 5/6 vs 4/6 words exact, CPU loaded 4/6 vs 2/6; delay 3.4 s vs 0.13 s (free)
+  (`results/demo_tests/live_modes_*.md`, `live_before_old_code.json`; docs/RESULTS.md 4b).
+- Padding around a live word: `sign.pad_before_s: 0.0`, `sign.pad_after_s: 0.3` (0.3 s before
+  added a false first letter, "epragyan" 2/2; 0 s after cut the last letter under load).
+- **Vocabulary mode** (`app/vocab.py`, flag `features.vocab_mode`, off until switched on in
+  settings): closest word of `configs/demo_vocab.txt` (editable in settings) to the beam
+  search's 10 best guesses by edit distance; raw prediction shown next to it, labelled
+  "Vocabulary mode". `src/utils/metrics.beam_search_nbest`; `Recognizer` returns `candidates`.
+- **Upload video** (flag `features.upload_video`): mp4/webm/mov ≤ 60 s / 200 MB, every frame
+  through MediaPipe, cut into words with the live state machine (`segment_frames`,
+  `SignSession.flush`), progress bar, video with keypoint overlay, "Signer (video)" chat
+  entries spoken aloud, .txt download, errors for wrong format / no hands / too long.
+- `src/infer.py`: `extract_timed` (every frame with timestamps, optional time range) and
+  `extract_parallel` (several MediaPipe threads).
+- `tools/compare_live_modes.py`: before/after measurement in Chromium (optional CPU load).
+- Tests: e2e live recognition in both modes, upload of 3 test clips, upload errors, vocabulary
+  mode (14 e2e tests); unit tests for vocabulary, n-best beam search, word cutting, parallel
+  extraction. `DEMO_CONFIG` / `DEMO_KEEP_SEGMENTS` environment variables for experiments.
 - GitHub-ready repo files: new `README.md` (badges, problem, architecture diagram, real
   results, quick start, roadmap, limitations, citations), `LICENSE` (MIT, code only),
   `DATA_LICENSE.md` (ISL-FS and everything derived from it: CC BY-NC 4.0),
@@ -31,6 +56,9 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 - CLAUDE.md: "Documentation sync rule".
 
 ### Changed
+- `beam_search_decode` is now a wrapper around `beam_search_nbest` (same results; tests unchanged).
+- Demo result messages carry `mode` (full_rate / live_fps / live_fps_fallback) and the number
+  of frames used; the status line shows which path recognises.
 - `requirements.txt` pinned to the versions installed and tested (Python 3.11.16).
 - `.gitignore` extended (face folders, videos/audio, weights, caches, secrets, editor
   files). In `results/runs/` only `metrics.json` and `run_info.json` are tracked (shared

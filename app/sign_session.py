@@ -9,6 +9,9 @@ mask (54,)). It decides when a fingerspelled word starts and ends:
     Recordings shorter than min_s are dropped.
 
 Image coordinates: y grows DOWNWARDS, so "above" means a smaller y.
+
+segment_frames() runs the same state machine over a whole video (uploaded videos), so a
+video with several fingerspelled words is cut exactly like live signing.
 """
 from collections import deque
 
@@ -71,6 +74,14 @@ class SignSession:
             self.reset()
             return None
         return self._finish("manual")
+
+    def flush(self):
+        """End of input (end of an uploaded video): finish a running recording.
+        Returns the recording dict like update(), or None if nothing was being recorded."""
+        if self.state != RECORDING or not self.frames:
+            self.reset()
+            return None
+        return self._finish("end_of_video")
 
     def _wrists(self, kp, mask):
         """Wrist + 5 fingertip positions (in shoulder widths) of each detected hand, as
@@ -145,3 +156,31 @@ class SignSession:
                 "kp": np.stack([f[1] for f in frames]),
                 "mask": np.stack([f[2] for f in frames]),
                 "duration": duration, "reason": reason}
+
+
+def segment_frames(times: np.ndarray, kp: np.ndarray, mask: np.ndarray, cfg: dict,
+                   pad_before: float = 0.0, pad_after: float = 0.0) -> list[dict]:
+    """Cut a whole video into fingerspelled words with the live hands-up / hands-down logic.
+
+    times (T,) seconds, kp (T,54,3), mask (T,54): MediaPipe on every frame.
+    Returns [{"i0", "i1", "t0", "t1", "reason"}, ...]: frame index range [i0, i1) of each
+    word, widened by pad_before / pad_after seconds (like the live full-rate cut).
+    Recordings shorter than cfg["min_s"] are dropped (same as live).
+    """
+    session = SignSession(dict(cfg))
+    found = []
+    for t, k, m in zip(times, kp, mask):
+        rec = session.update(float(t), k, m)
+        if rec is not None and not rec.get("ignored"):
+            found.append(rec)
+    rec = session.flush()
+    if rec is not None and not rec.get("ignored"):
+        found.append(rec)
+    out = []
+    for rec in found:
+        t0, t1 = float(rec["times"][0]) - pad_before, float(rec["times"][-1]) + pad_after
+        i0 = int(np.searchsorted(times, t0, side="left"))
+        i1 = int(np.searchsorted(times, t1, side="right"))
+        out.append({"i0": i0, "i1": i1, "t0": float(times[i0]), "t1": float(times[i1 - 1]),
+                    "reason": rec["reason"]})
+    return out

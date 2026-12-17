@@ -57,14 +57,55 @@ HandReader-KP 1-epoch pipeline check (not a result): it trains and tests end to 
 |---|---|---|
 | 10 random test videos, MediaPipe run on the video file | beam CER 0.0364, greedy 0.0273, 7/10 exact | `results/demo_infer/final/summary.json` |
 | Frame-rate effect (20 test clips) | beam CER 0.079 @ 30 fps, 0.083 @ 20 fps, 0.096 @ 10 fps | `results/demo_live_sim/final/summary.json` |
-| Browser end-to-end, fake webcam = test video (3 clips) | raebareli ✓, antigua → "antiggua", pragyan → "pragan" | `results/demo_tests/e2e_results.json` |
-| Sign → text delay after the hands drop | 84-196 ms (plus the 0.8 s wait that detects the drop) | same |
+| Browser end-to-end, fake webcam = test video (3 clips, full-frame-rate path, 2026-12-17) | raebareli ✓, antigua ✓, pragyan ✓ (old low-fps path in the same run: raebareli ✓, "antiggua", "pragran") | `results/demo_tests/e2e_results.json` |
+| Sign → text delay after the word ends | old low-fps path 0.09-0.22 s; full-frame-rate path 2.9-5.0 s (CPU free; see 4b) | same |
 | Speech → final caption delay (Whisper base) | 3.4 s in the offline run (1.9 s in an earlier normal run, `MORNING.md`) | same |
 | Repeatability: one clip looped 5 min as the webcam, CPU free | 48/48 exactly right | `results/demo_tests/soak_final_sign_only.json` |
 | Whisper **small** instead of base | 14.8 s caption delay → base kept | `OVERNIGHT_LOG.md` |
 
 These clips come from the `standard` test set (signers seen in training). Accuracy on
 **new, live signers is not evaluated yet**.
+
+## 4b. Full-frame-rate live recognition (2026-12-17)
+**Why:** live, the server only processes the newest webcam frame, so a busy laptop sees few
+frames per word (the user saw "6.0 fps processed, MediaPipe 158 ms"): short words then get
+~6 frames, while the model was trained on 30 fps video. **Now** the browser records the camera
+at 30 fps (MediaRecorder) and, when a word ends, uploads that part; MediaPipe runs on every
+frame (3 threads), like the training data. Details: [ARCHITECTURE.md](ARCHITECTURE.md#7-the-demo-app-app-settings-in-configsdemoyaml).
+
+Same 3 standard-split test clips played as a fake webcam, 2 runs each, final settings
+(padding 0 s before / 0.3 s after, 10 s deadline). "Loaded" = 12 busy processes on the 12-thread
+laptop (an extreme case). Written by `python -m tools.compare_live_modes`.
+
+| CPU | Path | Exact words | CER | Frames per word | Median delay after the word | Fell back (timeout) | Source |
+|---|---|---|---|---|---|---|---|
+| free | old: low-fps overlay frames | 4/6 | 0.0435 | 39.8 | 0.13 s | – | `results/demo_tests/live_modes_idle_final.md` |
+| free | **full frame rate** | **5/6** | **0.0217** | **84.0** | 3.4 s | 0/6 | same |
+| loaded | old: low-fps overlay frames | 2/6 | 0.1739 | 14.2 | 0.65 s | – | `results/demo_tests/live_modes_loaded_final.md` |
+| loaded | **full frame rate** | **4/6** | **0.1087** | 54.0 | 11.5 s | 3/6 | same |
+
+- Under load, every full-rate word that finished in time was exactly right (3/3); the 3 that
+  hit the 10 s deadline fell back to the low-fps result (same quality as the old path).
+- The **old code** itself (before this change, overlay frames 640 px wide), same clips:
+  33-66 frames per word with the CPU free, 12-23 under load, where it gave "puglan", "pagla",
+  "raebarli" (`results/demo_tests/live_before_old_code.json`).
+- **Padding** (seconds of video added around the detected word), CPU free: 0.3 s before +
+  0.3 s after gave "epragyan" in 2/2 runs (4/6 exact, `live_modes_idle_pad03_both.md`); 0 s
+  before + 0.3 s after: 5/6 (above). Under load, 0 s after cut the last letter ("antigu",
+  "pragya"; `live_modes_loaded_pad0.md`). Hence the default 0 s before / 0.3 s after.
+  (`live_modes_loaded_pad0.md` and `live_modes_loaded_pre0_post03.md` were measured before
+  the 10 s deadline existed, so their delays are longer and some words timed out in the test.)
+- Splitting the word over 3 MediaPipe threads: ~2.5× faster. Without a warm-up overlap 1 of 4
+  clips changed ("rwanda" → "rwamda"); with 0.35 s warm-up per part, 4/4 matched one tracker.
+
+### Uploaded videos (same pipeline, every frame)
+| Clips | Result | Time (upload + processing, CPU free) | Source |
+|---|---|---|---|
+| 3 standard-split test clips (mp4) | raebareli ✓, antigua ✓, pragyan ✓ (1 word each) | 6.4-10.4 s | `results/demo_tests/e2e_results.json` (`upload_videos`) |
+| Error cases | .txt → "wrong file type"; black video → "no hands"; 61 s video → "too long" | – | same (`upload_errors`) |
+
+**Vocabulary mode** results are not accuracy: with a short list the answer is always a
+list word. It is a demo aid, labelled "Vocabulary mode" in the app.
 
 ## 5. Speed
 | Measure | Value | Source |

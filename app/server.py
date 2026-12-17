@@ -4,8 +4,14 @@ Start (from the repo root):   bash scripts/run_demo.sh      (or: python -m app.s
 Open in Chrome:               http://localhost:8000          (backup page: /clips)
 
 Pieces:
-  /ws/sign     webcam JPEG frames -> MediaPipe Holistic (worker thread, latest frame only)
-               -> SignSession state machine -> Recognizer (our trained model) -> text
+  /ws/sign     small webcam JPEG frames (~480x360) -> MediaPipe Holistic (worker thread,
+               latest frame only) -> keypoint overlay + SignSession state machine (start/stop).
+               full_rate (default): the end of a word is sent to the browser as a time range;
+               the browser uploads that part of its 30 fps recording to
+  /api/recognize_segment   -> MediaPipe on EVERY frame -> Recognizer -> text
+               (full_rate off, or as a fallback: the low-fps keypoints are recognised directly)
+  /api/upload_video, /api/upload/<job>...   uploaded video -> every frame -> words -> text
+  /api/vocab   vocabulary-mode word list (configs/demo_vocab.txt)
   /ws/speech   16 kHz mic audio -> VAD -> Whisper -> partial / final captions
   /api/clips, /api/clip/<uid>.webm, /api/recognize_clip/<uid>   backup page (test videos)
   /api/tts     spoken audio from the backend (pyttsx3) if the browser has no voice
@@ -16,10 +22,12 @@ Everything runs offline on the CPU: models are loaded from models/ only.
 import asyncio
 import json
 import logging
+import os
 import struct
 import subprocess
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,25 +36,31 @@ import cv2
 import numpy as np
 import pandas as pd
 import yaml
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.sign_session import RECORDING, SignSession
+from app.sign_session import RECORDING, SignSession, segment_frames
 from app.speech import SR, PhraseSegmenter, Transcriber, make_vad
+from app.vocab import load_vocab, match_vocab, parse_vocab, save_vocab
 from src.data.text import clean_text
-from src.infer import HolisticTracker, Recognizer, resample_to_fps
+from src.infer import (HolisticTracker, Recognizer, VideoTooLong, extract_parallel, resample_to_fps,
+                       video_info)
 
 ROOT = Path(__file__).resolve().parent.parent          # repo root (relative paths below)
 STATIC = ROOT / "app" / "static"
 CLIP_CACHE = ROOT / "data" / "cache" / "clips_webm"   # converted test videos (not committed)
 TTS_CACHE = ROOT / "data" / "cache" / "tts"
+SEGMENT_DIR = ROOT / "data" / "cache" / "segments"   # full-rate webcam clips (deleted after use)
+UPLOAD_DIR = ROOT / "data" / "cache" / "uploads"     # uploaded videos (local only, never in git)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("demo")
 
 
-def load_demo_config(path: Path = ROOT / "configs" / "demo.yaml") -> dict:
+def load_demo_config(path: Path | None = None) -> dict:
+    """configs/demo.yaml, or the file in the DEMO_CONFIG environment variable (experiments)."""
+    path = path or Path(os.environ.get("DEMO_CONFIG", ROOT / "configs" / "demo.yaml"))
     return yaml.safe_load(open(path))
 
 
@@ -64,8 +78,13 @@ class Models:
     whisper_pool = ThreadPoolExecutor(1, thread_name_prefix="whisper")
     rec_pool = ThreadPoolExecutor(1, thread_name_prefix="recognise")
     clip_pool = ThreadPoolExecutor(1, thread_name_prefix="clips")
+    seg_pool = ThreadPoolExecutor(1, thread_name_prefix="fullrate")    # one word at a time
+    upload_pool = ThreadPoolExecutor(1, thread_name_prefix="upload")
     clip_results: dict = {}
-    recording: set = set()          # sign connections that are recording right now
+    recording: set = set()          # sign connections recording (or recognising) right now
+    fullrate_busy = 0               # full-rate words being processed (overlay MediaPipe pauses)
+    jobs: dict = {}                 # uploaded-video jobs: id -> state, progress, results
+    vocab: list = []
 
 
 def load_models():
@@ -73,6 +92,7 @@ def load_models():
     Models.recognizer = Recognizer(str(ROOT / mc["checkpoint"]), str(ROOT / mc["config"]),
                                    beam_width=mc["beam_width"], threads=mc["threads"])
     log.info("sign model loaded: %s (epoch %s)", mc["checkpoint"], Models.recognizer.ckpt_epoch)
+    Models.vocab = load_vocab(ROOT / CFG["vocab"]["file"])
     sc = dict(CFG["speech"])
     sc["model_dir"] = str(ROOT / sc["model_dir"])
     Models.vad_name = make_vad(sc).name
@@ -96,6 +116,60 @@ app = FastAPI(title="Two-way ISL Conversation", lifespan=lifespan)
 def recognize_safe(kp, mask, w, h) -> dict:
     with Models.rec_lock:
         return Models.recognizer.recognize(kp, mask, w, h)
+
+
+def hand_fraction(mask: np.ndarray) -> float:
+    """Share of frames with at least one hand."""
+    return float(np.mean((mask[:, 0] == 1) | (mask[:, 21] == 1))) if len(mask) else 0.0
+
+
+def finish_result(res: dict, hand_frac: float, vocab_on: bool) -> dict:
+    """Common end of every recognition path (live, full-rate, upload).
+    With (almost) no hands the model still outputs something (e.g. "a"), which must not be
+    shown as a word. In vocabulary mode the closest list word is added as res["vocab"]
+    (the raw prediction stays in res["text"])."""
+    no_hands = hand_frac < CFG["sign"]["min_hand_frac"]
+    empty = no_hands or not res["text"] or res["confidence"] < CFG["sign"]["min_conf"]
+    msg = ("No hands seen – please sign again slowly" if no_hands
+           else "Please sign again slowly" if empty else "")
+    out = {**res, "empty": empty, "hand_frac": round(hand_frac, 2), "message": msg}
+    if vocab_on and not empty:
+        out["vocab"] = match_vocab(res.get("candidates", []), Models.vocab)
+    return out
+
+
+def mp_workers() -> int:
+    """MediaPipe threads for full-rate / upload processing (config, at most half the CPUs)."""
+    return max(1, min(int(CFG["sign"].get("mediapipe_workers", 3)), (os.cpu_count() or 2) // 2))
+
+
+class FullRateTimeout(Exception):
+    """Full-rate processing did not finish within sign.full_rate_timeout_s."""
+
+
+def recognize_video_part(path: Path, t0: float, t1: float) -> tuple[dict, float]:
+    """Full-frame-rate path: MediaPipe on EVERY frame of [t0, t1] (seconds in the file),
+    resampled to the training frame rate, then the model. Same pipeline as the training data.
+    Returns (recognition result, share of frames with a hand).
+    Raises FullRateTimeout after sign.full_rate_timeout_s (the browser then falls back)."""
+    t_start = time.time()
+    deadline = t_start + float(CFG["sign"].get("full_rate_timeout_s", 10))
+
+    def check_deadline():                     # called after every MediaPipe frame
+        if time.time() > deadline:
+            raise FullRateTimeout()
+
+    times, kp, mask, w, h = extract_parallel(str(path), t_range=(t0, t1), workers=mp_workers(),
+                                             on_frame=check_deadline)
+    t_mp = time.time() - t_start
+    if len(times) < 2:
+        raise ValueError(f"only {len(times)} frames in the recorded part")
+    kp30, m30 = resample_to_fps(times, kp, mask, CFG["sign"]["fps"])
+    res = recognize_safe(kp30, m30, w, h)
+    span = float(times[-1] - times[0])
+    res.update({"frames_video": int(len(times)), "video_fps": round((len(times) - 1) / span, 1) if span else 0,
+                "mediapipe_s": round(t_mp, 2), "size": [w, h]})
+    return res, hand_fraction(mask)
 
 
 # ------------------------------------------------------------------ pages + small APIs
@@ -125,7 +199,24 @@ def health():
 def client_config():
     """What the browser needs: feature flags and a few thresholds."""
     return {"features": CFG.get("features", {}), "sign": CFG["sign"],
-            "speech": {k: CFG["speech"][k] for k in ("partial_every_s", "end_silence_s")}}
+            "speech": {k: CFG["speech"][k] for k in ("partial_every_s", "end_silence_s")},
+            "upload": CFG["upload"]}
+
+
+@app.get("/api/vocab")
+def get_vocab():
+    return {"words": Models.vocab}
+
+
+@app.post("/api/vocab")
+async def set_vocab(payload: dict):
+    """Save the vocabulary-mode word list (settings panel) to configs/demo_vocab.txt."""
+    words = parse_vocab(str(payload.get("text", ""))[:20000])
+    if not words:
+        raise HTTPException(400, "the list is empty (one word per line, letters a-z)")
+    save_vocab(ROOT / CFG["vocab"]["file"], words)
+    Models.vocab = words
+    return {"words": words}
 
 
 def _test_split():
@@ -295,6 +386,8 @@ async def ws_sign(ws: WebSocket):
     new_frame = asyncio.Event()
     send_lock = asyncio.Lock()
     stats = {"t_last": None, "fps": 0.0, "size": (640, 480), "detect": []}
+    opts = {"full_rate": bool(CFG["sign"].get("full_rate", True)), "vocab": False}
+    segments = {}                      # full-rate segments waiting for the browser's upload
 
     async def send(msg: dict):
         async with send_lock:
@@ -309,20 +402,14 @@ async def ws_sign(ws: WebSocket):
         kp, mask = tracker.process(img)
         return t_ms / 1000.0, kp, mask, img.shape[1], img.shape[0], (time.time() - t0) * 1000
 
-    async def run_recognition(rec: dict, t_end_wall: float):
+    async def run_recognition(rec: dict, t_end_wall: float, mode: str = "live_fps", seg_id: str | None = None):
+        """Old path (full_rate off, or fallback): recognise the low-fps overlay keypoints."""
         try:
             kp30, m30 = resample_to_fps(rec["times"], rec["kp"], rec["mask"], CFG["sign"]["fps"])
             w, h = stats["size"]
-            # share of frames with at least one hand: with (almost) no hands the model
-            # still outputs something (e.g. "a"), which must not be shown as a word
-            hand_frac = float(np.mean((rec["mask"][:, 0] == 1) | (rec["mask"][:, 21] == 1)))
             res = await loop.run_in_executor(Models.rec_pool, recognize_safe, kp30, m30, w, h)
-            no_hands = hand_frac < CFG["sign"]["min_hand_frac"]
-            empty = no_hands or not res["text"] or res["confidence"] < CFG["sign"]["min_conf"]
-            msg = ("No hands seen – please sign again slowly" if no_hands
-                   else "Please sign again slowly" if empty else "")
-            await send({"type": "result", **res, "empty": empty, "hand_frac": round(hand_frac, 2),
-                        "message": msg,
+            out = finish_result(res, hand_fraction(rec["mask"]), opts["vocab"])
+            await send({"type": "result", **out, "mode": mode, "frames_live": len(rec["times"]), "id": seg_id,
                         "duration": round(rec["duration"], 2), "reason": rec["reason"],
                         "latency_ms": round((time.time() - t_end_wall) * 1000)})
             log.info("sign result: %r conf %.3f (%s, %.1fs)", res["text"], res["confidence"],
@@ -348,6 +435,10 @@ async def ws_sign(ws: WebSocket):
                     if cmd.get("type") == "reset":
                         session.reset()
                     elif cmd.get("type") == "config":          # B6 settings panel
+                        if "full_rate" in cmd:                 # browser without MediaRecorder: off
+                            opts["full_rate"] = bool(cmd["full_rate"])
+                        if "vocab" in cmd:
+                            opts["vocab"] = bool(cmd["vocab"])
                         for k, v in cmd.get("sign", {}).items():
                             if k in SIGN_LIMITS:
                                 lo, hi = SIGN_LIMITS[k]
@@ -358,6 +449,11 @@ async def ws_sign(ws: WebSocket):
                         session.manual_start()
                     elif cmd.get("type") == "rec_stop":
                         slot["manual_stop"] = True             # handled by the worker
+                    elif cmd.get("type") == "fallback":        # full-rate upload failed:
+                        rec = segments.pop(cmd.get("id"), None)  # use the low-fps keypoints
+                        if rec is not None:
+                            asyncio.create_task(run_recognition(rec, time.time(), "live_fps_fallback",
+                                                                cmd.get("id")))
         finally:
             slot["closed"] = True
             new_frame.set()
@@ -370,6 +466,9 @@ async def ws_sign(ws: WebSocket):
                 return
             data, slot["data"] = slot["data"], None
             if data is None:
+                continue
+            if Models.fullrate_busy:              # a word is being processed at full frame rate:
+                slot["dropped"] += 1              # leave the CPU to it (overlay pauses briefly)
                 continue
             try:
                 t, kp, mask, w, h, proc_ms = await loop.run_in_executor(pool, process, data)
@@ -401,6 +500,19 @@ async def ws_sign(ws: WebSocket):
             if rec is not None:
                 if rec.get("ignored"):
                     await send({"type": "ignored", "duration": round(rec["duration"], 2)})
+                elif opts["full_rate"]:
+                    # the browser cuts [t0 - pad, t1 + pad] from its 30 fps recording and
+                    # uploads it to /api/recognize_segment (times = the browser's clock)
+                    seg_id = uuid.uuid4().hex[:8]
+                    segments[seg_id] = rec
+                    while len(segments) > 5:
+                        segments.pop(next(iter(segments)))
+                    await send({"type": "segment", "id": seg_id, "t0": float(rec["times"][0]),
+                                "t1": float(rec["times"][-1]), "pad_before": CFG["sign"]["pad_before_s"],
+                                "pad_after": CFG["sign"]["pad_after_s"],
+                                "frames_live": len(rec["times"]), "duration": round(rec["duration"], 2),
+                                "reason": rec["reason"]})
+                    await send({"type": "status", "state": "recognising"})
                 else:
                     await send({"type": "status", "state": "recognising"})
                     asyncio.create_task(run_recognition(rec, time.time()))
@@ -416,6 +528,192 @@ async def ws_sign(ws: WebSocket):
         pool.submit(tracker.close)
         pool.shutdown(wait=False)
         log.info("sign socket closed (received %d, dropped %d)", slot["received"], slot["dropped"])
+
+
+# ------------------------------------------------------------------ full-rate segments
+MAX_SEGMENT_MB = 60
+
+
+@app.post("/api/recognize_segment")
+async def recognize_segment(request: Request, t0: float, t1: float, vocab: int = 0,
+                            frames_live: int = 0, duration: float = 0.0, reason: str = ""):
+    """Body: the browser's 30 fps webm recording (from the recorder's start). t0, t1:
+    the word's time range in that recording (seconds, padding already added).
+    MediaPipe runs on EVERY frame of [t0, t1], then the model (see recognize_video_part)."""
+    body = await request.body()
+    if not body or len(body) > MAX_SEGMENT_MB * 2**20:
+        raise HTTPException(413 if body else 400, "recording missing or too large")
+    if not (0 <= t0 < t1 <= t0 + 30):
+        raise HTTPException(400, "bad time range")
+    SEGMENT_DIR.mkdir(parents=True, exist_ok=True)
+    path = SEGMENT_DIR / f"{uuid.uuid4().hex}.webm"
+    path.write_bytes(body)
+    key = "seg-" + path.stem
+    Models.recording.add(key)                 # Whisper partials pause meanwhile (CPU)
+    Models.fullrate_busy += 1                 # ... and the overlay MediaPipe too
+    t_start = time.time()
+    try:
+        res, hand_frac = await asyncio.get_running_loop().run_in_executor(
+            Models.seg_pool, recognize_video_part, path, t0, t1)
+    except FullRateTimeout:
+        log.warning("full-rate recognition took more than %s s: browser falls back to live frames",
+                    CFG["sign"].get("full_rate_timeout_s", 10))
+        return JSONResponse({"error": "timeout"}, status_code=504)
+    except Exception as e:                    # noqa: BLE001 - the browser falls back
+        log.exception("full-rate recognition failed")
+        return JSONResponse({"error": f"full-rate recognition failed: {e}"}, status_code=500)
+    finally:
+        Models.recording.discard(key)
+        Models.fullrate_busy -= 1
+        if os.environ.get("DEMO_KEEP_SEGMENTS") == "1":      # debugging: keep the clip + its range
+            path.with_suffix(".json").write_text(json.dumps({"t0": t0, "t1": t1, "pad_before": CFG["sign"]["pad_before_s"],
+                                                           "pad_after": CFG["sign"]["pad_after_s"]}))
+        else:
+            path.unlink(missing_ok=True)
+    out = finish_result(res, hand_frac, bool(vocab))
+    out.update({"type": "result", "mode": "full_rate", "frames_live": frames_live,
+                "duration": round(duration, 2), "reason": reason,
+                "server_s": round(time.time() - t_start, 2)})
+    log.info("full-rate result: %r conf %.3f (%d video frames vs %d live; range %.2f-%.2f s of a "
+             "%.0f kB file; MediaPipe %.2f s, total %.2f s)", out["text"], out["confidence"],
+             out["frames_video"], frames_live, t0, t1, len(body) / 1024, out["mediapipe_s"], out["server_s"])
+    return out
+
+
+# ------------------------------------------------------------------ uploaded videos
+def _overlay_frames(times, kp, mask) -> list:
+    """Per-frame overlay points for the uploaded-video player: [t, l, r, pose]."""
+    out = []
+    for t, k, m in zip(times, kp, mask):
+        o = _overlay(k, m)
+        out.append([round(float(t), 3), o["l"], o["r"], o["pose"]])
+    return out
+
+
+def process_upload(job_id: str, path: Path, vocab_on: bool):
+    """Background job: every frame through MediaPipe -> cut into words with the live
+    hands-up / hands-down logic -> recognise each word. Progress in Models.jobs[job_id]."""
+    job = Models.jobs[job_id]
+    sc = CFG["sign"]
+
+    fps, n = video_info(str(path))
+    job["frames_total"] = n
+    lock = threading.Lock()
+
+    def on_frame():                            # called by every MediaPipe thread
+        with lock:
+            job["frames_done"] += 1
+            job["progress"] = round(min(job["frames_done"] / n, 1.0), 3) if n else None
+
+    job["state"] = "processing"
+    Models.recording.add("upload-" + job_id)
+    try:
+        times, kp, mask, w, h = extract_parallel(str(path), workers=mp_workers(),
+                                                 max_s=CFG["upload"]["max_s"], on_frame=on_frame)
+        job["state"] = "recognising"
+        job["overlay"] = _overlay_frames(times, kp, mask)
+        job["size"], job["duration_s"] = [w, h], round(float(times[-1]), 2) if len(times) else 0
+        if hand_fraction(mask) == 0:
+            raise LookupError("no hands")
+        segs = segment_frames(times, kp, mask, sc, sc["pad_before_s"], sc["pad_after_s"])
+        whole = not segs
+        if whole:                              # hands never raised above the elbows:
+            segs = [{"i0": 0, "i1": len(times), "t0": float(times[0]),     # use the whole video
+                     "t1": float(times[-1]), "reason": "whole_video"}]
+        results = []
+        for sg in segs:
+            sl = slice(sg["i0"], sg["i1"])
+            kp30, m30 = resample_to_fps(times[sl], kp[sl], mask[sl], sc["fps"])
+            res = finish_result(recognize_safe(kp30, m30, w, h), hand_fraction(mask[sl]), vocab_on)
+            res.update({"start_s": round(sg["t0"], 2), "end_s": round(sg["t1"], 2),
+                        "reason": sg["reason"], "frames_video": sg["i1"] - sg["i0"]})
+            results.append(res)
+        if all(r["empty"] for r in results) and (whole or hand_fraction(mask) < sc["min_hand_frac"]):
+            raise LookupError("no hands")
+        job.update({"results": results, "state": "done", "progress": 1.0})
+        log.info("upload %s: %d words: %s", job_id, len(results), [r["text"] for r in results])
+    except VideoTooLong:
+        job.update({"state": "error", "error": "too_long",
+                    "message": f"The video is too long: the limit is {CFG['upload']['max_s']} seconds."})
+    except LookupError:
+        job.update({"state": "error", "error": "no_hands",
+                    "message": "No fingerspelling hands were found in this video. Show both hands, "
+                               "upper body visible, good light."})
+    except IOError as e:
+        job.update({"state": "error", "error": "wrong_format",
+                    "message": f"This file could not be read as a video ({e}). Use mp4, webm or mov."})
+    except Exception as e:                     # noqa: BLE001
+        log.exception("upload processing failed")
+        job.update({"state": "error", "error": "failed", "message": f"Processing failed: {e}"})
+    finally:
+        Models.recording.discard("upload-" + job_id)
+
+
+def _job(job_id: str) -> dict:
+    job = Models.jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "unknown upload")
+    return job
+
+
+@app.post("/api/upload_video")
+async def upload_video(file: UploadFile, vocab: int = 0):
+    """Save the uploaded video (data/cache/uploads/, local only) and start processing it."""
+    uc = CFG["upload"]
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in uc["formats"]:
+        return JSONResponse({"error": "wrong_format", "message":
+                             f"Wrong file type '{ext or '?'}': use {', '.join(uc['formats'])}."},
+                            status_code=415)
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    job_id = uuid.uuid4().hex[:12]
+    path = UPLOAD_DIR / f"{job_id}{ext}"
+    size = 0
+    with open(path, "wb") as f:
+        while chunk := await file.read(1 << 20):
+            size += len(chunk)
+            if size > uc["max_mb"] * 2**20:
+                f.close()
+                path.unlink(missing_ok=True)
+                return JSONResponse({"error": "too_large", "message":
+                                     f"The file is larger than {uc['max_mb']} MB."}, status_code=413)
+            f.write(chunk)
+    # keep only the 10 newest uploads (videos with faces should not pile up)
+    for old in list(Models.jobs)[:-9]:
+        Path(Models.jobs.pop(old)["path"]).unlink(missing_ok=True)
+        (UPLOAD_DIR / f"{old}.webm").unlink(missing_ok=True)
+    Models.jobs[job_id] = {"id": job_id, "path": str(path), "name": file.filename, "state": "queued",
+                           "progress": 0.0, "frames_done": 0, "frames_total": 0, "results": []}
+    Models.upload_pool.submit(process_upload, job_id, path, bool(vocab))
+    return {"job": job_id}
+
+
+@app.get("/api/upload/{job_id}")
+def upload_status(job_id: str):
+    job = _job(job_id)
+    return {k: v for k, v in job.items() if k not in ("path", "overlay")}
+
+
+@app.get("/api/upload/{job_id}/overlay")
+def upload_overlay(job_id: str):
+    return {"frames": _job(job_id).get("overlay", []), "size": _job(job_id).get("size")}
+
+
+@app.get("/api/upload/{job_id}/video")
+def upload_video_file(job_id: str):
+    path = Path(_job(job_id)["path"])
+    media = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}[path.suffix]
+    return FileResponse(path, media_type=media)
+
+
+@app.get("/api/upload/{job_id}/video.webm")
+def upload_video_webm(job_id: str):
+    """Chrome cannot play every mp4/mov (e.g. MPEG-4 Part 2): a re-encoded WebM copy."""
+    src = Path(_job(job_id)["path"])
+    dst = UPLOAD_DIR / f"{job_id}.webm"
+    if not dst.exists():
+        convert_to_webm(src, dst)
+    return FileResponse(dst, media_type="video/webm")
 
 
 # ------------------------------------------------------------------ speech WebSocket
@@ -512,6 +810,5 @@ def git_commit() -> str:
 if __name__ == "__main__":
     import uvicorn
     log.info("starting demo server, git %s", git_commit())
-    import os
     port = int(os.environ.get("DEMO_PORT", CFG["server"]["port"]))   # tests use another port
     uvicorn.run(app, host=CFG["server"]["host"], port=port, log_level="info")

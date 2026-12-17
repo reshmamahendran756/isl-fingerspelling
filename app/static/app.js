@@ -5,6 +5,9 @@ const state = {
   features: {}, signCfg: {}, camOn: false, micOn: false, speaking: false,
   transcript: [],                    // {who, text, time} for the .txt download
   results: [], finals: [],           // also read by the end-to-end tests
+  segments: [],                      // full-rate segments sent by the server (tests)
+  uploads: [],                       // uploaded-video results (tests)
+  uploadCfg: { max_s: 60, max_mb: 200, formats: [".mp4", ".webm", ".mov"] },
 };
 window.demoState = state;
 
@@ -15,7 +18,7 @@ function addMessage(who, text, extra = {}) {
   const div = document.createElement("div");
   div.className = "msg " + who;
   const icon = who === "signer" ? "✋" : who === "speaker" ? "🎤" : "";
-  const label = who === "signer" ? "Signer" : who === "speaker" ? "Speaker" : "";
+  const label = extra.label || (who === "signer" ? "Signer" : who === "speaker" ? "Speaker" : "");
   if (who !== "system") {
     const w = document.createElement("div");
     w.className = "who";
@@ -27,13 +30,17 @@ function addMessage(who, text, extra = {}) {
   if (extra.letters && extra.letters.length && state.features.letter_reveal) revealLetters(body, extra.letters);
   else body.textContent = text;
   div.appendChild(body);
+  if (extra.tag) {                   // e.g. "Vocabulary mode" (honest label next to the word)
+    const t = document.createElement("span");
+    t.className = "vocab-tag"; t.textContent = extra.tag; body.appendChild(t);
+  }
   if (extra.meta) {
     const m = document.createElement("div");
     m.className = "meta"; m.textContent = extra.meta; div.appendChild(m);
   }
   $("chat").appendChild(div);
   $("chat").scrollTop = $("chat").scrollHeight;
-  if (who !== "system") state.transcript.push({ who: label, text, time, div });
+  if (who !== "system") state.transcript.push({ who: label, text: extra.transcript || text, time, div });
   return div;
 }
 
@@ -90,6 +97,20 @@ function badgeFromState(s, recS) {
   else setBadge("idle", "Show your hands");
 }
 
+// ------------------------------------------------------------------ results (live, full-rate, video)
+// In vocabulary mode the closest list word is shown and spoken, with the raw model output
+// next to it and an explicit "Vocabulary mode" label (it is not the model's own spelling).
+function resultText(m) { return m.vocab && m.vocab.word ? m.vocab.word : m.text; }
+function addResultMessage(m, label, extraMeta) {
+  const conf = `confidence ${Math.round(m.confidence * 100)}%`;
+  if (m.vocab && m.vocab.word) {
+    return addMessage("signer", m.vocab.word, { label, tag: "Vocabulary mode",
+      meta: `raw prediction: ${m.text} · ${m.vocab.distance} edit(s) · ${conf} · ${extraMeta}`,
+      transcript: `${m.vocab.word}  [Vocabulary mode; raw prediction: ${m.text}]` });
+  }
+  return addMessage("signer", m.text, { label, letters: m.letters, meta: `${conf} · ${extraMeta}` });
+}
+
 // ------------------------------------------------------------------ camera + sign socket
 const video = $("video"), overlay = $("overlay"), ctx = overlay.getContext("2d");
 const grab = document.createElement("canvas");
@@ -109,7 +130,9 @@ const HAND_EDGES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10]
                     [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const POSE_EDGES = [[0,1],[0,2],[2,4],[1,3],[3,5]];   // shoulders, elbows, wrists (indices in our 12)
 
-function drawOverlay(m) {
+function drawOverlay(m) { drawSkeleton(overlay, ctx, video, m); }
+
+function drawSkeleton(overlay, ctx, video, m) {
   const W = overlay.width = overlay.clientWidth, H = overlay.height = overlay.clientHeight;
   ctx.clearRect(0, 0, W, H);
   if (!m) return;
@@ -134,31 +157,43 @@ function drawOverlay(m) {
 function onSignMessage(m) {
   if (m.type === "frame") {
     lastKp = m;
-    if (m.state === "recording") state.sawRecording = true;
+    if (m.state === "recording") { state.sawRecording = true; if (fullRateOn()) pinRecorder(m.rec_s); }
     drawOverlay(m);
     badgeFromState(m.state, m.rec_s);
-    $("stats").textContent = `${m.fps.toFixed(1)} fps processed · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}`;
+    $("stats").textContent = `${m.fps.toFixed(1)} fps overlay · MediaPipe ${m.proc_ms} ms · dropped ${m.dropped}` +
+      (fullRateOn() ? " · recognition: full 30 fps" : " · recognition: overlay frames");
     updateQuality(m.quality);
+  } else if (m.type === "segment") {
+    m.received = performance.now();
+    state.segments.push(m);
+    uploadSegment(m);
   } else if (m.type === "status" && m.state === "recognising") {
     if (manualRec) { manualRec = false; $("btn-rec").textContent = "● Record sign"; $("btn-rec").classList.remove("stop"); }
     setBadge("recognising", "Recognising…"); badgeHold = Date.now() + 3000;
   } else if (m.type === "result") {
+    if (m.mode === "live_fps_fallback") {     // delay counts from the end of the word, not the fallback
+      const seg = state.segments.find(s => s.id === m.id);
+      if (seg) m.latency_ms = Math.round(performance.now() - seg.received);
+    }
     state.results.push(m);
     badgeHold = Date.now() + 1500;
-    $("latency").textContent = `sign → text ${m.latency_ms} ms`;
+    const frames = m.mode === "full_rate" ? ` · ${m.frames_video} video frames (live stream: ${m.frames_live})`
+                                          : ` · ${m.frames_live} live frames`;
+    $("latency").textContent = `sign → text ${m.latency_ms} ms${frames}`;
     if (m.empty) {
       const msg = m.message || "Please sign again slowly";
       setBadge("warn", msg);
       addMessage("system", msg);
       return;
     }
-    setBadge("result", "✓ " + m.text);
-    const div = addMessage("signer", m.text, { letters: m.letters,
-      meta: `confidence ${Math.round(m.confidence * 100)}% · ${m.duration}s` });
-    if (state.features.name_correction && window.suggestName) window.suggestName(div, m.text);
-    speakSigner(m.text);
+    const shown = resultText(m);
+    setBadge("result", "✓ " + shown + (m.vocab ? " (vocabulary)" : ""));
+    const div = addResultMessage(m, "Signer", `${m.duration}s`);
+    if (!m.vocab && state.features.name_correction && window.suggestName) window.suggestName(div, m.text);
+    speakSigner(shown);
   } else if (m.type === "ignored") {
     // too short to be a word: nothing to show
+    unpinRecorder();
   } else if (m.type === "error") {
     showBanner("Server: " + m.message);
     setTimeout(() => showBanner(""), 5000);
@@ -179,8 +214,112 @@ async function startCamera() {
   state.camOn = true;
   $("btn-cam").textContent = "Stop camera"; $("btn-cam").classList.add("stop");
   signSock.open();
-  const interval = 1000 / 20;        // ~20 fps
+  const interval = 1000 / 20;        // ~20 fps (overlay + start/stop only)
   sendTimer = setInterval(sendFrame, interval);
+  if (fullRateOn()) Recorder.start(camStream);
+}
+
+// ------------------------------------------------------------------ full-frame-rate recording
+// The camera is recorded at its full frame rate (30 fps) with MediaRecorder (webm) the
+// whole time. A recorder's file is only readable from its start, so a new recorder starts
+// every recorder_period_s and the two newest are kept (rolling buffer, ~2 encoders). When
+// the server says a word ended (t0..t1, browser clock), the recorder that started before
+// t0 - pad uploads its file with the time range; the server runs MediaPipe on EVERY frame
+// of that range. The recorder covering a word in progress is "pinned" (not stopped).
+const Recorder = {
+  list: [], timer: null, stream: null,
+  mime: ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"]
+          .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || null,
+  get supported() { return !!this.mime; },
+  start(stream) {
+    if (!this.supported) return;
+    this.stopAll();
+    this.stream = stream;
+    this.spawn();
+    this.timer = setInterval(() => this.tick(), 1000 * (state.signCfg.recorder_period_s || 5));
+  },
+  spawn() {
+    const r = { chunks: [], t0: null, pinned: 0, waiting: [] };
+    try {
+      r.mr = new MediaRecorder(this.stream, { mimeType: this.mime,
+                               videoBitsPerSecond: state.signCfg.recorder_bitrate || 2500000 });
+    } catch (e) { console.warn("MediaRecorder failed", e); return; }
+    r.mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data);
+                                  r.waiting.splice(0).forEach(f => f()); };
+    r.mr.onstart = () => { r.t0 = performance.now() / 1000; };
+    r.mr.start();                     // no timeslice: data only when we ask (requestData)
+    this.list.push(r);
+  },
+  tick() {
+    this.spawn();
+    const free = this.list.filter(r => !r.pinned);
+    while (free.length > 2) this.drop(free.shift());
+  },
+  drop(r) {
+    try { if (r.mr.state !== "inactive") r.mr.stop(); } catch (e) {}
+    this.list = this.list.filter(x => x !== r);
+  },
+  stopAll() { clearInterval(this.timer); this.timer = null; [...this.list].forEach(r => this.drop(r)); },
+  // the newest recorder that started before time t (seconds, performance clock)
+  pick(t) {
+    const started = this.list.filter(r => r.t0 !== null);
+    const ok = started.filter(r => r.t0 <= t);
+    if (ok.length) return ok.reduce((a, b) => (a.t0 > b.t0 ? a : b));
+    return started.length ? started.reduce((a, b) => (a.t0 < b.t0 ? a : b)) : null;
+  },
+  // everything this recorder has recorded so far, as one webm file
+  async blob(r) {
+    await new Promise(res => { r.waiting.push(res); setTimeout(res, 2000);
+                               try { r.mr.requestData(); } catch (e) { res(); } });
+    return new Blob(r.chunks, { type: "video/webm" });
+  },
+};
+window.Recorder = Recorder;
+let pinnedRec = null;
+function pinRecorder(recS) {
+  if (pinnedRec || !Recorder.list.length) return;
+  const pad = state.signCfg.pad_before_s || 0;
+  pinnedRec = Recorder.pick(performance.now() / 1000 - (recS || 0) - 1.0 - pad);
+  if (pinnedRec) pinnedRec.pinned++;
+}
+function unpinRecorder() { if (pinnedRec) { pinnedRec.pinned--; pinnedRec = null; } }
+
+function fullRateOn() {
+  const o = localStorage.getItem("fullRate");
+  const on = o === null ? state.signCfg.full_rate !== false : o === "1";
+  return on && Recorder.supported;
+}
+function vocabOn() { return !!state.features.vocab_mode && localStorage.getItem("vocabMode") === "1"; }
+
+async function uploadSegment(m) {
+  const t = performance.now();
+  const pad = m.pad_before || 0, padAfter = m.pad_after || 0;
+  let r = pinnedRec && pinnedRec.t0 !== null && pinnedRec.t0 <= m.t0 - pad ? pinnedRec : Recorder.pick(m.t0 - pad);
+  try {
+    if (!r) throw new Error("no recording available");
+    const blob = await Recorder.blob(r);
+    const q = new URLSearchParams({ t0: Math.max(0, m.t0 - pad - r.t0).toFixed(3),
+                                    t1: (m.t1 + padAfter - r.t0).toFixed(3), vocab: vocabOn() ? 1 : 0,
+                                    frames_live: m.frames_live, duration: m.duration, reason: m.reason });
+    const ctl = new AbortController();         // safety net; the server stops itself earlier
+    const timer = setTimeout(() => ctl.abort(), 1000 * ((state.signCfg.full_rate_timeout_s || 10) + 8));
+    const resp = await fetch("/api/recognize_segment?" + q, { method: "POST", body: blob, signal: ctl.signal,
+                                                              headers: { "Content-Type": "video/webm" } })
+                       .finally(() => clearTimeout(timer));
+    const res = await resp.json();
+    if (!resp.ok || res.error) throw new Error(res.error || ("HTTP " + resp.status));
+    res.latency_ms = Math.round(performance.now() - t);
+    res.upload_kb = Math.round(blob.size / 1024);
+    onSignMessage(res);
+  } catch (e) {
+    console.warn("full-rate recognition failed, using the live frames:", e);
+    signSock.send(JSON.stringify({ type: "fallback", id: m.id }));
+    showBanner((e.message === "timeout" ? "Full-frame-rate recognition took too long (busy CPU)"
+                : "Full-frame-rate recognition failed (" + e.message + ")") + ": used the live frames instead.", "info");
+    setTimeout(() => showBanner(""), 5000);
+  } finally {
+    unpinRecorder();
+  }
 }
 
 let encoding = false;
@@ -191,7 +330,7 @@ function sendFrame() {
   const t = performance.now();
   // keep the camera's real aspect ratio (a 16:9 webcam must not be squashed into 4:3)
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-  const gw = Math.min(640, vw), gh = Math.round(gw * vh / vw);
+  const gw = Math.min(state.signCfg.overlay_width || 480, vw), gh = Math.round(gw * vh / vw);
   if (grab.width !== gw || grab.height !== gh) { grab.width = gw; grab.height = gh; }
   gctx.drawImage(video, 0, 0, grab.width, grab.height);
   grab.toBlob(blob => {
@@ -208,6 +347,7 @@ function sendFrame() {
 
 function stopCamera() {
   clearInterval(sendTimer);
+  Recorder.stopAll(); unpinRecorder();
   if (camStream) camStream.getTracks().forEach(t => t.stop());
   camStream = null; state.camOn = false;
   signSock.close();
@@ -398,8 +538,8 @@ const SLIDERS = [  // key, label, min, max, step
 ];
 function signOverrides() { try { return JSON.parse(localStorage.getItem("signCfg") || "{}"); } catch { return {}; } }
 function sendSignConfig() {
-  const o = signOverrides();
-  if (Object.keys(o).length) signSock.send(JSON.stringify({ type: "config", sign: o }));
+  signSock.send(JSON.stringify({ type: "config", sign: signOverrides(), full_rate: fullRateOn(), vocab: vocabOn() }));
+  $("vocab-chip").classList.toggle("hidden", !vocabOn());
 }
 function applyLook() {
   document.body.classList.toggle("light", localStorage.getItem("theme") === "light");
@@ -413,6 +553,11 @@ function setupSettings() {
   btn.classList.remove("hidden");
   btn.onclick = () => { panel.classList.toggle("hidden"); if (!panel.classList.contains("hidden")) build(); };
   function row(label, el) { const l = document.createElement("label"); l.textContent = label; panel.append(l, el); return el; }
+  function checkRow(label, checked) {
+    const l = document.createElement("label"); l.className = "check";
+    const c = document.createElement("input"); c.type = "checkbox"; c.checked = checked;
+    l.append(c, label); panel.append(l); return c;
+  }
   function build() {
     panel.innerHTML = "<h3 style='margin:0'>Settings</h3>";
     const voice = row("Voice", document.createElement("select"));
@@ -444,13 +589,171 @@ function setupSettings() {
         localStorage.setItem("signCfg", JSON.stringify(cur)); r.previousSibling.textContent = `${label}: ${r.value}`;
         sendSignConfig(); };
     }
+    // full-frame-rate recognition (on by default; off = recognise the overlay frames)
+    const fr = checkRow("Full-frame-rate recognition (30 fps recording)", fullRateOn());
+    if (!Recorder.supported) { fr.disabled = true; fr.parentNode.title = "This browser cannot record video (MediaRecorder)"; }
+    fr.onchange = () => { localStorage.setItem("fullRate", fr.checked ? "1" : "0");
+      if (state.camOn) { if (fullRateOn()) Recorder.start(camStream); else Recorder.stopAll(); }
+      sendSignConfig(); };
+    if (state.features.vocab_mode) {
+      const vb = checkRow("Restrict to vocabulary (Vocabulary mode)", vocabOn());
+      vb.id = "vocab-toggle";
+      vb.onchange = () => { localStorage.setItem("vocabMode", vb.checked ? "1" : "0"); sendSignConfig(); };
+      const ta = row("Vocabulary (one word or name per line)", document.createElement("textarea"));
+      ta.id = "vocab-text";
+      fetch("/api/vocab").then(r => r.json()).then(v => { ta.value = (v.words || []).join("\n"); }).catch(() => {});
+      const save = document.createElement("button");
+      save.className = "btn small"; save.textContent = "Save list"; save.id = "vocab-save";
+      const note = document.createElement("span"); note.className = "meta"; note.style.marginLeft = "8px";
+      save.onclick = async () => {
+        const r = await fetch("/api/vocab", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ text: ta.value }) });
+        const v = await r.json();
+        if (r.ok) { ta.value = v.words.join("\n"); note.textContent = `saved (${v.words.length} words)`; }
+        else note.textContent = v.detail || "could not save";
+      };
+      panel.append(save, note);
+    }
     const reset = document.createElement("button");
     reset.className = "btn small ghost"; reset.textContent = "Reset to defaults"; reset.style.marginTop = "12px";
-    reset.onclick = () => { ["voice", "rate", "captionSize", "theme", "signCfg"].forEach(k => localStorage.removeItem(k));
+    reset.onclick = () => { ["voice", "rate", "captionSize", "theme", "signCfg", "fullRate", "vocabMode"].forEach(k => localStorage.removeItem(k));
       Speech.voiceName = ""; Speech.rate = 0.95; applyLook(); document.documentElement.style.removeProperty("--caption-size");
-      signSock.send(JSON.stringify({ type: "config", sign: state.signCfg })); build(); };
+      signSock.send(JSON.stringify({ type: "config", sign: state.signCfg })); sendSignConfig();
+      if (state.camOn && fullRateOn() && !Recorder.list.length) Recorder.start(camStream);
+      build(); };
     panel.appendChild(reset);
   }
+}
+
+// ------------------------------------------------------------------ upload a video
+// Every frame goes through the same pipeline on the server (MediaPipe -> preprocessing ->
+// model); a video with several words is cut with the live hands-up / hands-down logic.
+const up = { file: null, job: null, overlay: [], raf: 0, results: [] };
+const upVideo = $("upload-video"), upCanvas = $("upload-overlay"), upCtx = upCanvas.getContext("2d");
+
+function setUpload(frac, text, isError) {
+  if (frac !== null) $("upload-bar").style.width = Math.round(frac * 100) + "%";
+  $("upload-status").textContent = text;
+  $("upload-status").classList.toggle("error", !!isError);
+}
+function uploadError(text, code) {
+  setUpload(0, text, true);
+  state.uploads.push({ name: up.file && up.file.name, error: code || "error", message: text });
+}
+function closeUpload() {
+  cancelAnimationFrame(up.raf);
+  upVideo.pause(); upVideo.removeAttribute("src"); upVideo.load();
+  $("upload-panel").classList.add("hidden");
+}
+
+function startUpload(file) {
+  up.file = file; up.job = null; up.overlay = []; up.results = [];
+  cancelAnimationFrame(up.raf);
+  $("upload-panel").classList.remove("hidden");
+  $("upload-title").textContent = "Uploaded video: " + file.name;
+  $("upload-stage").classList.add("hidden");
+  $("upload-results").innerHTML = "";
+  $("upload-download").classList.add("hidden");
+  const uc = state.uploadCfg;
+  const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+  if (!uc.formats.includes(ext))
+    return uploadError(`Wrong file type "${ext}": use ${uc.formats.join(", ")}.`, "wrong_format");
+  if (file.size > uc.max_mb * 1048576)
+    return uploadError(`The file is larger than ${uc.max_mb} MB.`, "too_large");
+  setUpload(0, "Uploading…");
+  const fd = new FormData();
+  fd.append("file", file);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/upload_video?vocab=" + (vocabOn() ? 1 : 0));
+  xhr.upload.onprogress = e => { if (e.lengthComputable) setUpload(0.1 * e.loaded / e.total, "Uploading…"); };
+  xhr.onerror = () => uploadError("Upload failed: is the server running?", "network");
+  xhr.onload = () => {
+    let r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+    if (xhr.status !== 200) return uploadError(r.message || r.detail || ("Upload failed (" + xhr.status + ")"), r.error);
+    up.job = r.job;
+    pollUpload();
+  };
+  xhr.send(fd);
+}
+
+async function pollUpload() {
+  let j;
+  try { j = await (await fetch("/api/upload/" + up.job)).json(); }
+  catch (e) { return uploadError("Lost the connection to the server.", "network"); }
+  if (j.state === "error") return uploadError(j.message, j.error);
+  if (j.state === "done") return showUploadResults(j);
+  const frac = j.progress === null ? null : 0.1 + 0.85 * (j.progress || 0);
+  const frames = j.frames_total ? `frame ${j.frames_done} of ${j.frames_total}` : `frame ${j.frames_done}`;
+  setUpload(frac, j.state === "recognising" ? "Recognising the words…" :
+                  j.state === "queued" ? "Waiting…" : `Hand tracking on every frame: ${frames}`);
+  setTimeout(pollUpload, 400);
+}
+
+async function showUploadResults(j) {
+  setUpload(1, "");
+  try { up.overlay = (await (await fetch(`/api/upload/${up.job}/overlay`)).json()).frames || []; } catch (e) {}
+  // play the file itself; if Chrome cannot decode it (e.g. MPEG-4 Part 2), a WebM copy
+  $("upload-stage").classList.remove("hidden");
+  upVideo.onerror = () => { if (!upVideo.src.endsWith(".webm")) upVideo.src = `/api/upload/${up.job}/video.webm`; };
+  upVideo.src = URL.createObjectURL(up.file);
+  up.raf = requestAnimationFrame(drawUploadOverlay);
+  const words = j.results.filter(r => !r.empty);
+  const list = $("upload-results");
+  j.results.forEach((r, i) => {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.className = "t";
+    t.textContent = ` (${r.start_s.toFixed(1)}–${r.end_s.toFixed(1)} s)`;
+    li.textContent = r.empty ? "– (" + (r.message || "nothing recognised") + ")"
+                   : resultText(r) + (r.vocab ? `  [Vocabulary mode; raw: ${r.text}]` : "") +
+                     `  ${Math.round(r.confidence * 100)}%`;
+    li.appendChild(t);
+    li.onclick = () => { upVideo.currentTime = r.start_s; upVideo.play(); };
+    list.appendChild(li);
+  });
+  for (const r of words) addResultMessage(r, "Signer (video)", `${r.start_s.toFixed(1)}–${r.end_s.toFixed(1)} s of ${up.file.name}`);
+  if (words.length) {
+    setUpload(1, `${words.length} word${words.length > 1 ? "s" : ""} recognised in ${j.duration_s} s of video.`);
+    speakSigner(words.map(resultText).join(", "));
+  } else {
+    setUpload(1, "No word could be recognised in this video. Sign slower, show both hands.", true);
+  }
+  up.results = j.results;
+  $("upload-download").classList.remove("hidden");
+  state.uploads.push({ name: up.file.name, job: up.job, results: j.results, overlayFrames: up.overlay.length,
+                       duration_s: j.duration_s });
+}
+
+function drawUploadOverlay() {
+  const f = up.overlay;
+  if (f.length && upVideo.readyState >= 2) {
+    const t = upVideo.currentTime;
+    let lo = 0, hi = f.length - 1;          // last frame with time <= t (binary search)
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (f[mid][0] <= t + 0.017) lo = mid; else hi = mid - 1; }
+    const [, l, r, pose] = f[lo];
+    drawSkeleton(upCanvas, upCtx, upVideo, { l, r, pose });
+    state.uploadOverlayDrawn = true;
+  }
+  up.raf = requestAnimationFrame(drawUploadOverlay);
+}
+
+function downloadUploadResult() {
+  const lines = ["Two-way ISL Conversation – uploaded video", "File: " + up.file.name, new Date().toString(), ""]
+    .concat(up.results.map((r, i) => `${i + 1}. ${r.start_s.toFixed(2)}-${r.end_s.toFixed(2)} s: ` +
+      (r.empty ? "(nothing recognised)" : resultText(r) + (r.vocab ? ` [Vocabulary mode; raw prediction: ${r.text}]` : "") +
+       ` (confidence ${Math.round(r.confidence * 100)}%)`)));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
+  a.download = up.file.name.replace(/\.[^.]+$/, "") + "_result.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function setupUpload() {
+  if (!state.features.upload_video) return;
+  $("btn-upload").classList.remove("hidden");
+  $("btn-upload").onclick = () => $("upload-input").click();
+  $("upload-input").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) startUpload(f); };
+  $("upload-close").onclick = closeUpload;
+  $("upload-download").onclick = downloadUploadResult;
 }
 
 // ------------------------------------------------------------------ start-up
@@ -461,6 +764,7 @@ async function init() {
   try {
     const cfg = await (await fetch("/api/config")).json();
     state.features = cfg.features || {}; state.signCfg = cfg.sign || {};
+    if (cfg.upload) state.uploadCfg = cfg.upload;
   } catch (e) {
     showBanner("Cannot reach the server. Is scripts/run_demo.sh running?");
   }
@@ -473,6 +777,8 @@ async function init() {
   setupQuick();
   setupSettings();
   setupDownload();
+  setupUpload();
+  $("vocab-chip").classList.toggle("hidden", !vocabOn());
   document.dispatchEvent(new CustomEvent("demo-ready"));
   // hands-free: start both right away (the browser asks for permission the first time)
   startCamera();

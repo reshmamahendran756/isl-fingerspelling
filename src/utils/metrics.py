@@ -72,6 +72,15 @@ def greedy_decode(log_probs: np.ndarray, blank: int = BLANK) -> list[int]:
 def beam_search_decode(log_probs: np.ndarray, beam_width: int = 10, blank: int = BLANK,
                        top_k: int | None = None) -> list[int]:
     """CTC prefix beam search on (T, C) log-probabilities. Returns the best class ids.
+    (The search itself is in beam_search_nbest; this keeps only the best result.)"""
+    return beam_search_nbest(log_probs, beam_width, 1, blank, top_k)[0][0]
+
+
+def beam_search_nbest(log_probs: np.ndarray, beam_width: int = 10, n: int = 10,
+                      blank: int = BLANK, top_k: int | None = None) -> list[tuple[list[int], float]]:
+    """CTC prefix beam search; returns the n best [(class ids, log-probability), ...],
+    most likely first. Used by beam_search_decode (n=1) and by the demo's vocabulary mode
+    (which compares the n best guesses with a word list).
 
     For every kept prefix we track two log-probabilities:
       pb  = all paths that produce this prefix and END IN A BLANK
@@ -102,8 +111,8 @@ def beam_search_decode(log_probs: np.ndarray, beam_width: int = 10, blank: int =
                 else:
                     nxt[new][1] = np.logaddexp(nxt[new][1], total + p)
         beams = dict(sorted(nxt.items(), key=lambda kv: -np.logaddexp(*kv[1]))[:beam_width])
-    best = max(beams.items(), key=lambda kv: np.logaddexp(*kv[1]))
-    return list(best[0])
+    ranked = sorted(beams.items(), key=lambda kv: -np.logaddexp(*kv[1]))[:max(1, n)]
+    return [(list(prefix), float(np.logaddexp(pb, pnb))) for prefix, (pb, pnb) in ranked]
 
 
 def sequence_log_prob(log_probs: np.ndarray, beams_result: list[int], blank: int = BLANK) -> float:

@@ -21,7 +21,19 @@ sign:                     # webcam -> keypoints -> recording state machine
   min_conf: 0.0           # results below this confidence get the "please sign again" message
   min_hand_frac: 0.3      # a recording needs a hand in at least 30% of its frames
   fps: 30.0               # resample to the training frame rate
-  jpeg_max_width: 640
+  # The low-fps JPEG stream (/ws/sign) only drives the overlay + automatic start/stop.
+  overlay_width: 480       # width of those JPEG frames (smaller = faster; 480x360 for a 4:3 camera)
+  # Full-frame-rate recognition (2026-12-17): the browser records the camera at 30 fps
+  # (MediaRecorder webm, rolling buffer); when a word ends, that time range (+ padding)
+  # is uploaded and MediaPipe runs on EVERY frame, like the training data.
+  # false = old path: recognise the low-fps keypoints of the overlay stream.
+  full_rate: true
+  pad_before_s: 0.0        # seconds added before the detected word (0.3 added a false first letter, see results/demo_tests/live_modes_*.md)
+  pad_after_s: 0.3         # ... and after it (0 cut off the last letter when the CPU is busy)
+  mediapipe_workers: 3     # MediaPipe threads for a word / an uploaded video (~2.5x faster than 1)
+  full_rate_timeout_s: 10  # not done by then (busy CPU) -> use the live frames instead (fallback)
+  recorder_period_s: 5     # a new rolling recorder starts every 5 s (2 run at once)
+  recorder_bitrate: 2500000
 
 speech:                   # microphone -> VAD -> Whisper
   vad_order: [webrtcvad, silero, energy]   # first one that loads is used
@@ -46,3 +58,11 @@ features:                 # Part B extras (true = on)
   quality_meter: true       # B4: hand-tracking meter + "move to better light"
   transcript_download: true # B5: download the conversation as .txt
   settings_panel: true      # B6: voice, rate, caption size, theme, detection thresholds
+  vocab_mode: true          # "Restrict to vocabulary" toggle + word list in settings (off until switched on)
+  upload_video: true        # "Upload video" button: recognise every word in a video file
+vocab:
+  file: configs/demo_vocab.txt   # one word per line; editable in the settings panel
+upload:
+  max_s: 60                # longest video accepted
+  max_mb: 200
+  formats: [.mp4, .webm, .mov]
