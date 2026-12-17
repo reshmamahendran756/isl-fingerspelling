@@ -15,7 +15,8 @@
    full-frame-rate recognition (default) a word takes ~3-5 s to appear on a free CPU; on a busy
    CPU it can take 10 s and then falls back to the faster, less accurate live frames.
 6. Keep the **/clips** page open in a second tab as the backup.
-8. ⚙ Settings → **Sign model**: the installed models (all loaded at start; switching is
+8. ⚙ Settings → **Sign model**: default **ISL-FS + iSign (fine-tuned, epoch 30)**; the old
+   **Base (ISL-FS, epoch 84)** is the other choice. The installed models (all loaded at start; switching is
    instant and lasts until the server restarts). The top bar shows the active one (+ "LM" /
    "TTA" when the spelling LM or test-time augmentation is on). Use **Chrome**: Firefox shows
    "Use Chrome for smooth hand tracking" (its browser hand tracking is much slower).

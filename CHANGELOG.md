@@ -51,6 +51,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   rates, filter table incl. 40 %).
 
 ### Changed (overnight)
+- `/api/health` `model_source` now reads the note of the ACTIVE model
+  (`models/<checkpoint>_source.txt`), not always the epoch-84 note.
 - **New default demo model: ISL-FS + iSign fine-tune (epoch 30) + spelling LM (α 0.3, β 2.0),
   no TTA** (`model.default: isign`), chosen on ISL-FS VALIDATION among 2 models × 3 TTA × with/
   without LM (`results/overnight/val_comparison.md`): val beam CER 0.0405 (old default) → 0.0270.

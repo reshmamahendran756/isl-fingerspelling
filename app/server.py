@@ -297,6 +297,14 @@ async def api_alphabet():
         raise HTTPException(503, f"alphabet data not available on this laptop: {e.filename}") from e
 
 
+def model_source(r) -> str | None:
+    """The note next to the active checkpoint: models/<name>_source.txt (where it came from)."""
+    if r is None:
+        return None
+    f = ROOT / Path(r.checkpoint).with_name(Path(r.checkpoint).stem + "_source.txt")
+    return f.read_text().strip() if f.exists() else None
+
+
 @app.get("/api/health")
 def health():
     r = Models.recognizer
@@ -305,8 +313,7 @@ def health():
             "model_epoch": r.ckpt_epoch if r else None,
             "lm": bool(r and r.lm and (r.lm_alpha or r.lm_beta)),
             "tta": list(r.tta_speeds) if r else None,
-            "model_source": (ROOT / "models" / "demo_model_source.txt").read_text().strip()
-            if (ROOT / "models" / "demo_model_source.txt").exists() else None,
+            "model_source": model_source(r),
             "vad": Models.vad_name,
             "stt": Models.transcriber.backend if Models.transcriber else None,
             "stt_error": Models.stt_error, "camera": Models.camera, "uptime_s": round(time.time() - Models.started)}

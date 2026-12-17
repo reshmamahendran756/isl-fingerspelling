@@ -153,6 +153,35 @@ cropped (1/101 would zoom 1.26 < 3).
 "a hand missing in ≤ 40 % of frames": 97.3 % of iSign segments pass, 99.5 % of ISL-FS videos
 would; 252 of the 9,156 training segments dropped.
 
+## 4d. Overnight 2026-12-18: ISL-FS + iSign fine-tune and the new demo default
+Fine-tune from the epoch-84 model on ISL-FS train + 8,904 iSign segments (weight 0.5, frame
+loss 0.3 on ISL-FS clips, lr 2e-4 with plateau halving, laptop CPU, 2 threads):
+38 epochs, 176 min, early stop; best epoch **30**, val greedy CER **0.0351** (start 0.0396).
+`results/runs/finetune_isign/standard/seed0/metrics.json` (log.csv local).
+
+**Choice on VALIDATION** (`results/overnight/val_comparison.md`; LM grid α {0.3, 0.5, 0.7, 1.0} ×
+β {1, 2, 3} for every row):
+
+| Model | TTA | LM | CER greedy | CER beam | Exact (beam) |
+|---|---|---|---|---|---|
+| epoch 84 (old default) | none | no | 0.0396 | 0.0405 | 69/101 |
+| epoch 84 | none | α 0.7 β 2 | 0.0396 | 0.0315 | 75/101 |
+| epoch 84 | mean log-prob / prob | best α β | 0.0432 / 0.0405 | 0.0342 / 0.0333 | 74 / 74 |
+| fine-tune ep 30 | none | no | 0.0351 | 0.0342 | 73/101 |
+| **fine-tune ep 30 (new default)** | none | **α 0.3 β 2** | 0.0351 | **0.0270** | **78/101** |
+| fine-tune ep 30 | mean log-prob / prob | α 0.3 β 2 | 0.0396 / 0.0387 | 0.0288 / 0.0288 | 77 / 76 |
+
+**TEST** (202 clips, run ONCE after the choice was fixed; `results/overnight/test_old_vs_new.md`):
+
+| | Model | Decoding | CER greedy | CER beam | Exact (beam) | Letter acc. (beam) |
+|---|---|---|---|---|---|---|
+| old default | epoch 84 | beam 10 | 0.0332 | 0.0332 | 146/202 | 96.7 % |
+| **new default** | fine-tune ep 30 | beam 10 + LM α 0.3 β 2 | **0.0252** | **0.0204** | **162/202** | **98.0 %** |
+
+Information only (after the choice): epoch 84 + its LM 0.0306; fine-tune without LM 0.0252 —
+both the iSign fine-tune and the LM help. Same 3 signers in train and test (standard split),
+1 seed: not a new-signer result.
+
 ## 5. Speed
 | Measure | Value | Source |
 |---|---|---|

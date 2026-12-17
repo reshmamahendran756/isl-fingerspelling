@@ -118,6 +118,13 @@
 - 03:42 D TEST (once, settings fixed before): old default greedy 0.0332 / beam 0.0332
   (146/202 exact) → new default greedy 0.0252 / beam+LM 0.0204 (162/202). Info-only rows
   after the choice: epoch84+LM 0.0306, fine-tune without LM 0.0252 (both parts help).
+- 03:45 Demo server restarted with `bash scripts/run_demo.sh` (http://localhost:8000): both models
+  loaded, default isign (LM α 0.3 β 2), base (LM α 0.7 β 2). Fix: /api/health model_source showed
+  the epoch-84 note for every model → now the active model's note.
+- 03:52 Full e2e on :8000 with the new default: test_demo_e2e.py 16/16 + test_demo_e2e_ui.py 5/5
+  (230 s), offline (scripts/test_offline.sh) 16/16. Uploads raebareli / antigua / pragyan exact,
+  vocabulary rwanda, far signer cropped + exact. Live low-fps fallback words still vary per run
+  (e.g. "aebareli", "praguan"): those use the few live frames; full-rate results were exact.
 
 ---
 

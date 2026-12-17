@@ -232,6 +232,9 @@ the elbows), and recognises each word. The page shows the video with the keypoin
 too long, too large. Uploaded files stay in `data/cache/uploads/` (the 10 newest; never in git).
 
 ### Model choices, webcam (2026-12-18)
+- Default since 2026-12-18 03:45: `isign` = `models/demo_model_isign.pt` (fine-tune epoch 30,
+  LM α 0.3 β 2, no TTA); `base` = epoch 84 (LM α 0.7 β 2). Each model's note:
+  `models/<checkpoint name>_source.txt` (shown as `model_source` in /api/health).
 - `configs/demo.yaml → model.choices`: every model whose checkpoint exists is loaded at start
   (MLP-BiLSTM, ~7 MB each); Settings → Sign model / `POST /api/model` switches the active one
   for the whole server. Each choice has its own decoding options: character LM file +

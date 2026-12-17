@@ -86,9 +86,12 @@ Real numbers only, each from a file in `results/`. All tables: [docs/RESULTS.md]
 
 | Model | Split | Test clips | Seeds | Greedy CER | Beam CER | Letter accuracy | Source |
 |---|---|---|---|---|---|---|---|
-| MLP-BiLSTM (baseline, demo model, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json`, `results/demo_model_eval/final.json` |
+| MLP-BiLSTM (baseline, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json`, `results/demo_model_eval/final.json` |
+| + iSign fine-tune (epoch 30; **demo default**) | `standard` | 202 | 1 | 0.0252 | 0.0252 | 97.5% | `results/runs/finetune_isign/standard/seed0/metrics.json` |
+| + spelling LM (α 0.3, β 2) | `standard` | 202 | 1 | – | **0.0204** | **98.0%** | `results/overnight/test_old_vs_new.md` |
 
-146 of the 202 test words are recognised exactly (beam search).
+Exact words (beam): 146/202 → 162/202 with fine-tune + LM. Every choice was made on the
+validation set (`results/overnight/val_comparison.md`); test was run once afterwards.
 
 > ⚠️ The `standard` split (the official ISL-FS split by video) has the **same 3 signers in
 > train and test**. This is **not** a new-signer result, and it is one seed (the paper
@@ -174,7 +177,9 @@ python -m tools.eval_checkpoint --help   # evaluate any checkpoint on a test spl
 # HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader (commit 77d390d)
 python -m src.train --config configs/handreader_kp.yaml --split standard --seed 0 --resume
 python -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 --resume  # not run yet
-python -m src.train --config configs/train_both.yaml --split standard --seed 0 --resume  # ISL-FS + iSign; not run yet
+python -m src.train --config configs/train_both.yaml --split standard --seed 0 --resume  # ISL-FS + iSign from scratch; not run yet
+python -m src.train --config configs/finetune_isign.yaml --split standard --seed 0 --threads 2  # fine-tune epoch 84 + iSign (done)
+python -m tools.choose_demo_setup val|test|install "<note>"  # val comparison, test table, install
 # demo checks
 python -m src.infer --n 10               # model on 10 test videos (MediaPipe on the mp4)
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER
