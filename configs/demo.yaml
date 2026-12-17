@@ -5,10 +5,30 @@ server:
   port: 8000
 
 model:
-  checkpoint: models/demo_model.pt
-  config: models/demo_config.yaml
   beam_width: 10
   threads: 2              # torch threads for the recogniser
+  default: base           # active at start; Settings -> Model switches it (until a restart)
+  # Every choice whose checkpoint exists is loaded and offered in the settings dropdown.
+  # Decoding options per model (tuned on ISL-FS VALIDATION only, tools/compare_decoding.py):
+  #   lm: character LM file (tools/build_char_lm.py; missing file = no LM), lm_alpha / lm_beta
+  #   (0 / 0 = LM off), tta_speeds: test-time augmentation ([1.0] = off).
+  choices:
+    base:
+      label: "Base (ISL-FS, epoch 84)"
+      checkpoint: models/demo_model.pt
+      config: models/demo_config.yaml
+      lm: data/lm/char_lm_all.json
+      lm_alpha: 0.0
+      lm_beta: 0.0
+      tta_speeds: [1.0]
+    isign:
+      label: "ISL-FS + iSign"
+      checkpoint: models/demo_model_isign.pt
+      config: models/demo_config_isign.yaml
+      lm: data/lm/char_lm_all.json
+      lm_alpha: 0.0
+      lm_beta: 0.0
+      tta_speeds: [1.0]
 
 sign:                     # webcam -> keypoints -> recording state machine
   start_frames: 5         # IDLE -> RECORDING after this many frames in a row with a raised hand

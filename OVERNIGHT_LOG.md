@@ -13,6 +13,11 @@
   alpha + beta on ISL-FS VAL with epoch 84 now (2 workers, ~40 min), grid alpha
   {0.1..1.0} x beta {0..3}. First check: beam 0.0405 → 0.0351 (all, a 0.3, b 1).
   Caveat: val = 101 clips / ~1,390 letters, so 0.001 CER ≈ 1.4 letters: small differences are noise.
+- 22:50 A3 + A5 done: webcam asks 1280x720@30 (ideal; fallbacks 640x480, any), real size
+  sent to the server log + /api/health. Model choices in demo.yaml (`model.choices`, base +
+  isign), all installed ones loaded at start, switch = global (simplest for a one-laptop demo;
+  resets on restart). LM/TTA per model, OFF until validation says otherwise. Firefox note by
+  user-agent check (not browser-tested: no Firefox in Playwright here). New e2e test passes.
 
 ---
 

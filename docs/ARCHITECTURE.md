@@ -212,6 +212,17 @@ the elbows), and recognises each word. The page shows the video with the keypoin
 "Signer (video)", speaks them, and offers a .txt download. Errors: wrong format, no hands,
 too long, too large. Uploaded files stay in `data/cache/uploads/` (the 10 newest; never in git).
 
+### Model choices, webcam (2026-12-18)
+- `configs/demo.yaml → model.choices`: every model whose checkpoint exists is loaded at start
+  (MLP-BiLSTM, ~7 MB each); Settings → Sign model / `POST /api/model` switches the active one
+  for the whole server. Each choice has its own decoding options: character LM file +
+  `lm_alpha` / `lm_beta` (spelling correction by shallow fusion, `src/utils/char_lm.py`) and
+  `tta_speeds` (test-time augmentation, `src/infer.model_log_probs`). A missing LM file only
+  switches the LM off.
+- The page asks the webcam for 1280x720 at 30 fps (`ideal`, so the browser picks the closest;
+  640x480 and "any" as fallbacks) and reports the real size to the server log and
+  `/api/health → camera`.
+
 ### Speech side and extras
 - **Speech** (`app/speech.py`): webrtcvad (fallbacks: silero, energy) cuts the audio
   into phrases (0.8 s of silence ends one); faster-whisper base int8 transcribes them

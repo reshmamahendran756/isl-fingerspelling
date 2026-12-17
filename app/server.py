@@ -74,7 +74,9 @@ CFG = load_demo_config()
 
 class Models:
     """Everything heavy, loaded once at start-up."""
-    recognizer: Recognizer = None
+    recognizer: Recognizer = None   # the ACTIVE sign model (Settings -> Model switches it)
+    recognizers: dict = {}          # every installed model choice: key -> Recognizer
+    active: str | None = None       # key of the active one
     transcriber: Transcriber = None
     vad_name: str = "?"
     stt_error: str | None = None
@@ -88,15 +90,61 @@ class Models:
     clip_results: dict = {}
     recording: set = set()          # sign connections recording (or recognising) right now
     fullrate_busy = 0               # full-rate words being processed (overlay MediaPipe pauses)
+    camera: dict = {}               # last webcam resolution reported by a browser
     jobs: dict = {}                 # uploaded-video jobs: id -> state, progress, results
     vocab: list = []
 
 
-def load_models():
+def model_choices() -> dict:
+    """The sign models the demo can switch between (configs/demo.yaml -> model.choices).
+    An old config with only model.checkpoint / model.config gives one choice, "base"."""
     mc = CFG["model"]
-    Models.recognizer = Recognizer(str(ROOT / mc["checkpoint"]), str(ROOT / mc["config"]),
-                                   beam_width=mc["beam_width"], threads=mc["threads"])
-    log.info("sign model loaded: %s (epoch %s)", mc["checkpoint"], Models.recognizer.ckpt_epoch)
+    if "choices" in mc:
+        return mc["choices"]
+    return {"base": {"label": "Demo model", "checkpoint": mc["checkpoint"], "config": mc["config"]}}
+
+
+def load_recognizer(key: str, c: dict) -> Recognizer | None:
+    """One model choice -> Recognizer, or None if its checkpoint is not on this laptop.
+    A missing LM file only switches the LM off (logged), it never stops the demo."""
+    mc = CFG["model"]
+    ckpt = ROOT / c["checkpoint"]
+    if not ckpt.exists():
+        log.warning("model choice %s: %s not found, not offered", key, c["checkpoint"])
+        return None
+    lm = c.get("lm")
+    lm_path = ROOT / lm if lm and (ROOT / lm).exists() else None
+    if lm and lm_path is None:
+        log.warning("model choice %s: LM %s not found, decoding without LM", key, lm)
+    r = Recognizer(str(ckpt), str(ROOT / c["config"]), beam_width=mc["beam_width"],
+                   threads=mc["threads"], lm_path=str(lm_path) if lm_path else None,
+                   lm_alpha=c.get("lm_alpha", 0.0), lm_beta=c.get("lm_beta", 0.0),
+                   tta_speeds=c.get("tta_speeds"))
+    r.key, r.label, r.checkpoint = key, c.get("label", key), c["checkpoint"]
+    log.info("sign model %s loaded: %s (epoch %s, LM %s a=%s b=%s, TTA %s)", key, c["checkpoint"],
+             r.ckpt_epoch, "on" if r.lm and (r.lm_alpha or r.lm_beta) else "off", r.lm_alpha,
+             r.lm_beta, r.tta_speeds)
+    return r
+
+
+def set_active_model(key: str) -> None:
+    with Models.rec_lock:                          # never in the middle of a recognition
+        Models.recognizer = Models.recognizers[key]
+        Models.active = key
+
+
+def load_models():
+    for key, c in model_choices().items():
+        r = load_recognizer(key, c)
+        if r is not None:
+            Models.recognizers[key] = r
+    if not Models.recognizers:
+        raise RuntimeError("no sign model found (configs/demo.yaml -> model.choices)")
+    default = CFG["model"].get("default", next(iter(Models.recognizers)))
+    if default not in Models.recognizers:
+        log.warning("default model %s not installed; using %s", default, next(iter(Models.recognizers)))
+        default = next(iter(Models.recognizers))
+    set_active_model(default)
     Models.vocab = load_vocab(ROOT / CFG["vocab"]["file"])
     sc = dict(CFG["speech"])
     sc["model_dir"] = str(ROOT / sc["model_dir"])
@@ -233,13 +281,40 @@ async def api_alphabet():
 @app.get("/api/health")
 def health():
     r = Models.recognizer
-    return {"ok": r is not None, "model": CFG["model"]["checkpoint"],
+    return {"ok": r is not None, "model": r.checkpoint if r else None,
+            "model_key": Models.active, "model_label": r.label if r else None,
             "model_epoch": r.ckpt_epoch if r else None,
+            "lm": bool(r and r.lm and (r.lm_alpha or r.lm_beta)),
+            "tta": list(r.tta_speeds) if r else None,
             "model_source": (ROOT / "models" / "demo_model_source.txt").read_text().strip()
             if (ROOT / "models" / "demo_model_source.txt").exists() else None,
             "vad": Models.vad_name,
             "stt": Models.transcriber.backend if Models.transcriber else None,
-            "stt_error": Models.stt_error, "uptime_s": round(time.time() - Models.started)}
+            "stt_error": Models.stt_error, "camera": Models.camera, "uptime_s": round(time.time() - Models.started)}
+
+
+@app.get("/api/models")
+def list_models():
+    """Model choices for the settings dropdown (installed = its checkpoint exists)."""
+    out = []
+    for key, c in model_choices().items():
+        r = Models.recognizers.get(key)
+        out.append({"key": key, "label": c.get("label", key), "installed": r is not None,
+                    "epoch": r.ckpt_epoch if r else None,
+                    "lm": bool(r and r.lm and (r.lm_alpha or r.lm_beta)),
+                    "tta": list(r.tta_speeds) if r else None})
+    return {"active": Models.active, "choices": out}
+
+
+@app.post("/api/model")
+async def choose_model(payload: dict):
+    """Switch the active sign model (for everyone using this server; reset on restart)."""
+    key = str(payload.get("key", ""))
+    if key not in Models.recognizers:
+        raise HTTPException(404, f"model '{key}' is not installed")
+    await asyncio.get_running_loop().run_in_executor(None, set_active_model, key)
+    log.info("active sign model -> %s", key)
+    return list_models()
 
 
 @app.get("/api/config")
@@ -507,6 +582,11 @@ async def ws_sign(ws: WebSocket):
                                 session.cfg[k] = type(CFG["sign"][k])(min(max(float(v), lo), hi))
                         if session.state != RECORDING:
                             session.reset()                    # new start_frames -> new buffer
+                    elif cmd.get("type") == "camera":          # what the webcam really gives
+                        log.info("webcam: %sx%s at %s fps (asked %sx%s@%s)", cmd.get("width"),
+                                 cmd.get("height"), cmd.get("fps"), cmd.get("asked_width"),
+                                 cmd.get("asked_height"), cmd.get("asked_fps"))
+                        Models.camera = {k: cmd.get(k) for k in ("width", "height", "fps")}
                     elif cmd.get("type") == "rec_start":       # backup Record button
                         session.manual_start()
                     elif cmd.get("type") == "rec_stop":

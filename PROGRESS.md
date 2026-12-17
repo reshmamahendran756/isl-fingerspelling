@@ -9,11 +9,11 @@ Status: todo / doing / done / failed / skipped
 
 | Step | Status | Notes |
 |---|---|---|
-| A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | todo | |
+| A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | doing | code committed; val grid running (logs/lm_grid_epoch84.log) |
 | A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | todo | |
-| A3 webcam 1280x720@30 request + log real resolution | todo | |
+| A3 webcam 1280x720@30 request + log real resolution | done | fake cam gives 640x480 (logged); fallbacks 640x480, any |
 | A4 TTA speed 0.9/1.0/1.1 (keep only if val CER better and < 6 s) | todo | |
-| A5 model dropdown + top-bar model name; Firefox note "Use Chrome…" | todo | |
+| A5 model dropdown + top-bar model name; Firefox note "Use Chrome…" | done | e2e test passes; Firefox note not browser-tested (no Firefox in Playwright) |
 | B0 wait for iSign extraction (pid 8422; check every 10 min) | todo | |
 | B1 delete 0-byte npz, re-extract missing, final count | todo | |
 | B2 quality filter (hands missing > 40 %?) | todo | |

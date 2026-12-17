@@ -20,6 +20,16 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   `lm_beta`, `tta_speeds` (all off by default).
 - `tools/compare_decoding.py`: greedy / beam / beam+LM grid / TTA on ISL-FS validation.
 - Tests: `tests/test_char_lm.py`.
+- **Model dropdown** (Settings → Sign model, `GET /api/models`, `POST /api/model`): every
+  installed model choice in `configs/demo.yaml → model.choices` is loaded; the top bar shows
+  the active model (+ LM / TTA). `/api/health` gives model_key, model_label, lm, tta, camera.
+- Webcam asks for **1280x720 at 30 fps** (fallbacks 640x480, any) and logs the real size.
+- Firefox: the overlay note says "Use Chrome for smooth hand tracking".
+- e2e test `test_model_dropdown_and_camera_report`.
+
+### Changed (overnight)
+- `configs/demo.yaml`: `model.checkpoint/config` replaced by `model.default` + `model.choices`
+  (old configs still work: one choice "base").
 
 ### Changed (demo: webcam overlay drawn in the browser)
 - **No more lagging keypoint dots:** the browser runs MediaPipe Tasks for JavaScript

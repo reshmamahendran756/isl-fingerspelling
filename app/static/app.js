@@ -173,7 +173,8 @@ let camStream = null, sendTimer = null, lastKp = null;
 
 const signSock = new ReconnectingSocket("/ws/sign", {
   onStatus: ok => { $("conn-sign").className = "chip " + (ok ? "on" : "off");
-                    if (ok) sendSignConfig();          // settings survive a reconnect
+                    if (ok) { sendSignConfig();        // settings survive a reconnect
+                              if (state.camOn) reportCamera(); }
                     if (!ok && state.camOn) showBanner("Connection to the server lost – reconnecting…");
                     else if (ok) showBanner(""); },
   onMessage: onSignMessage,
@@ -264,9 +265,37 @@ function onSignMessage(m) {
   }
 }
 
+// Webcam: ask for 1280x720 at 30 fps (more pixels per finger when the signer stands back);
+// "ideal" = the browser gives the closest the camera can do. If even that fails (old camera,
+// strict driver), fall back to 640x480, then to anything. The real size is logged.
+const CAM_TRIES = [
+  { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+  { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+  true,
+];
+async function openCamera() {
+  let lastErr;
+  for (const v of CAM_TRIES) {
+    try { return await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); }
+    catch (e) {
+      lastErr = e;
+      if (e.name === "NotAllowedError" || e.name === "NotFoundError") throw e;   // retrying won't help
+    }
+  }
+  throw lastErr;
+}
+
+function reportCamera() {
+  const st = camStream && camStream.getVideoTracks()[0] ? camStream.getVideoTracks()[0].getSettings() : {};
+  state.camera = { width: st.width, height: st.height, fps: st.frameRate };
+  console.log("webcam:", state.camera);
+  if (signSock.ready) signSock.send(JSON.stringify({ type: "camera", ...state.camera,
+    asked_width: 1280, asked_height: 720, asked_fps: 30 }));
+}
+
 async function startCamera() {
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+    camStream = await openCamera();
   } catch (e) {
     showBanner(e.name === "NotAllowedError" ? "Camera permission was refused. Allow the camera in the address bar, then press Start camera. (Backup: the test-clips page.)"
              : e.name === "NotFoundError" ? "No camera found. Use the test-clips page instead (link at the top right)."
@@ -276,6 +305,7 @@ async function startCamera() {
   video.srcObject = camStream;
   $("cam-placeholder").classList.add("hidden");
   state.camOn = true;
+  reportCamera();
   setSignerStatus("waiting");
   $("btn-cam").textContent = "Stop camera"; $("btn-cam").classList.add("stop");
   signSock.open();
@@ -305,6 +335,8 @@ async function chooseOverlay() {
                 ") – the slower server overlay is used. Recognition is not affected.";
   }
   if (!state.camOn) return;
+  // Firefox runs the browser hand tracking much slower than Chrome (WebGL/wasm): say so
+  if (/firefox/i.test(navigator.userAgent)) note = ("Use Chrome for smooth hand tracking. " + note).trim();
   state.overlayMode = mode;
   state.overlayDelegate = BrowserPose.info.delegate;
   showOverlayNote(note);
@@ -719,6 +751,18 @@ function applyLook() {
   const size = localStorage.getItem("captionSize");
   if (size) document.documentElement.style.setProperty("--caption-size", size + "px");
 }
+// top bar: which sign model is active (+ LM / TTA), and the speech engine
+function showModelInfo(h) {
+  state.health = h;
+  const extras = [h.lm ? "LM" : "", h.tta && h.tta.length > 1 ? "TTA" : ""].filter(Boolean).join("+");
+  $("model-info").textContent = `${h.model_label || "Model"}${extras ? " · " + extras : ""} · ${(h.stt || "no STT").replace("faster-whisper", "Whisper")}`;
+  $("model-info").title = `Sign model: ${h.model} (epoch ${h.model_epoch}; spelling LM ${h.lm ? "on" : "off"}; ` +
+    `speeds ${(h.tta || [1]).join("/")}) · Speech: ${h.stt} · VAD: ${h.vad} · all offline`;
+}
+async function refreshModelInfo() {
+  try { showModelInfo(await (await fetch("/api/health")).json()); } catch (e) {}
+}
+
 function setupSettings() {
   applyLook();
   if (!state.features.settings_panel) return;
@@ -762,6 +806,20 @@ function setupSettings() {
         localStorage.setItem("signCfg", JSON.stringify(cur)); r.previousSibling.textContent = `${label}: ${r.value}`;
         sendSignConfig(); };
     }
+    // sign model (all installed models are loaded by the server; switching is instant)
+    const msel = row("Sign model", document.createElement("select"));
+    msel.id = "model-select";
+    fetch("/api/models").then(r => r.json()).then(v => {
+      msel.innerHTML = v.choices.map(c => `<option value="${c.key}" ${c.installed ? "" : "disabled"}>` +
+        `${c.label.replace(/</g, "")}${c.installed ? "" : " (not installed)"}</option>`).join("");
+      msel.value = v.active;
+    }).catch(() => {});
+    msel.onchange = async () => {
+      const r = await fetch("/api/model", { method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ key: msel.value }) });
+      if (!r.ok) showBanner("Could not switch the model");
+      refreshModelInfo();
+    };
     // full-frame-rate recognition (on by default; off = recognise the overlay frames)
     const fr = checkRow("Full-frame-rate recognition (30 fps recording)", fullRateOn());
     if (!Recorder.supported) { fr.disabled = true; fr.parentNode.title = "This browser cannot record video (MediaRecorder)"; }
@@ -949,8 +1007,7 @@ async function init() {
   try {
     const h = await (await fetch("/api/health")).json();
     if (h.stt_error) showBanner("Speech recognition unavailable: " + h.stt_error);
-    $("model-info").textContent = `Model ep.${h.model_epoch} · ${(h.stt || "no STT").replace("faster-whisper", "Whisper")}`;
-    $("model-info").title = `Sign model: ${h.model} (epoch ${h.model_epoch}) · Speech: ${h.stt} · VAD: ${h.vad} · all offline`;
+    showModelInfo(h);
   } catch (e) {}
   setupQuick();
   setupSettings();

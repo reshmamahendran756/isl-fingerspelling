@@ -15,6 +15,10 @@
    full-frame-rate recognition (default) a word takes ~3-5 s to appear on a free CPU; on a busy
    CPU it can take 10 s and then falls back to the faster, less accurate live frames.
 6. Keep the **/clips** page open in a second tab as the backup.
+8. ⚙ Settings → **Sign model**: the installed models (all loaded at start; switching is
+   instant and lasts until the server restarts). The top bar shows the active one (+ "LM" /
+   "TTA" when the spelling LM or test-time augmentation is on). Use **Chrome**: Firefox shows
+   "Use Chrome for smooth hand tracking" (its browser hand tracking is much slower).
 7. Optional: ⚙ Settings → **Restrict to vocabulary** with the names you will sign (one per line,
    **Save list**). The top bar then shows a yellow **Vocabulary mode** label: say so in the demo,
    the result is then always one of the listed words.

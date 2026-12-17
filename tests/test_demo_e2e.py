@@ -467,3 +467,36 @@ def test_vocabulary_mode(server, media):
     assert words[0]["vocab"]["word"] == "rwanda"
     assert "Vocabulary mode" in chat and "raw prediction" in chat
     assert not errors, errors
+
+
+def test_model_dropdown_and_camera_report(server, media):
+    """Settings -> Sign model lists every model choice (not installed = disabled), switching
+    works and the top bar shows the active model; the page asks for 1280x720 and reports
+    the camera's real resolution to the server (/api/health -> camera)."""
+    from playwright.sync_api import sync_playwright
+    models = json.load(urllib.request.urlopen(URL + "/api/models", timeout=5))
+    installed = [c for c in models["choices"] if c["installed"]]
+    assert installed, "no installed sign model"
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page, errors = open_page(b)
+        page.wait_for_function("document.getElementById('model-info').textContent.length > 3")
+        active = next(c for c in models["choices"] if c["key"] == models["active"])
+        assert active["label"] in page.inner_text("#model-info")
+        page.click("#btn-settings")
+        page.wait_for_selector("#model-select option", state="attached")
+        opts = page.eval_on_selector_all("#model-select option", "os => os.map(o => [o.value, o.disabled])")
+        assert {k for k, _ in opts} == {c["key"] for c in models["choices"]}
+        assert all(dis == (not c["installed"]) for (k, dis), c in zip(opts, models["choices"]))
+        target = installed[-1]["key"]                    # switch (to itself if only one)
+        page.select_option("#model-select", target)
+        page.wait_for_function(f"document.getElementById('model-info').textContent.includes({json.dumps(installed[-1]['label'])})")
+        page.select_option("#model-select", models["active"])    # back to the default
+        page.wait_for_timeout(500)
+        cam = page.evaluate("state.camera")
+        b.close()
+    assert not errors, errors
+    h = _health()
+    assert h["model_key"] == models["active"]
+    assert h["camera"].get("width") == cam["width"] and cam["width"], (h["camera"], cam)
+    RESULTS["model_dropdown"] = {"choices": models["choices"], "camera_in_test": cam}
