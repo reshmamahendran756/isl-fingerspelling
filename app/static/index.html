@@ -49,11 +49,11 @@
       <button id="btn-speak-again" class="btn small signer-btn" disabled title="Say the last recognised word aloud again">🔊 Speak again</button>
     </div>
     <div id="signer-words" class="signer-words" aria-live="polite"><span class="words-empty">Nothing recognised yet</span></div>
+    <button id="btn-upload" class="btn upload-btn hidden" title="Recognise every fingerspelled word in a video file (mp4, webm, mov; up to 60 s, 200 MB)">⬆ Upload a signing video → get text and speech</button>
+    <input id="upload-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
     <div class="controls">
       <button id="btn-cam" class="btn">Start camera</button>
       <button id="btn-rec" class="btn ghost" title="Backup if the automatic start does not trigger">● Record sign</button>
-      <button id="btn-upload" class="btn ghost hidden" title="Recognise every fingerspelled word in a video file (mp4, webm, mov; up to 60 s)">⬆ Upload video</button>
-      <input id="upload-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
       <span class="stats" id="stats">–</span>
     </div>
     <div id="quick" class="quick hidden"></div>

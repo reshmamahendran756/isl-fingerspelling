@@ -8,6 +8,13 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
+### Changed
+- **Upload is easy to find:** the button is now a big green dashed button inside the Signer panel,
+  "⬆ Upload a signing video → get text and speech" (was a small "Upload video" next to Record).
+  While the video is processed the signer status says "Recognising video"; the words go to the
+  Signer panel's "Recognised words" and the chat, and are spoken. Upload errors are also shown in
+  the Signer panel. The e2e upload test (3 standard-split test clips) now checks all of this.
+
 ### Added
 - **Alphabet reference page `/alphabet`** (link "🔤 Alphabet" in the top bar): A-Z, each letter
   as a looping hand-and-arm skeleton (left/right hand in different colours, no faces, no images)

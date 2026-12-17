@@ -193,6 +193,9 @@ body {
 .caption-label { color: var(--speaker); font-weight: 700; font-size: 18px; white-space: nowrap; }
 .stage { max-height: 40vh; }
 @media (max-height: 740px) { .stage { max-height: 34vh; } }
+.btn.upload-btn { width: 100%; margin-top: 10px; padding: 11px 16px; font-size: 16px; font-weight: 700;
+                  background: var(--signer-bg); color: var(--text); border: 2px dashed var(--signer); }
+.btn.upload-btn:hover { background: rgba(47,191,136,.28); }
 
 /* --- alphabet page (2026-12-17) --- */
 .alphabet-page { overflow-y: auto; }

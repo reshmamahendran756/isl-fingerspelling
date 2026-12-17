@@ -704,6 +704,8 @@ function setUpload(frac, text, isError) {
 }
 function uploadError(text, code) {
   setUpload(0, text, true);
+  stopRecognising();
+  addSignerNote("Video: " + text);
   state.uploads.push({ name: up.file && up.file.name, error: code || "error", message: text });
 }
 function closeUpload() {
@@ -727,6 +729,7 @@ function startUpload(file) {
   if (file.size > uc.max_mb * 1048576)
     return uploadError(`The file is larger than ${uc.max_mb} MB.`, "too_large");
   setUpload(0, "Uploading…");
+  startRecognising("Recognising video");
   const fd = new FormData();
   fd.append("file", file);
   const xhr = new XMLHttpRequest();
@@ -757,6 +760,7 @@ async function pollUpload() {
 
 async function showUploadResults(j) {
   setUpload(1, "");
+  stopRecognising();
   try { up.overlay = (await (await fetch(`/api/upload/${up.job}/overlay`)).json()).frames || []; } catch (e) {}
   // play the file itself; if Chrome cannot decode it (e.g. MPEG-4 Part 2), a WebM copy
   $("upload-stage").classList.remove("hidden");
@@ -776,6 +780,7 @@ async function showUploadResults(j) {
     li.onclick = () => { upVideo.currentTime = r.start_s; upVideo.play(); };
     list.appendChild(li);
   });
+  // each word goes to the signer panel ("Recognised words") and the chat, then all are spoken
   for (const r of words) addResultMessage(r, "Signer (video)", `${r.start_s.toFixed(1)}–${r.end_s.toFixed(1)} s of ${up.file.name}`);
   if (words.length) {
     setUpload(1, `${words.length} word${words.length > 1 ? "s" : ""} recognised in ${j.duration_s} s of video.`);

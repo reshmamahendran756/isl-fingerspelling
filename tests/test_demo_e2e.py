@@ -338,7 +338,10 @@ def _upload(page, path, timeout=120):
 
 def test_upload_videos(server, media):
     """Upload 3 test-set clips (mp4): every frame processed, words recognised, added to the
-    chat as 'Signer (video)', video shown with the keypoint overlay, result downloadable."""
+    chat as 'Signer (video)', video shown with the keypoint overlay, result downloadable.
+    Part 3 (2026-12-17): the big button on the main page says "Upload a signing video -> get text
+    and speech"; each result goes to the SIGNER panel and is spoken; the signer status goes back
+    from "Recognising video" to Waiting / Camera off."""
     from playwright.sync_api import sync_playwright
     import pandas as pd
     from src.utils.metrics import cer
@@ -347,9 +350,12 @@ def test_upload_videos(server, media):
         b = launch(p, media["blank_video"], media["silent_wav"])
         page, errors = open_page(b)
         page.wait_for_selector("#btn-upload", state="visible", timeout=10000)
+        button = page.inner_text("#btn-upload")
+        button_in_signer = page.evaluate("!!document.querySelector('#signer-panel #btn-upload')")
         out = {}
         for uid in UPLOAD_UIDS:
             t0 = time.time()
+            n_spoken = page.evaluate("window.demoState.spoken.length")
             r = _upload(page, ROOT / "data/raw/isl_fs/videos" / f"{uid}.mp4")
             assert r and not r.get("error"), f"{uid}: {r}"
             words = [x for x in r["results"] if not x["empty"]]
@@ -358,11 +364,20 @@ def test_upload_videos(server, media):
             pred = " ".join(x["text"] for x in words)
             assert wait_for(page, "window.demoState.uploadOverlayDrawn === true", 20), "overlay never drawn"
             playable = wait_for(page, "document.getElementById('upload-video').readyState >= 2", 20)
+            panel = page.inner_text("#signer-words")
+            spoken_new = page.evaluate(f"window.demoState.spoken.slice({n_spoken})")
+            status = page.evaluate("window.demoState.signerStatus")
             out[uid] = {"reference": ref, "predicted": pred, "cer": round(cer([ref], [pred]), 4),
                         "segments": len(r["results"]), "frames_video": [x["frames_video"] for x in r["results"]],
                         "overlay_frames": r["overlayFrames"], "duration_s": r["duration_s"],
-                        "seconds_total": round(time.time() - t0, 1), "video_playable": bool(playable)}
+                        "seconds_total": round(time.time() - t0, 1), "video_playable": bool(playable),
+                        "spoken": spoken_new, "signer_status_after": status}
             assert playable, "uploaded video could not be shown"
+            for w in words:                       # every word in the signer panel and in the spoken text
+                shown = w["vocab"]["word"] if w.get("vocab") and w["vocab"].get("word") else w["text"]
+                assert shown in panel, f"{uid}: '{shown}' not in the signer panel"
+                assert any(shown in s for s in spoken_new), f"{uid}: '{shown}' was not spoken"
+            assert status in ("waiting", "off"), f"{uid}: signer status stuck at {status}"
         page.screenshot(path=str(OUT / "upload_video.png"))
         with page.expect_download() as dl:
             page.click("#upload-download")
@@ -370,7 +385,10 @@ def test_upload_videos(server, media):
         chat = page.inner_text("#chat")
         b.close()
     RESULTS["upload_videos"] = out
+    RESULTS["upload_button"] = {"text": button, "in_signer_panel": button_in_signer}
     assert not errors, errors
+    assert "Upload a signing video" in button and "get text and speech" in button, button
+    assert button_in_signer, "the upload button must be in the signer panel"
     assert chat.count("Signer (video)") >= len(UPLOAD_UIDS)
     last = out[UPLOAD_UIDS[-1]]["predicted"].split()[0]
     assert last in txt, "download does not contain the result"

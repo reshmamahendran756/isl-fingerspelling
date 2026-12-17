@@ -25,7 +25,7 @@
 | 1:05 | Signer | Raise both hands above the elbows and fingerspell a short name **slowly** (e.g. a name that the model recognised in rehearsal). Lower the hands when done. Signer status: Recording → Recognising (a few seconds: every frame is processed) → Waiting; the name appears big under "Recognised words" and in a green bubble, and is spoken aloud (letters coloured by confidence). **🔊 Speak again** repeats it. |
 | 1:30 | Presenter | If the name is slightly wrong: show **"Did you mean …?"** and tap *Yes*. Say honestly: "Live accuracy on new signers is our ongoing research; this model was trained on 3 news interpreters." |
 | 1:50 | Clerk | Speaks: *"Please wait at counter three."* → caption. Signer taps **Thank you**. |
-| 2:10 | Presenter | **⬆ Upload video** → choose a short recording of a signed name (mp4/webm/mov, ≤ 60 s) → progress bar → the video plays with the hand skeleton, each word appears as "Signer (video)" and is spoken. (Or open **/clips** → pick a ★ clip.) |
+| 2:10 | Presenter | **⬆ Upload a signing video → get text and speech** (big green button in the Signer panel) → choose a short recording of a signed name (mp4/webm/mov, ≤ 60 s) → progress bar → the video plays with the hand skeleton, each word appears in the Signer panel's "Recognised words" and in the chat as "Signer (video)", and is spoken; the signer status shows "Recognising video" meanwhile. (Or open **/clips** → pick a ★ clip.) |
 | 2:40 | Presenter | Show **Download .txt** (conversation record) and the Settings panel (caption size, dark/light). Close with the real numbers from PITCH.md. |
 
 ## Alphabet page (/alphabet)
@@ -66,7 +66,7 @@ are recognised exactly by this model (beam search, results/demo_model_eval/final
 | Captions pick up room noise | `speech.webrtc_aggressiveness: 3` in `configs/demo.yaml`, then restart. |
 
 ## Backup plan
-1. **Webcam fails / live recognition is poor** → **⬆ Upload video** with a pre-recorded clip of
+1. **Webcam fails / live recognition is poor** → **⬆ Upload a signing video** with a pre-recorded clip of
    the name, or the **/clips** page (always works: test-set videos through the same MediaPipe +
    model pipeline). Link "Backup: test clips" at the top.
 2. **VAD misbehaves (captions never start or never end)** → hold **🎤 Hold to talk** while

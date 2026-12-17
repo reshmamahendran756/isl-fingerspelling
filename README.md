@@ -43,7 +43,7 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
   **at the full camera frame rate**: a rolling 30 fps recording in the browser; MediaPipe runs on
   every frame of each word (3 threads), with an automatic fallback to the live frames if the CPU is too busy
 - Automatic start/stop of a recording from the hand position, plus a manual **Record** button
-- **Upload video** (mp4/webm/mov, ≤ 60 s): words found with the same hands-up/down logic, shown with
+- **Upload a signing video → get text and speech** (big button in the Signer panel; mp4/webm/mov, ≤ 60 s): words found with the same hands-up/down logic, shown with
   a keypoint overlay, added to the chat, spoken, downloadable as text
 - Optional **Vocabulary mode**: choose the closest word from an editable list (clearly labelled)
 - Live speech captions (webrtcvad + faster-whisper base, int8) with a **Hold to talk** backup
