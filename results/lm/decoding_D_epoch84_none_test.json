@@ -1,0 +1,32 @@
+{
+ "model": "models/demo_model.pt",
+ "model_fingerprint": "6857525-1797445878",
+ "config": "models/demo_config.yaml",
+ "split": "test",
+ "tta_speeds": [
+  1.0
+ ],
+ "lm_grid": [
+  [],
+  [
+   0.3
+  ],
+  [
+   1.0
+  ]
+ ],
+ "tta_mode": null,
+ "n_clips": 202,
+ "model_ms_per_clip": 11.9,
+ "greedy": {
+  "cer": 0.033215234720992026
+ },
+ "beam": {
+  "lm": null,
+  "cer": 0.033215234720992026,
+  "exact": 146,
+  "decode_ms_per_clip": 115.0
+ },
+ "beam_lm": [],
+ "best_lm": null
+}

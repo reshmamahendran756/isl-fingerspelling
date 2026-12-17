@@ -51,6 +51,15 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   rates, filter table incl. 40 %).
 
 ### Changed (overnight)
+- **New default demo model: ISL-FS + iSign fine-tune (epoch 30) + spelling LM (α 0.3, β 2.0),
+  no TTA** (`model.default: isign`), chosen on ISL-FS VALIDATION among 2 models × 3 TTA × with/
+  without LM (`results/overnight/val_comparison.md`): val beam CER 0.0405 (old default) → 0.0270.
+  **TEST** (202 clips, run once after the choice; `results/overnight/test_old_vs_new.md`):
+  old default greedy 0.0332 / beam 0.0332 (146 exact) → new default greedy 0.0252 / beam+LM
+  0.0204 (162 exact). Fine-tune: `results/runs/finetune_isign/standard/seed0/metrics.json`
+  (38 epochs, best 30, 176 min on the laptop CPU). The base model stays selectable (with its
+  own LM setting α 0.7, β 2.0). `models/demo_model_isign.pt` (not in git) +
+  `models/demo_config_isign.yaml` + `models/demo_model_isign_source.txt`.
 - **Signer framing on by default** (`sign.framing: true`, `framing_min_zoom: 3.0`), chosen on
   ISL-FS VALIDATION (`results/framing/val_framing.md`, simulated far-away signer on a 1280x720
   canvas; beam CER without → with crop): half size 0.0405 → 0.0369, 0.3 size 0.0432 → 0.0396,

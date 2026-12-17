@@ -1,0 +1,1 @@
+fine-tuned 2026-12-18 overnight: epoch 30 of configs/finetune_isign.yaml (from the epoch-84 demo model; ISL-FS train + 8,904 iSign segments, weight 0.5, frame loss 0.3); val greedy CER 0.0351

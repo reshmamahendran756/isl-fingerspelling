@@ -1,0 +1,32 @@
+{
+ "model": "checkpoints/finetune_isign/standard/seed0/best_finetuned.pt",
+ "model_fingerprint": "6903165-1797543136",
+ "config": "results/runs/finetune_isign/standard/seed0/config.yaml",
+ "split": "test",
+ "tta_speeds": [
+  1.0
+ ],
+ "lm_grid": [
+  [],
+  [
+   0.3
+  ],
+  [
+   1.0
+  ]
+ ],
+ "tta_mode": null,
+ "n_clips": 202,
+ "model_ms_per_clip": 12.0,
+ "greedy": {
+  "cer": 0.025243578387953942
+ },
+ "beam": {
+  "lm": null,
+  "cer": 0.025243578387953942,
+  "exact": 153,
+  "decode_ms_per_clip": 114.9
+ },
+ "beam_lm": [],
+ "best_lm": null
+}

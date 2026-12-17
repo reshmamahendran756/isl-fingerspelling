@@ -1,0 +1,145 @@
+{
+ "model": "checkpoints/finetune_isign/standard/seed0/best_finetuned.pt",
+ "model_fingerprint": "6903165-1797543136",
+ "config": "results/runs/finetune_isign/standard/seed0/config.yaml",
+ "split": "val",
+ "tta_speeds": [
+  0.9,
+  1.0,
+  1.1
+ ],
+ "lm_grid": [
+  [
+   "all"
+  ],
+  [
+   0.3,
+   0.5,
+   0.7,
+   1.0
+  ],
+  [
+   1.0,
+   2.0,
+   3.0
+  ]
+ ],
+ "tta_mode": "logprob",
+ "n_clips": 101,
+ "model_ms_per_clip": 33.7,
+ "greedy": {
+  "cer": 0.039568345323741004
+ },
+ "beam": {
+  "lm": null,
+  "cer": 0.03507194244604316,
+  "exact": 72,
+  "decode_ms_per_clip": 304.4
+ },
+ "beam_lm": [
+  {
+   "lm": "all",
+   "alpha": 0.3,
+   "beta": 2.0,
+   "cer": 0.02877697841726619,
+   "exact": 77,
+   "decode_ms_per_clip": 163.4
+  },
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 2.0,
+   "cer": 0.03327338129496403,
+   "exact": 75,
+   "decode_ms_per_clip": 162.1
+  },
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 3.0,
+   "cer": 0.03327338129496403,
+   "exact": 75,
+   "decode_ms_per_clip": 161.5
+  },
+  {
+   "lm": "all",
+   "alpha": 0.3,
+   "beta": 1.0,
+   "cer": 0.0341726618705036,
+   "exact": 73,
+   "decode_ms_per_clip": 159.6
+  },
+  {
+   "lm": "all",
+   "alpha": 0.3,
+   "beta": 3.0,
+   "cer": 0.0341726618705036,
+   "exact": 75,
+   "decode_ms_per_clip": 166.3
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 3.0,
+   "cer": 0.03507194244604316,
+   "exact": 74,
+   "decode_ms_per_clip": 160.6
+  },
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 1.0,
+   "cer": 0.03776978417266187,
+   "exact": 71,
+   "decode_ms_per_clip": 345.7
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 2.0,
+   "cer": 0.039568345323741004,
+   "exact": 71,
+   "decode_ms_per_clip": 161.3
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 1.0,
+   "cer": 0.04316546762589928,
+   "exact": 69,
+   "decode_ms_per_clip": 156.8
+  },
+  {
+   "lm": "all",
+   "alpha": 1.0,
+   "beta": 3.0,
+   "cer": 0.04946043165467626,
+   "exact": 66,
+   "decode_ms_per_clip": 152.3
+  },
+  {
+   "lm": "all",
+   "alpha": 1.0,
+   "beta": 2.0,
+   "cer": 0.052158273381294966,
+   "exact": 64,
+   "decode_ms_per_clip": 152.2
+  },
+  {
+   "lm": "all",
+   "alpha": 1.0,
+   "beta": 1.0,
+   "cer": 0.06025179856115108,
+   "exact": 62,
+   "decode_ms_per_clip": 162.1
+  }
+ ],
+ "best_lm": {
+  "lm": "all",
+  "alpha": 0.3,
+  "beta": 2.0,
+  "cer": 0.02877697841726619,
+  "exact": 77,
+  "decode_ms_per_clip": 163.4
+ }
+}

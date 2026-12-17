@@ -105,6 +105,19 @@
   fine-tune helps the beam search more than greedy.
 - 03:15 C epochs 20-32: best 0.0369 (ep 22) → 0.0360 (ep 26) → 0.0351 (ep 30); lr 1e-4 → 5e-5
   → 2.5e-5 by the plateau scheduler. Early stop expected at epoch 38 (~03:50) unless it improves.
+- 03:38 C finished: early stop after epoch 38 (8 epochs without a better val CER after epoch
+  30). Best epoch 30: val greedy CER 0.0351 (start 0.0396). best.pt = best_finetuned.pt =
+  epoch 30. 38 epochs × ~4.5 min; done 1 h 50 min before the 05:30 budget. Phase D starts now.
+- 03:40 D VALIDATION comparison (results/overnight/val_comparison.md; same LM grid α 0.3–1.0
+  × β 1–3 for every model/TTA; ties → steadiest neighbourhood): epoch84 beam 0.0405 / +LM
+  0.0315; fine-tune (epoch 30) beam 0.0342 / +LM 0.0270 (78/101 exact); TTA worse in every
+  case with the LM. DECISION: default = fine-tune + LM α 0.3 β 2.0, no TTA (α 0.3 is the grid
+  edge, but α 0.5 gives 0.0297 and all α ≤ 0.5 with β ≥ 2 beat no-LM; no extra search on
+  101 clips). Installed: models/demo_model_isign.pt (= best_finetuned.pt = best.pt, epoch 30),
+  demo_config_isign.yaml, source note; demo.yaml default isign; base keeps α 0.7 β 2.
+- 03:42 D TEST (once, settings fixed before): old default greedy 0.0332 / beam 0.0332
+  (146/202 exact) → new default greedy 0.0252 / beam+LM 0.0204 (162/202). Info-only rows
+  after the choice: epoch84+LM 0.0306, fine-tune without LM 0.0252 (both parts help).
 
 ---
 

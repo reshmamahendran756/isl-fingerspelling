@@ -1,0 +1,152 @@
+{
+ "split": "val (ISL-FS standard, 101 clips)",
+ "rows": [
+  {
+   "model": "epoch84",
+   "tta": "none",
+   "lm": null,
+   "cer_greedy": 0.039568345323741004,
+   "cer_beam": 0.040467625899280574,
+   "exact_beam": 69
+  },
+  {
+   "model": "epoch84",
+   "tta": "none",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.7,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.039568345323741004,
+   "cer_beam": 0.03147482014388489,
+   "exact_beam": 75,
+   "decode_ms_per_clip": 171.9,
+   "model_ms_per_clip": 21.9
+  },
+  {
+   "model": "epoch84",
+   "tta": "tta_logprob",
+   "lm": null,
+   "cer_greedy": 0.04316546762589928,
+   "cer_beam": 0.039568345323741004,
+   "exact_beam": 68
+  },
+  {
+   "model": "epoch84",
+   "tta": "tta_logprob",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.5,
+    "beta": 3.0
+   },
+   "cer_greedy": 0.04316546762589928,
+   "cer_beam": 0.0341726618705036,
+   "exact_beam": 74,
+   "decode_ms_per_clip": 175.3,
+   "model_ms_per_clip": 53.2
+  },
+  {
+   "model": "epoch84",
+   "tta": "tta_prob",
+   "lm": null,
+   "cer_greedy": 0.040467625899280574,
+   "cer_beam": 0.03776978417266187,
+   "exact_beam": 70
+  },
+  {
+   "model": "epoch84",
+   "tta": "tta_prob",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.5,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.040467625899280574,
+   "cer_beam": 0.03327338129496403,
+   "exact_beam": 74,
+   "decode_ms_per_clip": 150.9,
+   "model_ms_per_clip": 50.0
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "none",
+   "lm": null,
+   "cer_greedy": 0.03507194244604316,
+   "cer_beam": 0.0341726618705036,
+   "exact_beam": 73
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "none",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.3,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.03507194244604316,
+   "cer_beam": 0.02697841726618705,
+   "exact_beam": 78,
+   "decode_ms_per_clip": 161.7,
+   "model_ms_per_clip": 11.0
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "tta_logprob",
+   "lm": null,
+   "cer_greedy": 0.039568345323741004,
+   "cer_beam": 0.03507194244604316,
+   "exact_beam": 72
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "tta_logprob",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.3,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.039568345323741004,
+   "cer_beam": 0.02877697841726619,
+   "exact_beam": 77,
+   "decode_ms_per_clip": 163.4,
+   "model_ms_per_clip": 33.7
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "tta_prob",
+   "lm": null,
+   "cer_greedy": 0.03866906474820144,
+   "cer_beam": 0.0341726618705036,
+   "exact_beam": 73
+  },
+  {
+   "model": "finetune_isign",
+   "tta": "tta_prob",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.3,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.03866906474820144,
+   "cer_beam": 0.02877697841726619,
+   "exact_beam": 76,
+   "decode_ms_per_clip": 221.1,
+   "model_ms_per_clip": 32.4
+  }
+ ],
+ "chosen": {
+  "model": "finetune_isign",
+  "tta": "none",
+  "lm": {
+   "variant": "all",
+   "alpha": 0.3,
+   "beta": 2.0
+  },
+  "cer_greedy": 0.03507194244604316,
+  "cer_beam": 0.02697841726618705,
+  "exact_beam": 78,
+  "decode_ms_per_clip": 161.7,
+  "model_ms_per_clip": 11.0
+ },
+ "rule": "(validation only): lowest beam CER. A candidate replaces the current default\nonly if it is strictly better; on equal CER the simpler one wins (no TTA before TTA, the\ncurrent model before a new one)."
+}

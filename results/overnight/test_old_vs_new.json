@@ -1,0 +1,33 @@
+{
+ "old_default": {
+  "setup": {
+   "model": "epoch84",
+   "tta": "none",
+   "lm": null
+  },
+  "cer_greedy": 0.033215234720992026,
+  "cer_beam": 0.033215234720992026,
+  "exact_beam": 146,
+  "n_clips": 202
+ },
+ "new_default": {
+  "setup": {
+   "model": "finetune_isign",
+   "tta": "none",
+   "lm": {
+    "variant": "all",
+    "alpha": 0.3,
+    "beta": 2.0
+   },
+   "cer_greedy": 0.03507194244604316,
+   "cer_beam": 0.02697841726618705,
+   "exact_beam": 78,
+   "decode_ms_per_clip": 161.7,
+   "model_ms_per_clip": 11.0
+  },
+  "cer_greedy": 0.025243578387953942,
+  "cer_beam": 0.02037201062887511,
+  "exact_beam": 162,
+  "n_clips": 202
+ }
+}

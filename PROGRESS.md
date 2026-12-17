@@ -17,8 +17,8 @@ Status: todo / doing / done / failed / skipped
 | B0 wait for iSign extraction (pid 8422; check every 10 min) | done | finished 00:13 |
 | B1 delete 0-byte npz, re-extract missing, final count | done | 19 redone; 7,682 files, 9,156 segments all with keypoints |
 | B2 quality filter (hands missing > 40 %?) | done | 40 %: 252 of 9,156 dropped |
-| C fine-tune epoch-84 on ISL-FS + iSign (w 0.5, lambda 0.3), thread benchmark, ends ≤ 05:30 | doing | 2 threads, started 00:23, logs/finetune_isign.log |
+| C fine-tune epoch-84 on ISL-FS + iSign (w 0.5, lambda 0.3), thread benchmark, ends ≤ 05:30 | done | best epoch 30, val greedy 0.0351 (start 0.0396); ended 03:38 |
 | C' tune LM alpha/beta on val with epoch-84 | done | done early (A1) |
-| D compare on VAL (model × LM × TTA), pick default, TEST table | todo | |
+| D compare on VAL (model × LM × TTA), pick default, TEST table | done | fine-tune + LM: val 0.0270; TEST beam 0.0332 → 0.0204 |
 | D install models/demo_model_isign.pt, restart server, full e2e, tag night-done | todo | |
 | E MORNING.md | todo | |
