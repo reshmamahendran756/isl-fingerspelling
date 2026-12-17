@@ -10,6 +10,8 @@ data/raw/
 data/keypoints/**
 data/cache/
 data/realworld/**
+data/lm/
+# (data/lm/: character LM files + downloaded name/place lists; rebuilt by tools/build_char_lm.py)
 !data/**/.gitkeep
 # (data/splits/*.json, data/splits/*.csv and data/names.txt ARE committed: splits must be reproducible)
 
