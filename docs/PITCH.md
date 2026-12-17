@@ -6,9 +6,9 @@
 - At a bank, hospital, railway or police counter, a Deaf person and a clerk who does not
   sign must exchange **names, places and short answers**. Names have no sign of their own:
   they are **fingerspelled**, letter by letter.
-- India has **very few certified ISL interpreters** for its Deaf population, so in practice
-  there is usually nobody to help. *(Add a cited figure here before presenting: we do not
-  quote a number we have not checked.)*
+- India has **very few certified ISL interpreters**: the ISLRTC reports only about 300
+  (as cited by the ISLTranslate paper, Joshi et al., 2023), so in practice there is usually
+  nobody to help.
 - ISL fingerspelling is hard for computers: most letters use **both hands**, and the hands
   touch or overlap. Earlier ISL fingerspelling data has only **3 news interpreters**, so
   models may not work for ordinary people.
@@ -38,7 +38,7 @@ Status: (1)-(2) are implemented and unit-tested inside our two-hand Conformer; i
 training and the signer-independent results are **not done yet**. The demo currently runs
 the **MLP-BiLSTM baseline**.
 
-## Real numbers (all from our own runs, files in `results/`)
+## Real numbers (all from our own runs, files in `results/`; all result tables: [RESULTS.md](RESULTS.md))
 **Dataset (ISL-FS, `results/dataset_summary/`)**
 - 1,308 segments, 70.85 minutes, 499 source videos, 3 signers, 13,724 letters.
 
@@ -53,7 +53,7 @@ result: the paper needs 3 seeds and the signer-independent folds)
 | Checkpoint | Test clips | Greedy CER | Beam CER | Letter accuracy (beam) | File |
 |---|---|---|---|---|---|
 | epoch 32 (start of the night) | 202 | 0.0651 | 0.0629 | 93.7% | `results/demo_model_eval/epoch32.json` |
-| epoch 84 (final, early-stopped) | 202 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json` |
+| epoch 84 (final, early-stopped) | 202 | 0.0332 | 0.0332 | 96.7% | `results/demo_model_eval/final.json` |
 
 146 of the 202 test names are recognised exactly (beam). The standard split mixes signers:
 the test signers are also in training, so this is **not** a new-signer result.

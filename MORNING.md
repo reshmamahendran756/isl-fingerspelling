@@ -31,7 +31,7 @@ after a crash):
 | Checkpoint | Greedy CER | Beam CER | Source |
 |---|---|---|---|
 | epoch 32 (start of the night) | 0.0651 | 0.0629 | `results/demo_model_eval/epoch32.json` |
-| **epoch 84 (final; early stopping at epoch 104)** — now the demo model | **0.0332** | **0.0332** | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json` |
+| **epoch 84 (final; early stopping at epoch 104)** — now the demo model | **0.0332** | **0.0332** | `results/demo_model_eval/final.json` |
 
 Training resumed at 22:20 and stopped by itself (early stopping, patience 20) at about 00:00.
 This is a single-seed MLP-BiLSTM **demo** model; the paper still needs 3 seeds + signer folds.
@@ -82,7 +82,7 @@ Soak test (5 min, clip looping as webcam, final model): **48/48** exactly right,
 
 ## Where things are
 - `OVERNIGHT_LOG.md` (every decision/problem, in time order), `PROGRESS.md` (checklist),
-  `DEMO.md` (3-minute script, best clips, tuning, backup plan), `PITCH.md` (pitch + real numbers).
+  `docs/DEMO.md` (3-minute script, best clips, tuning, backup plan), `docs/PITCH.md` (pitch + real numbers).
 - Code: `app/` (server + pages), `src/infer.py`, `configs/demo.yaml`, `scripts/run_demo.sh`,
   `tests/test_demo_unit.py`, `tests/test_demo_e2e.py`, `tools/` (e2e media, eval, soak, live sim).
 - Git tags: `demo-ready-core` (Part A), `demo-ready` (final). Nothing was pushed.

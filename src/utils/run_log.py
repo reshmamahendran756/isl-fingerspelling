@@ -25,6 +25,25 @@ def git_info() -> dict:
             "uncommitted_changes": run("status", "--porcelain", "--untracked-files=no") != ""}
 
 
+def relative_command(argv: list[str] | None = None) -> str:
+    """The command line, with paths inside the current folder written relative to it.
+
+    sys.argv[0] is an absolute path (e.g. /home/<user>/.../src/train.py), which would put
+    a personal folder name into result files that are committed to git."""
+    argv = list(sys.argv if argv is None else argv)
+    cwd = Path.cwd().resolve()
+    out = []
+    for a in argv:
+        p = Path(a)
+        if p.is_absolute():
+            try:
+                a = str(p.resolve().relative_to(cwd))
+            except ValueError:
+                pass                                  # outside the repo: keep as it is
+        out.append(a)
+    return " ".join(out)
+
+
 def save_run_info(out_dir, config: dict, metrics: dict, git: dict | None = None) -> Path:
     """Write run_info.json with config, git state, versions, time and metrics.
     `git`: pass git_info() taken when the run STARTED (a long run may otherwise record a
@@ -33,7 +52,7 @@ def save_run_info(out_dir, config: dict, metrics: dict, git: dict | None = None)
     out.mkdir(parents=True, exist_ok=True)
     info = {
         "time": datetime.now().isoformat(timespec="seconds"),
-        "command": " ".join(sys.argv),
+        "command": relative_command(),
         "git": git if git is not None else git_info(),
         "python": platform.python_version(),
         "torch": torch.__version__,

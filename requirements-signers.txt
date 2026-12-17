@@ -1,0 +1,8 @@
+# OPTIONAL: signer labelling by face clustering (src/signers/, done once in Phase 1;
+# the official signer ids replaced it on 2026-12-15). Not needed to train or run the demo.
+# Install together with requirements.txt so protobuf stays < 5 (mediapipe):
+#   pip install -r requirements.txt -r requirements-signers.txt
+# The buffalo_s model (128 MB) downloads on first use; it is for non-commercial research only.
+# Face crops / embeddings it writes (data/cache/signer_faces/) must never be committed.
+insightface==2.1
+onnxruntime==1.32.0

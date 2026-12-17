@@ -1,40 +1,93 @@
-# Large data: never commit videos, keypoints or our volunteers' recordings
-data/raw/**
+# ---------------------------------------------------------------------------
+# What must NEVER be pushed (see DATA_LICENSE.md and CLAUDE.md "Data rules"):
+#   ISL-FS videos and anything derived from them (keypoints, caches, weights),
+#   faces of interpreters / volunteers, secrets, personal machine files.
+# Run `bash scripts/safety_check.sh` before pushing.
+# ---------------------------------------------------------------------------
+
+# --- Data: videos, keypoints, caches, our volunteers' recordings ---
+data/raw/
 data/keypoints/**
+data/cache/
 data/realworld/**
 !data/**/.gitkeep
-# (data/splits/*.json IS committed: splits must be reproducible)
+# (data/splits/*.json, data/splits/*.csv and data/names.txt ARE committed: splits must be reproducible)
 
-# Model weights / checkpoints
+# --- Faces (interpreters / volunteers): local only ---
+# face crops, embeddings and thumbnails are written under data/cache/signer_faces/
+**/signer_faces/
+**/face_crops/
+**/thumbnails/
+*.faces.npz
+results/signer_labels/*.jpg
+# demo test screenshots show the ISL-FS interpreters
+results/demo_tests/*.png
+
+# --- Overlay videos and any other video / audio file ---
+results/keypoints/overlays/
+*.mp4
+*.webm
+*.avi
+*.mov
+*.mkv
+*.y4m
+*.wav
+*.mp3
+
+# --- Model weights / checkpoints (CC BY-NC: derived from ISL-FS) ---
 checkpoints/**
 !checkpoints/.gitkeep
+models/*.pt
 *.pt
 *.pth
 *.ckpt
+*.onnx
 
-# External repos are cloned, not committed
+# --- Per-run outputs (logs, predictions, checkpoints' run folders): local only ---
+# Summaries that the docs cite stay tracked (results/demo_model_eval/, results/*/summary.md ...).
+results/runs/
+
+# --- Whisper / Hugging Face / other model caches ---
+models/whisper/
+.cache/
+huggingface/
+whisper_cache/
+
+# --- External repos are cloned, not committed ---
 baselines/*
 !baselines/.gitkeep
 
-# Python / tooling
-__pycache__/
-*.pyc
-.venv/
-venv/
-.ipynb_checkpoints/
-.env
+# --- Logs ---
+logs/
 *.log
 wandb/
-data/cache/
 
-# Images that show faces (interpreters / volunteers): local only
-results/signer_labels/*.jpg
-results/keypoints/overlays/
-logs/
+# --- Upload bundles for Colab / Kaggle ---
 colab_upload/
 
-# Demo test screenshots show the ISL-FS interpreters (faces): local only
-results/demo_tests/*.png
+# --- Python / tooling ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
 
-# Whisper models (downloaded overnight, ~600 MB) and checkpoints stay local
-models/whisper/
+# --- Secrets ---
+.env
+.env.*
+*.pem
+*.key
+kaggle.json
+
+# --- Editors / OS ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- Local AI-assistant files (personal settings) ---
+.claude/settings.local.json

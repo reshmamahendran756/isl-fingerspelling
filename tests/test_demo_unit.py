@@ -95,6 +95,7 @@ def test_phrase_segmenter_energy():
     assert events[0] == "start" and "final" in events
 
 
+@pytest.mark.data
 def test_recognizer_on_saved_keypoints():
     """The demo model reads the same keypoint layout as training (if files exist)."""
     import json

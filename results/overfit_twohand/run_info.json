@@ -1,6 +1,6 @@
 {
  "time": "2026-12-15T21:25:43",
- "command": "/home/reshma/Desktop/isl-fingerspelling/src/overfit_test.py --config configs/overfit_twohand.yaml",
+ "command": "src/overfit_test.py --config configs/overfit_twohand.yaml",
  "git": {
   "commit": "ed7fde4f792058113f6fa9fc52bba76b891bee04",
   "uncommitted_changes": true

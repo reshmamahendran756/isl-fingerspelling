@@ -1,166 +1,269 @@
-# Real-World ISL Fingerspelling Recognition (Two-Hand-Aware Model)
+# Two-Hand-Aware ISL Fingerspelling Recognition
 
-Recognise Indian Sign Language (ISL) **fingerspelling**: spelling a word letter by letter
-with hand shapes. Most ISL letters use **both hands**, and the hands often touch.
+*Fingerspelled names to speech, speech to captions: a two-way assistant for Indian Sign
+Language users at real-world service counters.*
 
-Earlier ISL fingerspelling datasets only include 3 news interpreters. This project:
+[![Python 3.11](https://img.shields.io/badge/python-3.10%20%7C%203.11-blue.svg)](https://www.python.org/)
+[![Code licence: MIT](https://img.shields.io/badge/code-MIT-green.svg)](LICENSE)
+[![Data licence: CC BY-NC 4.0](https://img.shields.io/badge/data-CC%20BY--NC%204.0-lightgrey.svg)](DATA_LICENSE.md)
+[![tests](https://github.com/OWNER/REPO/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/tests.yml)
 
-1. Builds a **two-hand-aware keypoint model** (body normalisation, hand-to-hand interaction
-   features, missing-hand robustness, Conformer encoder + CTC loss) meant to generalise
-   to new signers.
-2. Records a **real-world test set** (10-20 ordinary signers, webcam/phone). Used for
-   testing only.
-3. Compares the model with baselines (MLP-BiLSTM, HandReader-KP, optionally OpenFS) and runs ablations.
-4. Ships a **two-way demo** for service counters: sign → text → speech, and speech → text.
+> Replace `OWNER/REPO` in this file, CONTRIBUTING.md and CHANGELOG.md after creating the GitHub repo.
 
-## Setup
+## The problem
+At a bank, hospital, railway or police counter, a Deaf person and a clerk who does not
+sign must exchange **names, places and short answers**. Names have no sign of their own:
+they are **fingerspelled**, letter by letter. Interpreters are rare: the Indian Sign
+Language Research and Training Centre (ISLRTC) reports only **about 300 certified ISL
+interpreters** in India, as cited by the ISLTranslate paper (Joshi et al., 2023).
 
-### Local (Linux / WSL2)
+ISL fingerspelling is hard for computers: **most letters use both hands**, and the hands
+touch or overlap, so hand trackers lose one of them (in our measurements, a hand is
+missing in 22% of frames when the hands are closest). Public ISL fingerspelling data
+contains only **3 news interpreters**, so models may not work for ordinary people.
+
+## What the app does
+- **Sign → speech:** webcam → hand/body keypoints → our recogniser → text in the chat,
+  spoken aloud. Recording starts by itself when the hands are raised.
+- **Speech → captions:** microphone → voice detection → Whisper → big live captions.
+- Runs **fully offline on a laptop CPU** in Chrome (`http://localhost:8000`).
+
+<!-- Screenshot / GIF: put it in docs/images/ (see docs/images/README.md) and uncomment:
+![Two-way demo](docs/images/demo.png) -->
+*Screenshot placeholder: `docs/images/demo.png` (to be added; must not show ISL-FS interpreters).*
+
+## Features
+- Live fingerspelling recognition from the webcam (MediaPipe Holistic + MLP-BiLSTM + CTC beam search)
+- Automatic start/stop of a recording from the hand position, plus a manual **Record** button
+- Live speech captions (webrtcvad + faster-whisper base, int8) with a **Hold to talk** backup
+- Spoken output (browser voice, offline pyttsx3 fallback)
+- Letter-by-letter reveal coloured by confidence; "Did you mean …?" name correction
+- Quick phrases, hand-tracking quality meter, transcript download, settings panel (all behind flags)
+- `/clips` backup page: test videos through the same pipeline
+- Research code: keypoint extraction, preprocessing with missing-hand handling, leak-checked
+  signer-independent splits, baselines (MLP-BiLSTM, HandReader-KP), our two-hand Conformer
+
+## Architecture
+```mermaid
+flowchart LR
+  CAM[Webcam] --> MP[MediaPipe Holistic<br/>54 keypoints]
+  MP --> PRE[Preprocessing<br/>normalise + features]
+  PRE --> MOD[MLP-BiLSTM + CTC]
+  MOD --> BEAM[Beam search]
+  BEAM --> TXT[Text]
+  TXT --> TTS[Speech]
+  MIC[Microphone] --> VAD[VAD]
+  VAD --> WH[Whisper]
+  WH --> CAP[Captions]
+```
+Details (preprocessing, models, CTC, decoding, the app): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Results
+Real numbers only, each from a file in `results/`. All tables: [docs/RESULTS.md](docs/RESULTS.md).
+
+| Model | Split | Test clips | Seeds | Greedy CER | Beam CER | Letter accuracy | Source |
+|---|---|---|---|---|---|---|---|
+| MLP-BiLSTM (baseline, demo model, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/demo_model_eval/final.json` |
+
+146 of the 202 test words are recognised exactly (beam search).
+
+> ⚠️ The `standard` split (the official ISL-FS split by video) has the **same 3 signers in
+> train and test**. This is **not** a new-signer result, and it is one seed (the paper
+> will report mean ± std over 3 seeds). Signer-independent and real-world results: **not run yet**.
+
+Live pipeline (same model, standard test clips): 7/10 exact on test videos run through
+MediaPipe (`results/demo_infer/final/summary.json`); a clip looped for 5 min as the webcam
+was recognised 48/48 times (`results/demo_tests/soak_final_sign_only.json`).
+
+## Quick start
+### 1. Install (Linux / WSL2, Python 3.10 or 3.11)
 ```bash
-# Python 3.10 or 3.11 is required (MediaPipe does not support 3.13+ yet)
-python3.11 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/OWNER/REPO.git isl-fingerspelling && cd isl-fingerspelling
+python3.11 -m venv .venv && source .venv/bin/activate
 pip install --upgrade pip
-pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch
-pip install -r requirements.txt
-sudo apt install ffmpeg      # needed to read some videos and for Whisper
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu   # CPU-only torch
+pip install -r requirements.txt -r requirements-dev.txt
+sudo apt install ffmpeg                    # video reading + Whisper
+bash scripts/install_hooks.sh              # pre-commit hook (contributors)
+python -m pytest -m "not data and not browser" -q    # fast unit tests
+```
+On Colab/Kaggle (GPU): `notebooks/train_colab.ipynb` / `notebooks/train_kaggle.ipynb`.
+
+### 2. Get the dataset (not in this repo)
+ISL-FS is downloaded from Hugging Face (`salik2610/ISL-Fingerspelling` videos, 1.8 GB;
+`kirandevraj/ISL-Fingerspelling` official CSV/JSON). Licence CC BY-NC 4.0.
+```bash
+python -m src.data.download              # -> data/raw/isl_fs/ + data/raw/isl_fs_official/
+python -m src.data.inspect_dataset       # statistics -> results/dataset_summary/
+python -m src.data.make_splits           # splits + leak check -> data/splits/ (already committed)
 ```
 
-### Colab / Kaggle
-Open the notebook in `notebooks/` (added in a later phase). It clones this repo, installs
-`requirements.txt`, and saves checkpoints to Google Drive so a session timeout does not lose work.
+### 3. Extract keypoints
+```bash
+python -m src.data.extract_keypoints     # MediaPipe Holistic -> data/keypoints/isl_fs/ (~50 min on a laptop)
+python -m src.data.keypoint_report       # missing-hand report -> results/keypoints/
+```
 
-## Data pipeline (run from the repo root, with `.venv` active)
+### 4. Train
 ```bash
-python -m src.data.download              # 1. ISL-FS videos + csv -> data/raw/isl_fs/ (1.8 GB)
-                                         #    + official csv/json -> data/raw/isl_fs_official/
-python -m src.data.official_compare      #    official files vs ours -> results/official_dataset/summary.md
-python -m src.data.inspect_dataset       # 2. dataset statistics -> results/dataset_summary/
-python -m src.data.make_splits           # 4. standard + leave-one-signer-out splits (with leak check)
-python -m src.data.extract_keypoints     # 5. MediaPipe Holistic keypoints -> data/keypoints/isl_fs/
-python -m src.data.keypoint_report       # 6. missing-hand report + overlay videos -> results/keypoints/
-# Signer labels: official ids in data/splits/signer_labels.csv (written by make_splits).
-# Our earlier face clustering (kept for the record in data/splits/signer_labels_clustering.csv):
-#   python -m src.signers.sample_frames && python -m src.signers.embed_faces \
-#     && python -m src.signers.cluster_faces && streamlit run tools/label_signers.py
-```
-Phase 3 (preprocessing, dataset, metrics):
-```bash
-python -m pytest tests -q                # unit tests: CER, CTC decoding, preprocessing
-python -m src.data.preprocess_report     # feature size, swap fix / interpolation counts -> results/preprocess/
-python -m src.data.augment               # before/after pictures -> results/augment_check/
-python -m src.overfit_test               # tiny BiGRU must memorise 10 clips -> results/overfit/
-```
-Phase 4 (baselines; see `results/phase4_summary.md`):
-```bash
-# one run (saves last.pt every epoch; --resume continues after a crash or timeout)
 python -m src.train --config configs/baseline_mlp.yaml --split standard --seed 0 --resume
-# standard + 3 folds x 3 seeds (fold 3 = official_signer), in the background (survives closing the terminal)
-# (--threads 2 is fastest on this laptop, see results/speed/profile_mlp_bilstm.md;
-#  the default is one thread per physical core)
+# all splits x 3 seeds in the background:
 bash scripts/run_background.sh baseline_mlp --config configs/baseline_mlp.yaml --threads 2
-tail -f logs/baseline_mlp.log                       # progress (Ctrl+C = stop watching)
-grep "=====" logs/baseline_mlp.log                  # finished runs
-kill $(cat logs/baseline_mlp.pid)                    # stop; the same command later resumes
-python -m src.aggregate_results --runs results/runs/baseline_mlp --model mlp_bilstm   # -> results/baselines.csv
-# HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader
-#   (commit 77d390d), then the same commands with configs/handreader_kp.yaml
-# where does an epoch's time go? -> results/speed/
-python -m src.profile_epoch --config configs/baseline_mlp.yaml --threads 1 2 4 8
-# GPU: bash scripts/pack_for_colab.sh, then notebooks/train_kaggle.ipynb (Kaggle, guide in
-#   results/phase4_summary.md) or notebooks/train_colab.ipynb (Colab)
+python -m src.aggregate_results --runs results/runs/baseline_mlp --model mlp_bilstm
 ```
-Splits: `standard`, `signer_independent_fold1-3` (leave-one-signer-out with the official
-signer ids signer_00/01/02); `official_signer` (the authors' signer-independent split) holds
-the same segments as fold 3, so it is not trained separately. Optional frame-level letter labels:
-`data.letter_labels: true` in a config (off by default).
-Phase 5 (our model; see `results/phase5_summary.md`):
+Checkpoints: `checkpoints/<model>/<split>/seed<k>/` (`last.pt` every epoch, `best.pt`).
+
+### 5. Run the demo
 ```bash
-python -m pytest tests/test_phase5.py -q                              # feature groups + model checks
-python -m src.overfit_test --config configs/overfit_twohand.yaml      # must reach CER 0
-python -m src.overfit_test --config configs/overfit_twohand_frameloss.yaml
+cp checkpoints/baseline_mlp/standard/seed0/best.pt models/demo_model.pt   # your trained model
+bash scripts/run_demo.sh                 # -> open http://localhost:8000 in Chrome
+bash scripts/run_demo.sh stop
+```
+`models/demo_config.yaml` must match the model's config (it is the `baseline_mlp` config).
+Demo script, tuning and backup plan: [docs/DEMO.md](docs/DEMO.md). Pitch: [docs/PITCH.md](docs/PITCH.md).
+
+<details>
+<summary>More commands (reports, overfit tests, HandReader, Conformer, browser tests)</summary>
+
+```bash
+python -m src.data.official_compare      # official files vs ours -> results/official_dataset/
+python -m src.data.preprocess_report     # feature size, swap fix / interpolation counts
+python -m src.data.augment               # augmentation pictures -> results/augment_check/
+python -m src.overfit_test               # tiny BiGRU must memorise 10 clips
+python -m src.overfit_test --config configs/overfit_twohand.yaml
 python -m src.count_flops --configs configs/baseline_mlp.yaml configs/twohand_conformer.yaml
-python -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 --resume  # NOT run yet
+python -m src.profile_epoch --config configs/baseline_mlp.yaml --threads 1 2 4 8
+python -m tools.eval_checkpoint --help   # evaluate any checkpoint on a test split
+# HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader (commit 77d390d)
+python -m src.train --config configs/handreader_kp.yaml --split standard --seed 0 --resume
+python -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 --resume  # not run yet
+# demo checks
+python -m src.infer --n 10               # model on 10 test videos (MediaPipe on the mp4)
+python -m tools.live_sim --n 20          # effect of the live frame rate on CER
+playwright install chromium && python -m pytest tests/test_demo_e2e.py -v
+bash scripts/test_offline.sh             # browser tests with no network
+bash scripts/safety_check.sh             # nothing private tracked
 ```
-Every part of the model is switched in `configs/twohand_conformer.yaml` (table at its top).
-Optional frame-level letter loss: `train.frame_loss_weight` (lambda, default 0).
-Run outputs: `results/runs/<model>/<split>/seed<k>/` (log.csv, metrics.json,
-predictions.csv, config.yaml, run_info.json); weights in `checkpoints/` (not in git).
+</details>
 
-All preprocessing and augmentation switches are in `configs/base.yaml`; experiment configs
-start with `base: configs/base.yaml` and list only what they change.
-
-Keypoint extraction (step 5) options: `--workers N` (default: half the CPU threads),
-`--model-complexity {0,1,2}` (default 1), `--limit N` (only N random videos, for testing).
-It is safe to stop and re-run: finished videos are skipped, failures go to
-`results/keypoints/failed.txt`. On this laptop (i5-13420H, 6 workers), the 1,308
-videos are estimated to take about 50 minutes and use about 80 MB.
-
-Each keypoint file holds `kp` (T, 54, 3): left hand 0-20, right hand 21-41, upper-body
-pose 42-53 (MediaPipe pose 11-22). Missing points are NaN in `kp` and 0 in `mask`.
-"Left" always means the signer's own left hand (not the left side of the image).
-
-## Folder structure
+## Project structure
 ```
-configs/            YAML configs, one per experiment
-data/raw/isl_fs/    ISL-FS videos + annotations (downloaded, not in git)
-data/raw/isl_fs_dense/  ISL-FS-Dense, if it becomes available (optional)
-data/realworld/     OUR real-world test set (TEST ONLY, not in git)
-data/keypoints/     extracted MediaPipe keypoints (.npz)
-data/splits/        split definitions (.json, committed to git)
-src/data/           download, keypoint extraction, dataset, augmentation
-src/models/         baselines + our two-hand Conformer
-src/train.py        training (with resume-from-checkpoint)
-src/evaluate.py     evaluation (CER, greedy + beam search)
-src/utils/          metrics, seeding, logging
-baselines/          external repos (HandReader, OpenFS), cloned, not committed
-tools/record_app.py webcam tool to record volunteers (with consent screen)
-app/demo.py         Streamlit two-way demo
-notebooks/          Colab notebooks
-results/            metrics tables, plots, logs
-checkpoints/        model weights (not in git)
+app/                 two-way demo: FastAPI server, sign + speech sessions, static web page
+configs/             YAML configs: base, baselines, our Conformer, overfit tests, demo app
+data/splits/         split definitions + signer ids (committed); data/raw, keypoints, cache: local only
+data/realworld/      our real-world recordings (TEST ONLY, never committed)
+docs/                architecture, dataset, results, demo script, pitch, images
+models/              demo model config (weights *.pt and Whisper models: local only)
+notebooks/           Colab and Kaggle training notebooks
+results/             reports, plots and result summaries (per-run folders results/runs/: local only)
+scripts/             run_demo.sh, background training, safety check, git hooks, Colab packing
+src/data/            download, keypoint extraction, preprocessing, augmentation, dataset, splits
+src/models/          MLP-BiLSTM, two-hand Conformer, BiGRU (overfit test)
+src/baselines/       HandReader-KP adapter
+src/signers/         face-clustering signer labels (historical; official ids used now)
+src/utils/           metrics (CER, CTC decoding), seeding, config, run logging
+src/                 train.py, evaluate.py, infer.py, overfit / profiling / aggregation scripts
+tests/               unit tests (pytest) + browser end-to-end tests (Playwright)
+tools/               env check, checkpoint evaluation, signer labelling app, live sim, soak test
+baselines/           external repos (cloned, not committed)
+checkpoints/         training checkpoints (local only)
 ```
 
-## Phases
+## Research roadmap
 | # | Phase | Status |
-|---|-------|--------|
-| 0 | Folder structure, requirements, git init, GPU check | done |
-| 1 | Download + inspect ISL-FS | done (signer labels missing, see below) |
-| 2 | Keypoint extraction + missing-landmark report | done (3 signers; official signer ids since 2026-12-15) |
-| 3 | Dataset class, splits, metrics, tiny overfit test | done (overfit CER 0.0) |
-| 4 | Baselines: MLP-BiLSTM, HandReader-KP | in progress (code + Kaggle notebook done; GPU runs pending, see results/phase4_summary.md) |
-| 5 | Our two-hand-aware Conformer | in progress (model + overfit test done; full training not started, see results/phase5_summary.md) |
-| 6 | Ablations | |
-| 7 | Recording app for volunteers | |
-| 8 | Real-world evaluation + error analysis | |
-| 9 | Demo app (two-way conversation) | first version 2026-12-17: FastAPI + WebSockets web app instead of Streamlit (see below, DEMO.md) |
-| 10 | Paper tables and figures | |
+|---|---|---|
+| 0-3 | Setup, ISL-FS download + inspection, keypoints, splits, preprocessing, metrics | done |
+| 4 | Baselines: MLP-BiLSTM, HandReader-KP | code done; laptop single-seed run done; GPU 3-seed runs pending |
+| 5 | **Two-hand-aware Conformer** (two-hand features, missing-hand token, hand dropout) | model + overfit test done; training not started |
+| 6 | Ablations (every part switchable in YAML) | planned |
+| 4-6 | **Signer-independent folds** (leave-one-signer-out, 3 folds × 3 seeds) | splits ready; not run yet |
+| 7-8 | **Real-world test set** (10-20 ordinary signers, test only) + error analysis | planned |
+| 9 | Two-way demo app | first version done (2026-12-17) |
+| 10 | Paper tables and figures | planned |
 
-## Two-way demo app (`app/`, see DEMO.md)
-```bash
-bash scripts/run_demo.sh          # starts the server in the background -> http://localhost:8000 (Chrome)
-bash scripts/run_demo.sh stop     # stop;  log: logs/demo_server.log
-python -m pytest tests/test_demo_unit.py -q      # fast unit tests (state machine, VAD, names)
-python -m pytest tests/test_demo_e2e.py -v       # real browser tests (Playwright, fake camera/mic)
-bash scripts/test_offline.sh                     # the same with no network at all
-python -m src.infer --n 10                       # model on 10 test videos (MediaPipe on the mp4)
-python -m tools.live_sim --n 20                  # effect of the live frame rate on CER
+## Limitations
+- The model is trained on **3 news interpreters** only (ISL-FS).
+- The reported CER is on the `standard` split, where test signers are also in training,
+  with one seed. **Live accuracy on new signers is not yet evaluated.**
+- **Hindi captions are untested** with real speakers (only English was verified).
+- Live recognition needs free CPU: with heavy background load the accuracy drops.
+- Fingerspelling only (no full ISL signs or sentences).
+- Weights and keypoints are CC BY-NC (derived from ISL-FS): research use only.
+
+## Licence
+- **Code:** MIT ([LICENSE](LICENSE)).
+- **ISL-FS and everything derived from it** (videos, keypoints, trained weights,
+  predictions): **CC BY-NC 4.0**, non-commercial research use only
+  ([DATA_LICENSE.md](DATA_LICENSE.md)). No videos, keypoints or weights are in this repo.
+
+## Credits
+- **ISL-FS / ISL-FS-Dense** (Kirandevraj et al.): the dataset, official transcripts,
+  signer split and letter boundaries ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/)).
+- **HandReader** (ai-forever): keypoint layout and the HandReader-KP baseline
+  ([GitHub](https://github.com/ai-forever/HandReader)).
+- **OpenFS**: fingerspelling recognition baseline we compare against (optional).
+- **MediaPipe** (Google): hand and body keypoints.
+- **Whisper** (OpenAI) via **faster-whisper**: speech recognition.
+- **ISLTranslate** (Joshi et al., 2023): source of the interpreter figure.
+
+## Citation
+If you use this code, please cite the works it builds on. Entries marked `TODO` must be
+completed from the official pages before the paper is submitted (we do not guess them).
+
+```bibtex
+@misc{islfs,
+  title        = {{ISL-FS}: Indian Sign Language Fingerspelling dataset},
+  author       = {Kirandevraj and others},
+  howpublished = {\url{https://kirandevraj.github.io/ISL-Fingerspelling/}},
+  note         = {TODO: complete authors, venue and year from the project page}
+}
+
+@misc{islfsdense,
+  title        = {{ISL-FS-Dense}},
+  author       = {Kirandevraj and others},
+  note         = {ICPR 2026. TODO: complete title, authors and pages from the paper}
+}
+
+@misc{handreader,
+  title        = {{HandReader}: Advanced Techniques for Efficient Fingerspelling Recognition},
+  author       = {ai-forever},
+  howpublished = {\url{https://github.com/ai-forever/HandReader}},
+  note         = {TODO: complete authors and arXiv id from the repository}
+}
+
+@misc{openfs,
+  title        = {{OpenFS}},
+  note         = {TODO: complete from the official paper / repository}
+}
+
+@article{lugaresi2019mediapipe,
+  title   = {{MediaPipe}: A Framework for Building Perception Pipelines},
+  author  = {Lugaresi, Camillo and Tang, Jiuqiang and Nash, Hadon and McClanahan, Chris and
+             Uboweja, Esha and Hays, Michael and Zhang, Fan and Chang, Chuo-Ling and
+             Yong, Ming Guang and Lee, Juhyun and Chang, Wan-Teh and Hua, Wei and
+             Georg, Manfred and Grundmann, Matthias},
+  journal = {arXiv preprint arXiv:1906.08172},
+  year    = {2019}
+}
+
+@inproceedings{radford2023whisper,
+  title     = {Robust Speech Recognition via Large-Scale Weak Supervision},
+  author    = {Radford, Alec and Kim, Jong Wook and Xu, Tao and Brockman, Greg and
+               McLeavey, Christine and Sutskever, Ilya},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning (ICML)},
+  year      = {2023}
+}
+
+@inproceedings{joshi2023isltranslate,
+  title     = {{ISLTranslate}: Dataset for Translating {I}ndian {S}ign {L}anguage},
+  author    = {Joshi, Abhinav and Agrawal, Susmit and Modi, Ashutosh},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2023},
+  year      = {2023}
+}
 ```
-Signer side: webcam → MediaPipe Holistic (same settings, same 54 points, same preprocessing as
-training: `src/infer.py` imports the training code) → recording starts when a hand is raised
-above the elbow, stops when the hands drop / stay still → resampled to 30 fps → model + beam
-search → text, spoken aloud. Speaker side: microphone → webrtcvad → faster-whisper (base,
-int8) → live captions. Settings in `configs/demo.yaml` (every extra has a feature flag).
-The demo model is a single-seed MLP-BiLSTM laptop run (`models/`, not committed); it is a
-demo, not a paper result.
 
-## Data and licence
-ISL-FS ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/),
-Hugging Face `salik2610/ISL-Fingerspelling`; the authors' own copy with updated transcripts,
-signer split and letter boundaries: `kirandevraj/ISL-Fingerspelling`) is licensed **CC BY-NC 4.0**: research
-use only. Raw videos are never committed to this repo.
+## Team
+- *Author 1 name*: *role / affiliation / contact*
+- *Author 2 name*: *role / affiliation / contact*
 
-## Metric
-Character Error Rate: CER = (substitutions + deletions + insertions) / number of reference
-characters. Letter accuracy = 1 − CER. Text is lowercased and spaces count as characters.
-Every result is reported as mean ± std over 3 random seeds.
+Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).

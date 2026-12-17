@@ -1,6 +1,6 @@
 {
  "time": "2026-12-14T21:34:39",
- "command": "/home/reshma/Desktop/isl-fingerspelling/src/overfit_test.py",
+ "command": "src/overfit_test.py",
  "git": {
   "commit": "a82d08b262a16e9ad72f2e9c0451e62aaf277e64",
   "uncommitted_changes": false

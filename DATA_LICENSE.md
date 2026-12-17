@@ -1,0 +1,40 @@
+# Data licence
+
+This repository has **two** licences:
+
+| What | Licence |
+|---|---|
+| Our source code (`src/`, `app/`, `tools/`, `scripts/`, `tests/`, `configs/`, notebooks) | **MIT** ([LICENSE](LICENSE)) |
+| The ISL-FS dataset and **everything derived from it** | **CC BY-NC 4.0** (non-commercial research use only) |
+
+## What counts as "derived from ISL-FS"
+- the videos and annotations (`data/raw/`)
+- MediaPipe keypoints extracted from the videos (`data/keypoints/`, `data/cache/`)
+- **trained model weights** (`checkpoints/`, `models/*.pt`): they were learned from ISL-FS
+- frames, screenshots, overlay videos or face crops of the ISL-FS interpreters
+- predictions and transcripts of ISL-FS clips
+
+These may only be used for **non-commercial research**, with attribution to the ISL-FS
+authors ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/), licence
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The MIT licence of our
+code does **not** make them usable commercially.
+
+## What this repo does
+- It does **not** redistribute ISL-FS videos, keypoints, frames with faces or trained weights.
+  `.gitignore`, the pre-commit hook (`scripts/hooks/pre-commit`) and
+  `scripts/safety_check.sh` keep them out of git.
+- It **does** include small derived research records needed for reproducibility: split
+  definitions and signer ids (`data/splits/`), and aggregate statistics, plots of keypoint
+  skeletons and result tables (`results/`), all for non-commercial research use with
+  attribution, under the same CC BY-NC 4.0 terms.
+- Get the data yourself from Hugging Face (see [docs/DATASET.md](docs/DATASET.md)).
+
+## Our own real-world recordings (`data/realworld/`)
+Recorded from volunteers with their consent, for **testing only**. They are never
+committed or shared, and contain faces: they stay on the authors' machines.
+
+## Third-party models
+- MediaPipe (Apache 2.0), Whisper / faster-whisper (MIT) model weights are downloaded at
+  run time and not committed.
+- The optional insightface `buffalo_s` face model (signer clustering only) is for
+  non-commercial research use only.

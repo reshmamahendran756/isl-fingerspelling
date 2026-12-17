@@ -1,0 +1,111 @@
+# Changelog
+
+All notable changes to this project are written here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the
+project phases (see README → Research roadmap); dates come from `git log`.
+Every change to code, configs, data processing, models, results or the app adds an entry
+under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule).
+
+## [Unreleased]
+
+### Added
+- GitHub-ready repo files: new `README.md` (badges, problem, architecture diagram, real
+  results, quick start, roadmap, limitations, citations), `LICENSE` (MIT, code only),
+  `DATA_LICENSE.md` (ISL-FS and everything derived from it: CC BY-NC 4.0),
+  `CONTRIBUTING.md`, this changelog.
+- `docs/`: `ARCHITECTURE.md`, `DATASET.md`, `RESULTS.md` (every table with its source
+  file); `DEMO.md` and `PITCH.md` moved here from the repo root; `docs/images/` for screenshots.
+- GitHub Actions `.github/workflows/tests.yml`: installs CPU PyTorch + requirements and runs
+  the unit tests that need no data, browser or GPU, plus the safety check.
+- Issue templates (bug report, feature request) and a pull-request template with a
+  "README/CHANGELOG/docs updated" checklist.
+- pytest markers `data` and `browser` (`pytest.ini`); CI and the hook run
+  `python -m pytest -m "not data and not browser"`.
+- `scripts/safety_check.sh` (`--history` for all commits): large files, videos, weights,
+  data files, face images, API keys, personal paths.
+- Git pre-commit hook `scripts/hooks/pre-commit` + `scripts/install_hooks.sh`: blocks a
+  commit when src/, app/ or configs/ change without a CHANGELOG entry, blocks files over
+  20 MB, data files, weights and face images, and runs the fast unit tests.
+- `requirements-dev.txt` (pytest, playwright) and `requirements-signers.txt` (optional
+  insightface face clustering).
+- CLAUDE.md: "Documentation sync rule".
+
+### Changed
+- `requirements.txt` pinned to the versions installed and tested (Python 3.11.16).
+- `.gitignore` extended (results/runs/, face folders, videos/audio, weights, caches,
+  secrets, editor files). `results/runs/` is no longer tracked (files kept on disk); the
+  docs now cite `results/demo_model_eval/final.json` for the final model's test CER (same numbers).
+- `src/utils/run_log.py`: `run_info.json` records the command with paths relative to the
+  repo, so result files no longer contain the user's home folder; the three tracked
+  overfit `run_info.json` files were cleaned the same way. New test `tests/test_run_log.py`.
+
+## [0.6.0] - 2026-12-17 — Final demo model
+### Added
+- Final laptop MLP-BiLSTM (epoch 84, early-stopped at 104) evaluated: standard split,
+  202 test clips, CER 0.0332 greedy and beam (`results/demo_model_eval/final.json`); it is
+  now the demo model.
+- 5 verified best clips on `/clips`, pre-computed at server start.
+- Whisper small tried (14.8 s caption delay) → base kept; live frame-rate simulation with
+  the final model (`results/demo_live_sim/final/`).
+- Soak test with the final model: 48/48 exactly right (`results/demo_tests/soak_final_sign_only.json`).
+- `MORNING.md`, `PITCH.md` numbers, final regression (79 tests); tag `demo-ready`.
+
+## [0.5.0] - 2026-12-16 — Two-way demo app (Phase 9, first version)
+### Added
+- `src/infer.py`: inference that reuses the training preprocessing; tested on 10 test videos.
+- FastAPI + WebSocket web app (`app/`): live sign recognition (`/ws/sign`), speech captions
+  with webrtcvad + faster-whisper (`/ws/speech`), `/clips` backup page; Playwright
+  end-to-end tests with a fake camera/mic; tag `demo-ready-core`.
+- Record + hold-to-talk backup buttons, no-hands guard, more end-to-end tests.
+- Extras behind flags: letter-by-letter reveal (B1), "Did you mean …?" name correction (B2),
+  quick phrases, tracking-quality meter, transcript download (B3-B5), settings panel (B6),
+  UI polish (B7).
+- `tools/eval_checkpoint.py`: evaluate any checkpoint on a test split (epoch-32 results).
+- `scripts/run_demo.sh` with a watchdog that restarts the server after a crash.
+- Chrome audio unlock on first click; Whisper partials paused while signing; live
+  frame-rate simulation tool (`tools/live_sim.py`); soak test (10 min, no leak).
+- `DEMO.md`, `PITCH.md` drafts; README demo section.
+### Changed
+- requirements: demo app packages; starlette kept < 1.0 (fastapi 0.163.2).
+
+## [0.4.0] - 2026-12-15 — Baselines and our model (Phases 4-5, part 1)
+### Added
+- MLP-BiLSTM baseline and a generic training script with `--resume` and early stopping.
+- HandReader-KP adapter + 1-epoch check, Colab notebook, timing, Phase 4 summary.
+- Official ISL-FS files (Hugging Face `kirandevraj/ISL-Fingerspelling`), `official_signer`
+  split, speed profile, Kaggle notebook.
+- Optional frame-level letter loss (`train.frame_loss_weight`, default 0).
+- Two-hand-aware Conformer (part embeddings, shared hand encoder, missing-hand token),
+  overfit test (CER 0), FLOP-based time estimate.
+### Changed
+- Official signer ids (signer_00/01/02) used for all splits; the face-clustering labels are
+  kept for the record. Updated transcripts used.
+
+## [0.3.0] - 2026-12-14 — Preprocessing, dataset, metrics (Phase 3)
+### Added
+- Preprocessing (hand-swap fix, gap interpolation, normalisation, two-hand features),
+  dataset class, augmentation, CER + greedy/beam CTC decoding, unit tests.
+- Overfit test: tiny BiGRU reaches CER 0.0 (greedy + beam) on 10 clips.
+
+## [0.2.0] - 2026-12-14 — Splits and keypoints (Phase 2)
+### Added
+- Splits with leak check; MediaPipe Holistic keypoint extraction + quality report.
+- Signer-labelling tool, signer stats; automatic signer labels by face clustering +
+  verification app; verified signer labels for all 1,308 segments.
+- Signer-independent (leave-one-signer-out) folds and the full keypoint quality report.
+### Changed
+- 11 segments with digits dropped from all splits (logged); label "unclear" renamed "unsure".
+- streamlit's starlette pinned < 1.0 (1.x breaks image serving).
+
+## [0.1.0] - 2026-12-14 — Project start (Phases 0-1)
+### Added
+- Project structure, requirements, README, CLAUDE.md, environment check (Phase 0).
+- Download + inspection of ISL-FS (Phase 1); working mediapipe/protobuf/streamlit versions pinned.
+
+[Unreleased]: https://github.com/OWNER/REPO/compare/demo-ready...HEAD
+[0.6.0]: https://github.com/OWNER/REPO/compare/demo-ready-core...demo-ready
+[0.5.0]: https://github.com/OWNER/REPO/compare/a7fb8c0...demo-ready-core
+[0.4.0]: https://github.com/OWNER/REPO/compare/086e3ac...a7fb8c0
+[0.3.0]: https://github.com/OWNER/REPO/compare/02439fe...086e3ac
+[0.2.0]: https://github.com/OWNER/REPO/compare/38886a0...02439fe
+[0.1.0]: https://github.com/OWNER/REPO/commits/38886a0

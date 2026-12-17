@@ -1,56 +1,50 @@
-# Real-World ISL Fingerspelling Recognition - Python dependencies
-# Use Python 3.10 or 3.11 (MediaPipe does not support very new Python versions).
+# Real-World ISL Fingerspelling Recognition - runtime dependencies
+# Pinned to the versions installed and tested on 2026-12-17 (Python 3.11.16, Ubuntu, CPU).
+# Use Python 3.10 or 3.11 (MediaPipe 0.10.21 has no wheels for very new Python versions).
 #
 # Local install (CPU-only PyTorch keeps the download small, ~200 MB instead of ~2.5 GB):
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 #   pip install -r requirements.txt
 # On Colab/Kaggle, PyTorch with CUDA is already installed, so just:
 #   pip install -r requirements.txt
+# Tests / browser tests: requirements-dev.txt.  Face clustering (optional): requirements-signers.txt.
 
 # --- Deep learning ---
-torch>=2.1               # (CTC beam search is our own code in src/utils, no torchaudio needed)
+torch==2.15.0            # CTC beam search is our own code in src/utils, no torchaudio needed
 
 # --- Keypoints / video ---
 # MediaPipe Holistic lives in the legacy "solutions" API, which was REMOVED in
 # mediapipe >= 0.10.30. 0.10.21 is tested and works. It needs protobuf < 5.
 mediapipe==0.10.21
-protobuf>=4.25,<5
-opencv-python>=4.8
+protobuf==4.25.9
+opencv-python==4.11.0.86
 
 # --- Data + science ---
-numpy>=1.24,<2.0         # mediapipe wheels are built against NumPy 1.x
-pandas>=2.0
-scikit-learn>=1.3
-scipy>=1.10
-pyyaml>=6.0
-tqdm>=4.65
-huggingface_hub>=0.20    # download ISL-FS from Hugging Face
+numpy==1.26.4            # mediapipe wheels are built against NumPy 1.x
+pandas==3.0.6
+scikit-learn==1.9.1
+scipy==1.17.1
+PyYAML==6.0.4
+tqdm==4.70.1
+huggingface_hub==1.16.1  # download ISL-FS from Hugging Face
 
 # --- Metrics + plots ---
-jiwer>=3.0               # Character Error Rate (CER)
-tabulate>=0.9             # markdown tables in reports
-matplotlib>=3.7
-seaborn>=0.12
+jiwer==4.0.0             # cross-check of our CER in the unit tests
+tabulate==0.10.0         # markdown tables in reports (pandas.to_markdown)
+matplotlib==3.11.2
+seaborn==0.13.2
 
-# --- Demo app (Phase 9) ---
-streamlit>=1.30,<=1.60   # newer versions need protobuf>=5 (clashes with mediapipe)
-starlette>=0.40,<1.0      # Starlette 1.x breaks Streamlit 1.60 image serving ("Expected ASGI message http.response.start")
-gTTS>=2.5                # text -> speech
-openai-whisper           # speech -> text (fallback; installs its own torch if missing)
-# two-way web demo (app/, 2026-12-17). fastapi 0.163 is the newest that accepts starlette < 1.0
-fastapi==0.163.2
-uvicorn>=0.30
+# --- Two-way demo app (app/) ---
+fastapi==0.163.2         # newest fastapi that accepts starlette < 1.0
+starlette==0.52.1        # Starlette 1.x breaks Streamlit 1.60 image serving
+uvicorn==0.57.0
+websockets==16.1.1
+python-multipart==0.0.34
 faster-whisper==1.2.1    # speech -> text (int8 on CPU); models are kept in models/whisper/
 webrtcvad-wheels==2.0.14.post1   # voice activity detection
-pyttsx3==2.99            # offline text -> speech (backend fallback; uses the espeak library)
-playwright==1.66.0       # end-to-end browser tests; then: playwright install chromium
+pyttsx3==2.99            # offline text -> speech (server fallback; uses the espeak library)
+openai-whisper==20250625 # speech -> text fallback in app/speech.py (pulls in triton on Linux)
+gTTS==2.5.4              # online text -> speech (checked by tools/check_env.py)
 
-# --- Signer labelling by face clustering (src/signers/) ---
-# Install together with the pins above so protobuf stays < 5 (mediapipe):
-#   pip install insightface onnxruntime "protobuf==4.25.9" "numpy<2"
-# The buffalo_s model (128 MB) downloads on first use; it is for non-commercial research only.
-insightface>=0.7
-onnxruntime>=1.16
-
-# --- Tests ---
-pytest>=8.0
+# --- Signer labelling app (tools/label_signers.py, Phase 1) ---
+streamlit==1.60.0        # newer versions need protobuf>=5 (clashes with mediapipe)

@@ -33,6 +33,9 @@ PORT = int(os.environ.get("DEMO_PORT", "8000"))
 URL = f"http://localhost:{PORT}"
 RESULTS = {}
 
+# Every test in this file needs a real browser (and most need data/ + models/): CI skips them.
+pytestmark = [pytest.mark.browser, pytest.mark.data]
+
 pytest.importorskip("playwright")
 
 

@@ -73,3 +73,25 @@ beginners in DL research.
   default 0). NOT used in the baseline runs.
 - Laptop background run stopped; Kaggle does all runs. Phase 5 started (model +
   overfit test + time estimate only; full training waits for the users' OK).
+
+## Documentation sync rule
+After EVERY change to code, configs, data processing, models, results or the app, before
+committing, ALWAYS also update, in the same commit:
+- CHANGELOG.md (an entry under Unreleased, or a new version)
+- README.md, if features, setup, commands, results, structure or limitations changed
+- the matching docs/ file (ARCHITECTURE, DATASET, RESULTS, DEMO)
+- requirements.txt, if packages changed
+- .gitignore, if new generated or large or private files appear
+- tests, if behaviour changed
+Then run the tests and the safety check (no data, faces, weights or secrets tracked). Use
+Conventional Commit messages. Never git push yourself; I push. At the end of each task,
+print a 'Files updated' list and the exact git commands for me to push.
+
+How (added 2026-12-17):
+- Tests: `python -m pytest -m "not data and not browser" -q` (CI runs the same).
+- Safety check: `bash scripts/safety_check.sh` (`--history` scans every commit).
+- The pre-commit hook (`scripts/hooks/pre-commit`, install with `bash scripts/install_hooks.sh`)
+  blocks commits that change src/, app/ or configs/ without CHANGELOG.md, files > 20 MB,
+  data files, weights and face images, and runs the fast unit tests.
+- `results/runs/` is local only (gitignored); cite tracked summaries (e.g.
+  `results/demo_model_eval/*.json`) in the docs.

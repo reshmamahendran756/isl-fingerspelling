@@ -1,0 +1,5 @@
+# Development + test tools (on top of requirements.txt)
+#   pip install -r requirements.txt -r requirements-dev.txt
+#   playwright install chromium        # only for the browser tests (tests/test_demo_e2e.py)
+pytest==9.2.0
+playwright==1.66.0

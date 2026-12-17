@@ -86,6 +86,7 @@ HR = pytest.mark.skipif(not __import__("pathlib").Path("baselines/HandReader/src
                         reason="HandReader not cloned into baselines/HandReader")
 
 
+@pytest.mark.data
 @HR
 def test_handreader_flip_map_is_a_mirror():
     """Flipping twice = identity; left hand <-> right hand; pose 11 <-> pose 12."""
@@ -97,6 +98,7 @@ def test_handreader_flip_map_is_a_mirror():
     assert HR_NAMES[fa[HR_NAMES.index("pose_11")]] == "pose_12"
 
 
+@pytest.mark.data
 @HR
 def test_handreader_model_output_shape():
     from src.baselines.handreader_kp import HandReaderKP
@@ -122,6 +124,7 @@ def test_frame_targets_and_resample():
     assert len(resample_targets(y, 14)) == 14 and resample_targets(y, 14)[0] == 2
 
 
+@pytest.mark.data
 @OFFICIAL
 def test_official_signer_split_has_no_leak_with_official_ids():
     cfg = setup_run(load_config("configs/baseline_mlp.yaml"), "official_signer", 0)
@@ -131,6 +134,7 @@ def test_official_signer_split_has_no_leak_with_official_ids():
     assert split["test_signer"] == ["signer_02"]
 
 
+@pytest.mark.data
 @OFFICIAL
 def test_dataset_letter_labels_flag():
     """Off by default; when on, every frame has a label or IGNORE, also after augmentation."""
@@ -165,6 +169,7 @@ def test_folds_use_official_signer_ids_and_fold3_is_official_signer():
         assert set(f3[part]) == set(off[part])
 
 
+@pytest.mark.data
 @OFFICIAL
 def test_frame_loss_off_by_default_and_runs_when_on():
     """lambda = 0: baseline unchanged (no frame head, same size). lambda > 0: one training

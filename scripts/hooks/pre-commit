@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Pre-commit hook: keeps the docs in sync and keeps data / weights / faces out of git.
+# Installed by:  bash scripts/install_hooks.sh   (sets git config core.hooksPath scripts/hooks)
+# Rules (see CLAUDE.md "Documentation sync rule"):
+#   a) src/, app/ or configs/ changed  ->  CHANGELOG.md must change in the same commit
+#   b) no file over 20 MB; nothing under data/ (except data/splits/*.json|csv,
+#      data/names.txt, .gitkeep); no models/*.pt, weights, videos or face images
+#   c) the fast unit tests must pass (python -m pytest -m "not data and not browser")
+# Emergency bypass (only if you know why): git commit --no-verify
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+fail() { echo "pre-commit: ✗ $1" >&2; BLOCK=1; }
+BLOCK=0
+
+# Files added / copied / modified / renamed in this commit (deletions are always fine for b)
+ADDED=$(git diff --cached --name-only --diff-filter=ACMR)
+# Every changed path, deletions included (for a)
+CHANGED=$(git diff --cached --name-only)
+
+# ---- a) docs in sync: code/config change needs a CHANGELOG entry
+if echo "$CHANGED" | grep -qE '^(src|app|configs)/'; then
+  if ! echo "$CHANGED" | grep -qx 'CHANGELOG.md'; then
+    fail "src/, app/ or configs/ changed but CHANGELOG.md did not."
+    echo "   Add an entry under '## [Unreleased]' in CHANGELOG.md (and update README/docs if needed)." >&2
+  fi
+fi
+
+# ---- b) no big files, data, weights, videos or faces
+DATA_OK='^data/(splits/[^/]+\.(json|csv)|names\.txt|(.*/)?\.gitkeep)$'
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+  [ "$size" -gt $((20*1024*1024)) ] && fail "$f is $((size/1024/1024)) MB (limit 20 MB)."
+  if [[ "$f" =~ ^data/ ]] && ! [[ "$f" =~ $DATA_OK ]]; then fail "$f is under data/ (never committed)."; fi
+  [[ "$f" =~ ^models/.*\.pt$ ]] && fail "$f is model weights (CC BY-NC, local only)."
+  echo "$f" | grep -qiE '\.(pt|pth|ckpt|onnx|npz|npy|mp4|webm|avi|mov|mkv|y4m|wav|mp3)$' \
+    && fail "$f is a weights / keypoint / video / audio file."
+  echo "$f" | grep -qiE '(signer_faces|face_crops|thumbnails|overlays)/|^results/signer_labels/.*\.jpe?g$|^results/demo_tests/.*\.png$' \
+    && fail "$f may show faces (interpreters / volunteers)."
+done <<< "$ADDED"
+
+# Stop here if a) or b) failed: no need to wait for the tests
+if [ "$BLOCK" -ne 0 ]; then echo "pre-commit: commit BLOCKED (nothing was committed)." >&2; exit 1; fi
+
+# ---- c) fast unit tests (only when Python files, configs or tests are in the commit)
+if echo "$CHANGED" | grep -qE '\.py$|^configs/|^pytest\.ini$|^requirements'; then
+  PY=python; [ -x .venv/bin/python ] && PY=.venv/bin/python
+  LOG=$(mktemp)
+  echo "pre-commit: running fast unit tests ..."
+  if ! "$PY" -m pytest -m "not data and not browser" -q -x -p no:cacheprovider > "$LOG" 2>&1; then
+    tail -25 "$LOG" >&2; rm -f "$LOG"
+    echo "pre-commit: ✗ unit tests failed: commit BLOCKED." >&2; exit 1
+  fi
+  tail -1 "$LOG"; rm -f "$LOG"
+fi
+echo "pre-commit: ✓ ok"

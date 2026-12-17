@@ -1,0 +1,35 @@
+# Runs on every push and pull request: the unit tests that need NO dataset, NO model
+# weights, NO browser and NO GPU (tests marked `data` or `browser` are skipped),
+# plus the safety check (no data, faces, weights or secrets tracked).
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"       # MediaPipe 0.10.21 needs Python 3.10 / 3.11
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies (CPU-only PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Unit tests (no data, no browser, no GPU)
+        run: python -m pytest -m "not data and not browser" -q
+
+      - name: Safety check (no data, faces, weights or secrets tracked)
+        run: bash scripts/safety_check.sh
