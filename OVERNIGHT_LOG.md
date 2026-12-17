@@ -81,6 +81,11 @@
   2e-4; val CER sat at 0.050–0.054 for epochs 4–7. New `train.lr_schedule_start` (default =
   min_epochs, old configs unchanged), 0 for the fine-tune. Resumed after epoch 7 (attempt 3 of
   the wrapper = its last automatic retry; I watch it and resume by hand if needed).
+- 01:30 Checks with the current defaults (LM on, framing on) on a test server (:8766): all
+  16 tests of tests/test_demo_e2e.py pass (live full-rate + low-fps, speech, clips, uploads,
+  errors, vocabulary, model dropdown, far signer) and all 5 of tests/test_demo_e2e_ui.py (two
+  panels, recording status, alphabet, browser overlay + fallback). Fine-tune epochs 8-11 val
+  CER 0.0495 / 0.0432 / 0.0450 / 0.0441 (start 0.0396).
 
 ---
 
