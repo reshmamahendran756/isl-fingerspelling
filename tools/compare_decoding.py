@@ -74,6 +74,27 @@ def fingerprint(path: str) -> str:
     return f"{st.st_size}-{int(st.st_mtime)}"
 
 
+def pick_best(rows: list) -> dict | None:
+    """Best LM grid point: lowest CER; ties are broken by the mean CER of its grid neighbours
+    (next alpha / beta up and down, same LM variant), i.e. the steadiest region wins."""
+    if not rows:
+        return None
+    lo = min(r["cer"] for r in rows)
+    tied = [r for r in rows if abs(r["cer"] - lo) < 1e-9]
+    if len(tied) == 1:
+        return tied[0]
+
+    def neighbour_mean(r):
+        alphas = sorted({x["alpha"] for x in rows if x["lm"] == r["lm"]})
+        betas = sorted({x["beta"] for x in rows if x["lm"] == r["lm"]})
+        ia, ib = alphas.index(r["alpha"]), betas.index(r["beta"])
+        near = [(alphas[ia + d], r["beta"]) for d in (-1, 1) if 0 <= ia + d < len(alphas)] + \
+               [(r["alpha"], betas[ib + d]) for d in (-1, 1) if 0 <= ib + d < len(betas)]
+        vals = [x["cer"] for x in rows if x["lm"] == r["lm"] and (x["alpha"], x["beta"]) in near]
+        return sum(vals) / len(vals) if vals else 1.0
+    return min(tied, key=lambda r: (neighbour_mean(r), r["alpha"], r["beta"]))
+
+
 def main(args):
     torch.set_num_threads(args.threads)
     speeds = tuple(args.tta) if args.tta else (1.0,)
@@ -102,7 +123,7 @@ def main(args):
     res["beam"] = {k: v for k, v in rows[0].items() if k != "hyps"}
     res["beam_lm"] = sorted(({k: v for k, v in r.items() if k != "hyps"} for r in rows[1:]),
                             key=lambda r: (r["cer"], r["alpha"], r["beta"]))
-    best = res["beam_lm"][0] if res["beam_lm"] else None
+    best = pick_best(res["beam_lm"])
     res["best_lm"] = best
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"decoding_{args.tag}_{args.split}.json"

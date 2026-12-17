@@ -27,6 +27,8 @@ MODELS = {   # key -> (checkpoint, config); the first one is the CURRENT default
 TTAS = {"none": [], "tta_logprob": ["--tta", "0.9", "1.0", "1.1", "--tta-mode", "logprob"],
         "tta_prob": ["--tta", "0.9", "1.0", "1.1", "--tta-mode", "prob"]}
 ALPHA, BETA = ["0.3", "0.5", "0.7", "1.0"], ["1", "2", "3"]
+from tools.compare_decoding import pick_best  # noqa: E402
+
 CURRENT = {"model": "epoch84", "tta": "none", "lm": None}     # the old default (before tonight)
 WORKERS = os.environ.get("DECODE_WORKERS", "4")
 
@@ -61,7 +63,7 @@ def choose(only: str | None = None) -> None:
             continue
         for tta in TTAS:
             r = run(model, tta, "val", ["--lm", "all", "--alpha", *ALPHA, "--beta", *BETA])
-            best = r["best_lm"]
+            best = pick_best(r["beam_lm"])            # ties: steadiest grid neighbourhood
             rows.append({"model": model, "tta": tta, "lm": None, "cer_greedy": r["greedy"]["cer"],
                          "cer_beam": r["beam"]["cer"], "exact_beam": r["beam"]["exact"]})
             rows.append({"model": model, "tta": tta, "lm": {"variant": best["lm"], "alpha": best["alpha"],
