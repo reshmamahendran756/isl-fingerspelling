@@ -98,3 +98,55 @@ def test_recording_status_from_camera(server, media):
     RESULTS["ui_recording_status"] = {"uid": uid, "shown": seen}
     assert seen and seen.strip().startswith("Recording"), seen
     assert not errors, errors
+
+
+# ------------------------------------------------------------------ alphabet page
+def _canvas_hash(page, selector: str) -> int:
+    return page.evaluate(f"""(() => {{ const c = document.querySelector('{selector}');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) | 0; return h; }})()""")
+
+
+def test_alphabet_page(server):
+    """Top-bar link -> /alphabet: note, 26 animated skeletons from our data (no <img>),
+    click a letter -> bigger view with a speed slider and the letter spoken."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True)
+        page, errors = open_page(b)
+        page.click("#alphabet-link")
+        page.wait_for_url("**/alphabet")
+        page.wait_for_selector(".letter-card canvas", timeout=60000)
+        note = page.inner_text("#alphabet-note")
+        letters = page.evaluate("window.alphabetState.letters")
+        n_canvas = page.locator(".letter-card canvas").count()
+        n_img = page.locator("img").count()
+        h1 = _canvas_hash(page, ".letter-card[data-letter=a] canvas")
+        moved = False
+        for _ in range(20):                                  # the skeleton must move (looping animation)
+            page.wait_for_timeout(150)
+            if _canvas_hash(page, ".letter-card[data-letter=a] canvas") != h1:
+                moved = True
+                break
+        page.click(".letter-card[data-letter=v]")
+        page.wait_for_selector("#letter-modal:not(.hidden)")
+        title = page.inner_text("#modal-title")
+        page.fill("#speed", "0.8")
+        page.dispatch_event("#speed", "input")
+        speed = page.inner_text("#speed-value")
+        spoken = page.evaluate("window.alphabetState.spoken")
+        info = page.inner_text("#modal-info")
+        page.screenshot(path=str(OUT / "alphabet_letter.png"))
+        page.click("#modal-close")
+        page.screenshot(path=str(OUT / "alphabet_grid.png"))
+        b.close()
+    RESULTS["ui_alphabet"] = {"letters": "".join(letters), "canvases": n_canvas, "animated": moved,
+                              "opened": title, "speed": speed, "spoken": spoken, "info": info}
+    assert not errors, errors
+    assert note.startswith("Examples from the ISL-FS dataset (IIIT Hyderabad, CC BY-NC 4.0).")
+    assert "slightly different from a textbook chart" in note
+    assert "".join(letters) == "abcdefghijklmnopqrstuvwxyz" and n_canvas == 26
+    assert n_img == 0, "the alphabet page must not use images"
+    assert moved, "the skeleton is not animated"
+    assert title == "Letter V" and speed == "0.80×" and spoken == ["v"]
+    assert "ISL-FS clip" in info

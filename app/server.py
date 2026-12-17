@@ -14,6 +14,7 @@ Pieces:
   /api/vocab   vocabulary-mode word list (configs/demo_vocab.txt)
   /ws/speech   16 kHz mic audio -> VAD -> Whisper -> partial / final captions
   /api/clips, /api/clip/<uid>.webm, /api/recognize_clip/<uid>   backup page (test videos)
+  /alphabet, /api/alphabet   letter reference: one ISL-FS example per letter as a hand skeleton
   /api/tts     spoken audio from the backend (pyttsx3) if the browser has no voice
   /api/health  what is loaded (model, VAD, STT)
 
@@ -181,6 +182,29 @@ def index():
 @app.get("/clips")
 def clips_page():
     return FileResponse(STATIC / "clips.html")
+
+
+@app.get("/alphabet")
+def alphabet_page():
+    return FileResponse(STATIC / "alphabet.html")
+
+
+_alphabet_lock = threading.Lock()
+
+
+@app.get("/api/alphabet")
+async def api_alphabet():
+    """One example of every letter A-Z (hand + arm keypoints, no faces) from the ISL-FS letter
+    annotations and our keypoints; built once (~3 s) and cached in data/cache/alphabet/."""
+    from app.alphabet import build_alphabet
+
+    def build():
+        with _alphabet_lock:                    # two first requests must not build twice
+            return build_alphabet()
+    try:
+        return await asyncio.get_running_loop().run_in_executor(None, build)
+    except FileNotFoundError as e:
+        raise HTTPException(503, f"alphabet data not available on this laptop: {e.filename}") from e
 
 
 @app.get("/api/health")

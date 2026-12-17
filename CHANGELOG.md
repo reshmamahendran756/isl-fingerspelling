@@ -9,6 +9,15 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 ## [Unreleased]
 
 ### Added
+- **Alphabet reference page `/alphabet`** (link "🔤 Alphabet" in the top bar): A-Z, each letter
+  as a looping hand-and-arm skeleton (left/right hand in different colours, no faces, no images)
+  at 0.4x speed; click = bigger view with a speed slider (0.1-1x) and the letter spoken. Only our
+  own data: the official ISL-FS letter annotations + our keypoints. Example choice
+  (`app/alphabet.py`): typical length (0.6-1.6x the letter's median), train split preferred,
+  most frames with both hands, then the steadiest hands. All 26 chosen examples are train-split
+  clips with both hands in 100% of frames (`python -m app.alphabet` prints the table). Built on the
+  first request (~3 s), cached in `data/cache/alphabet/`. Tests: `tests/test_alphabet.py`,
+  `tests/test_demo_e2e_ui.py`.
 - **Demo: the two people are clearly separated.** Green **Signer (ISL)** panel (✋, camera,
   "Recognised words" list, **🔊 Speak again**, status line Waiting / Recording / Recognising) and
   blue **Speaker (voice)** panel (🎤, big live captions: grey partial then final, status line

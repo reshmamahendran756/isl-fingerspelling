@@ -51,6 +51,8 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
 - Letter-by-letter reveal coloured by confidence; "Did you mean …?" name correction
 - Quick phrases, hand-tracking quality meter, transcript download, settings panel (all behind flags)
 - `/clips` backup page: test videos through the same pipeline
+- `/alphabet` reference page: one real ISL-FS example per letter as an animated hand skeleton
+  (official letter annotations + our keypoints; speed slider, letter spoken)
 - Research code: keypoint extraction, preprocessing with missing-hand handling, leak-checked
   signer-independent splits, baselines (MLP-BiLSTM, HandReader-KP), our two-hand Conformer
 

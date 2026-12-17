@@ -193,3 +193,20 @@ body {
 .caption-label { color: var(--speaker); font-weight: 700; font-size: 18px; white-space: nowrap; }
 .stage { max-height: 40vh; }
 @media (max-height: 740px) { .stage { max-height: 34vh; } }
+
+/* --- alphabet page (2026-12-17) --- */
+.alphabet-page { overflow-y: auto; }
+.alphabet-note { margin: 0 20px 6px; padding: 10px 14px; border-radius: 10px; background: var(--panel2); font-size: 15px; }
+.alphabet-legend { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 0 20px 10px; font-size: 13px; color: var(--muted); }
+.alphabet-legend .sw { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.alphabet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; padding: 0 20px 20px; }
+.letter-card { background: var(--panel); border: 2px solid transparent; border-radius: var(--radius); padding: 8px; cursor: pointer;
+               color: var(--text); display: flex; flex-direction: column; align-items: center; }
+.letter-card:hover { border-color: var(--accent); }
+.letter-card canvas { width: 170px; height: 150px; }
+.letter-name { font-size: 28px; font-weight: 800; }
+.letter-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 40; }
+.letter-box { background: var(--panel); border-radius: var(--radius); padding: 16px; width: min(520px, 94vw); }
+.letter-box canvas { width: 100%; aspect-ratio: 1; background: var(--bg); border-radius: 10px; margin-top: 8px; }
+.speed-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; }
+.speed-row input { flex: 1; }

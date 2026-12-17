@@ -197,4 +197,12 @@ too long, too large. Uploaded files stay in `data/cache/uploads/` (the 10 newest
   mean …?" name correction (`data/names.txt`), quick phrases, tracking-quality meter,
   transcript download, settings panel, vocabulary mode, video upload. Backup page `/clips`
   plays test-set videos through the same pipeline.
+- **Screen layout** (`app/static/index.html`): left = green **Signer (ISL)** panel (camera,
+  recognised words, Speak again, status Waiting / Recording / Recognising), middle = the
+  conversation (signer bubbles left/green, speaker bubbles right/blue), right = blue
+  **Speaker (voice)** panel (live captions, status Listening / Transcribing). The bottom bar
+  ("Speaker says:") only ever shows the speaker's words.
+- **Alphabet page** `/alphabet` (`app/alphabet.py`, `/api/alphabet`): one example per letter
+  from the official ISL-FS letter annotations + our keypoints (hands + arms only), drawn on a
+  canvas as a looping skeleton; cached in `data/cache/alphabet/`.
 - Everything runs **offline** on the laptop CPU (`scripts/test_offline.sh`).

@@ -28,6 +28,15 @@
 | 2:10 | Presenter | **⬆ Upload video** → choose a short recording of a signed name (mp4/webm/mov, ≤ 60 s) → progress bar → the video plays with the hand skeleton, each word appears as "Signer (video)" and is spoken. (Or open **/clips** → pick a ★ clip.) |
 | 2:40 | Presenter | Show **Download .txt** (conversation record) and the Settings panel (caption size, dark/light). Close with the real numbers from PITCH.md. |
 
+## Alphabet page (/alphabet)
+Link **🔤 Alphabet** in the top bar. Shows A-Z as looping hand-and-arm skeletons (0.4x speed; the
+signer's left hand orange, right hand violet, arms grey; no faces, no images). Click a letter for a
+bigger view, a speed slider and the letter spoken aloud. Every example is a real ISL-FS clip, cut
+with the official letter annotations (`app/alphabet.py`: typical length, train split, both hands
+visible, steadiest hands). Say in the demo: *"these are real examples from the dataset; in fast
+signing a hand shape can look a little different from a textbook chart."* If the page says the data
+is not available, the laptop is missing `data/keypoints/isl_fs/` or the official letter files.
+
 ## Best demo clips (/clips page, marked ★)
 | # | Clip id | True text | Predicted (/clips, final model) | Confidence |
 |---|---|---|---|---|

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-way ISL Conversation – fingerspelling alphabet</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="alphabet-page">
+<header class="top">
+  <div class="brand">
+    <h1>ISL fingerspelling alphabet</h1>
+    <p class="tagline">One real example of every letter, drawn as a hand-and-arm skeleton (no faces)</p>
+  </div>
+  <div class="top-right">
+    <a class="chip link" href="/">← Live conversation</a>
+    <a class="chip link" href="/clips">Backup: test clips</a>
+  </div>
+</header>
+<div id="banner" class="banner hidden" role="alert"></div>
+<p id="alphabet-note" class="alphabet-note">Examples from the ISL-FS dataset (IIIT Hyderabad, CC BY-NC 4.0). Hand shapes in fast continuous signing may look slightly different from a textbook chart.</p>
+<div class="alphabet-legend">
+  <span><i class="sw" style="background:#f3a73b"></i>signer's left hand</span>
+  <span><i class="sw" style="background:#b48cff"></i>signer's right hand</span>
+  <span><i class="sw" style="background:#8a93a8"></i>arms</span>
+  <span class="stats">Shown as seen from the front, slowed down. Click a letter to enlarge it and hear it.</span>
+</div>
+<main id="alphabet-grid" class="alphabet-grid" aria-label="Letters A to Z">Loading…</main>
+
+<div id="letter-modal" class="letter-modal hidden" role="dialog" aria-label="Letter">
+  <div class="letter-box">
+    <div class="upload-head">
+      <h3 id="modal-title">A</h3>
+      <button id="modal-close" class="btn small ghost">Close</button>
+    </div>
+    <canvas id="modal-canvas" width="460" height="460"></canvas>
+    <label class="speed-row">Speed <input id="speed" type="range" min="0.1" max="1" step="0.05" value="0.4">
+      <span id="speed-value">0.40×</span></label>
+    <div class="controls"><button id="modal-say" class="btn small">🔊 Say the letter</button></div>
+    <div id="modal-info" class="stats"></div>
+  </div>
+</div>
+
+<script src="/static/common.js"></script>
+<script src="/static/alphabet.js"></script>
+</body>
+</html>
