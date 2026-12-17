@@ -60,6 +60,11 @@
   same as the earlier profile). Train = 994 ISL-FS + 8,904 iSign = 9,898.
 - 00:23 C fine-tune started: scripts/overnight_finetune.sh (deadline 05:30, --resume up to
   3 attempts, --finish-at-deadline). Epoch 0 (= epoch 84 model) val CER 0.0396 ✓.
+- 00:42 C: epochs 1-3 val CER 0.0567 / 0.0477 / 0.0558 (start 0.0396): fine-tuning first
+  gets worse (new data + random frame head). With min_epochs 0 / patience 6 it would have
+  stopped at epoch 6 before it can recover. DECISION: min_epochs 12, patience 8 (schedule
+  only, still selected on VAL CER); killed after epoch 3 was saved and resumed (attempt 2).
+  Epoch time 4.6-6.3 min.
 
 ---
 

@@ -17,8 +17,10 @@ train:
   init_checkpoint: models/demo_model.pt   # = epoch 84 of results/runs/baseline_mlp_laptop/standard/seed0
   frame_loss_weight: 0.3         # frame-level letter loss on ISL-FS clips only
   lr: 0.0002                     # lower than from scratch (0.001); the base run ended at 6.25e-05
-  min_epochs: 0                  # no all-blank phase when fine-tuning
-  patience: 6                    # early stopping on ISL-FS validation CER
+  min_epochs: 12                 # fine-tuning first gets WORSE (new data, new frame head):
+                                 # epochs 1-2 val CER 0.057 / 0.048 vs 0.040 at the start, so
+                                 # early stopping may only start after 12 epochs (~75 min)
+  patience: 8                    # early stopping on ISL-FS validation CER
   lr_patience: 2
   max_epochs: 60
 
