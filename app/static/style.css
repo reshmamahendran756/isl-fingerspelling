@@ -1,7 +1,9 @@
 /* Two-way ISL Conversation – plain CSS, no external fonts or files (works offline). */
 :root {
   --bg: #0f1420; --panel: #171e2e; --panel2: #1f2840; --text: #eef2ff; --muted: #9aa6c4;
-  --accent: #4f8cff; --signer: #2fbf88; --speaker: #f3a73b; --danger: #ff5d5d;
+  --accent: #7b6cf6; --signer: #2fbf88; --speaker: #3d8bff; --danger: #ff5d5d;
+  /* signer = green, speaker = blue everywhere (panels, bubbles, captions); buttons = violet */
+  --signer-bg: rgba(47,191,136,.16); --speaker-bg: rgba(61,139,255,.18);
   --caption-size: 40px; --radius: 14px;
 }
 body.light {
@@ -28,7 +30,7 @@ body {
 .banner { margin: 0 20px 8px; padding: 10px 14px; border-radius: 10px; background: #5a1f27; color: #ffe1e1; }
 .banner.info { background: #1f3d5a; color: #e1efff; }
 
-.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px;
+.layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .85fr); gap: 14px;
           padding: 0 20px 12px; min-height: 0; }
 .panel { background: var(--panel); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column;
          min-height: 0; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
@@ -71,8 +73,12 @@ body {
 .msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; background: var(--panel2);
        animation: slidein .25s ease-out; }
 @keyframes slidein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.msg.signer { align-self: flex-start; border-left: 4px solid var(--signer); }
-.msg.speaker { align-self: flex-end; border-right: 4px solid var(--speaker); }
+.msg.signer { align-self: flex-start; background: var(--signer-bg); border: 1px solid var(--signer);
+              border-bottom-left-radius: 4px; }
+.msg.speaker { align-self: flex-end; background: var(--speaker-bg); border: 1px solid var(--speaker);
+               border-bottom-right-radius: 4px; text-align: right; }
+.msg.signer .who { color: var(--signer); font-weight: 600; }
+.msg.speaker .who { color: var(--speaker); font-weight: 600; justify-content: flex-end; }
 .msg.system { align-self: center; background: transparent; color: var(--muted); font-size: 13px; padding: 2px; }
 .msg .who { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .msg .body { font-size: 20px; margin-top: 3px; word-break: break-word; }
@@ -112,6 +118,8 @@ body {
 
 @media (max-height: 740px) { .stage { max-height: 46vh; } .brand h1 { font-size: 19px; } .top { padding: 6px 20px; } }
 @media (max-width: 1200px) { #model-info { display: none; } }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+                              .chat-panel { grid-column: 1 / -1; grid-row: 2; min-height: 260px; } }
 @media (max-width: 900px) { .layout, .clips-layout { grid-template-columns: 1fr; } }
 
 /* --- vocabulary mode + uploaded videos (2026-12-17) --- */
@@ -136,3 +144,52 @@ body {
 .upload-results { margin: 10px 0; padding-left: 22px; font-size: 16px; }
 .upload-results li { margin: 4px 0; }
 .upload-results .t { opacity: .7; font-size: 13px; }
+
+/* --- two people, two panels (2026-12-17) --- */
+.person { border-top: 5px solid; }
+.signer-panel { border-color: var(--signer); }
+.speaker-panel { border-color: var(--speaker); }
+.person-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.person-head h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.signer-panel .person-head h2 { color: var(--signer); }
+.speaker-panel .person-head h2 { color: var(--speaker); }
+.person-icon { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; align-items: center;
+               justify-content: center; font-size: 18px; }
+.signer-panel .person-icon { background: var(--signer-bg); }
+.speaker-panel .person-icon { background: var(--speaker-bg); }
+.status { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; padding: 4px 10px;
+          border-radius: 999px; background: var(--panel2); color: var(--muted); white-space: nowrap; }
+.status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.status.recording .dot, .status.transcribing .dot { background: var(--danger); animation: blink 1s infinite; }
+.status.recording, .status.transcribing { color: var(--text); }
+.status.recognising .dot { background: var(--accent); animation: blink .6s infinite; }
+.status.recognising { color: var(--text); }
+.status.waiting .dot { background: var(--signer); }
+.status.listening .dot { background: var(--speaker); }
+.status.off .dot { background: var(--muted); }
+@keyframes blink { 50% { opacity: .25; } }
+.badge { font-size: 15px; padding: 6px 14px; }
+.words-head { display: flex; justify-content: space-between; align-items: center; margin-top: 10px;
+              font-size: 13px; color: var(--muted); }
+.signer-words { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-top: 6px;
+                min-height: 40px; max-height: 96px; overflow-y: auto; }
+.signer-words .word { font-size: 26px; font-weight: 700; color: var(--signer); }
+.signer-words .word.old { font-size: 18px; font-weight: 500; opacity: .6; }
+.signer-words .word .src { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.signer-words .note { font-size: 14px; color: #ffb84d; }
+.words-empty { color: var(--muted); font-size: 14px; }
+.btn.signer-btn { background: var(--signer); color: #04150e; }
+.btn.speaker-btn { background: var(--speaker); }
+.btn:disabled { opacity: .45; cursor: default; }
+.live-label { font-size: 13px; color: var(--muted); }
+.speaker-live { flex: 1; min-height: 120px; margin-top: 6px; padding: 12px; border-radius: 10px;
+                background: var(--speaker-bg); border: 1px solid var(--speaker); overflow-y: auto;
+                font-size: 30px; font-weight: 700; line-height: 1.25; word-break: break-word; }
+.speaker-live .partial { color: var(--muted); font-style: italic; }
+.speaker-live .final { color: var(--text); }
+.speaker-live .caption-hint { font-size: 16px; color: var(--muted); }
+.chat-legend { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+.chat-legend .signer { color: var(--signer); } .chat-legend .speaker { color: var(--speaker); }
+.caption-label { color: var(--speaker); font-weight: 700; font-size: 18px; white-space: nowrap; }
+.stage { max-height: 40vh; }
+@media (max-height: 740px) { .stage { max-height: 34vh; } }

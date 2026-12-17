@@ -28,6 +28,10 @@ contains only **3 news interpreters**, so models may not work for ordinary peopl
   recognised from the full 30 fps recording, like the training videos.
 - **Video → speech:** upload a video (≤ 60 s); every fingerspelled word in it is recognised.
 - **Speech → captions:** microphone → voice detection → Whisper → big live captions.
+- **Two clearly separate people on screen:** a green **Signer (ISL)** panel (camera, recognised
+  words, Speak again) and a blue **Speaker (voice)** panel (live captions); the conversation shows
+  signer bubbles on the left and speaker bubbles on the right; the bottom bar shows only
+  "Speaker says: …".
 - Runs **fully offline on a laptop CPU** in Chrome (`http://localhost:8000`).
 
 <!-- Screenshot / GIF: put it in docs/images/ (see docs/images/README.md) and uncomment:
@@ -162,6 +166,7 @@ python -m src.infer --n 10               # model on 10 test videos (MediaPipe on
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER
 python -m tools.compare_live_modes --port 8000 --runs 2 [--cpu-load 12 --tag loaded]  # old vs full-rate live
 playwright install chromium && python -m pytest tests/test_demo_e2e.py -v
+python -m pytest tests/test_demo_e2e_ui.py -v   # two-person layout, alphabet page, upload button
 bash scripts/test_offline.sh             # browser tests with no network
 bash scripts/safety_check.sh             # nothing private tracked
 ```

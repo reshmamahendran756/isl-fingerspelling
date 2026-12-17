@@ -7,6 +7,9 @@ const state = {
   results: [], finals: [],           // also read by the end-to-end tests
   segments: [],                      // full-rate segments sent by the server (tests)
   uploads: [],                       // uploaded-video results (tests)
+  spoken: [],                        // everything said aloud for the signer (tests)
+  signerWords: [],                   // recognised words shown in the signer panel
+  signerStatus: "off", speakerStatus: "off",
   uploadCfg: { max_s: 60, max_mb: 200, formats: [".mp4", ".webm", ".mov"] },
 };
 window.demoState = state;
@@ -19,6 +22,7 @@ function addMessage(who, text, extra = {}) {
   div.className = "msg " + who;
   const icon = who === "signer" ? "✋" : who === "speaker" ? "🎤" : "";
   const label = extra.label || (who === "signer" ? "Signer" : who === "speaker" ? "Speaker" : "");
+  // signer = left, green; speaker = right, blue (CSS .msg.signer / .msg.speaker)
   if (who !== "system") {
     const w = document.createElement("div");
     w.className = "who";
@@ -92,10 +96,56 @@ function setBadge(kind, text) {
 }
 let badgeHold = 0;                   // keep a result/warning visible for a moment
 function badgeFromState(s, recS) {
+  if (s === "recording") { recognisingSince = 0; setSignerStatus("recording", `Recording ${recS ? recS.toFixed(1) + " s" : ""}`); }
+  else if (!recognisingSince || Date.now() - recognisingSince > 20000) setSignerStatus("waiting");
   if (Date.now() < badgeHold) return;
   if (s === "recording") setBadge("recording", `● Recording ${recS ? recS.toFixed(1) + " s" : ""}`);
-  else setBadge("idle", "Show your hands");
+  else setBadge("idle", "Raise your hands to fingerspell");
 }
+
+// ------------------------------------------------------------------ the two status lines
+// Signer:  Waiting / Recording / Recognising   (Camera off when the camera is stopped)
+// Speaker: Listening / Transcribing            (Mic off when the microphone is stopped)
+const SIGNER_TEXT = { off: "Camera off", waiting: "Waiting", recording: "Recording", recognising: "Recognising" };
+const SPEAKER_TEXT = { off: "Mic off", listening: "Listening", transcribing: "Transcribing" };
+let recognisingSince = 0;            // a word is being recognised (from the end of recording to the result)
+function setSignerStatus(kind, text) {
+  state.signerStatus = kind;
+  $("signer-status").className = "status " + kind;
+  $("signer-status-text").textContent = text || SIGNER_TEXT[kind];
+}
+function startRecognising(text) { recognisingSince = Date.now(); setSignerStatus("recognising", text); }
+function stopRecognising() { recognisingSince = 0; setSignerStatus(state.camOn ? "waiting" : "off"); }
+function setSpeakerStatus(kind) {
+  state.speakerStatus = kind;
+  $("speaker-status").className = "status " + kind;
+  $("speaker-status-text").textContent = SPEAKER_TEXT[kind];
+}
+
+// ------------------------------------------------------------------ signer panel: recognised words
+function addSignerWord(text, source) {
+  const box = $("signer-words");
+  box.querySelectorAll(".words-empty, .note").forEach(e => e.remove());
+  box.querySelectorAll(".word").forEach(e => e.classList.add("old"));
+  const w = document.createElement("span");
+  w.className = "word"; w.textContent = text;
+  if (source) { const s = document.createElement("span"); s.className = "src"; s.textContent = source; w.appendChild(s); }
+  box.prepend(w);                    // newest first
+  while (box.querySelectorAll(".word").length > 8) box.lastElementChild.remove();
+  state.signerWords.push({ text, source });
+  $("btn-speak-again").disabled = false;
+}
+function addSignerNote(text) {
+  const box = $("signer-words");
+  box.querySelectorAll(".words-empty, .note").forEach(e => e.remove());
+  const n = document.createElement("span");
+  n.className = "note"; n.textContent = text;
+  box.prepend(n);
+}
+$("btn-speak-again").onclick = () => {
+  const last = state.signerWords[state.signerWords.length - 1];
+  if (last) speakSigner(last.text);
+};
 
 // ------------------------------------------------------------------ results (live, full-rate, video)
 // In vocabulary mode the closest list word is shown and spoken, with the raw model output
@@ -103,6 +153,7 @@ function badgeFromState(s, recS) {
 function resultText(m) { return m.vocab && m.vocab.word ? m.vocab.word : m.text; }
 function addResultMessage(m, label, extraMeta) {
   const conf = `confidence ${Math.round(m.confidence * 100)}%`;
+  addSignerWord(resultText(m), label === "Signer" ? "" : label.replace(/^Signer /, ""));
   if (m.vocab && m.vocab.word) {
     return addMessage("signer", m.vocab.word, { label, tag: "Vocabulary mode",
       meta: `raw prediction: ${m.text} · ${m.vocab.distance} edit(s) · ${conf} · ${extraMeta}`,
@@ -164,18 +215,21 @@ function onSignMessage(m) {
       (fullRateOn() ? " · recognition: full 30 fps" : " · recognition: overlay frames");
     updateQuality(m.quality);
   } else if (m.type === "segment") {
+    startRecognising();
     m.received = performance.now();
     state.segments.push(m);
     uploadSegment(m);
   } else if (m.type === "status" && m.state === "recognising") {
     if (manualRec) { manualRec = false; $("btn-rec").textContent = "● Record sign"; $("btn-rec").classList.remove("stop"); }
     setBadge("recognising", "Recognising…"); badgeHold = Date.now() + 3000;
+    startRecognising();
   } else if (m.type === "result") {
     if (m.mode === "live_fps_fallback") {     // delay counts from the end of the word, not the fallback
       const seg = state.segments.find(s => s.id === m.id);
       if (seg) m.latency_ms = Math.round(performance.now() - seg.received);
     }
     state.results.push(m);
+    stopRecognising();
     badgeHold = Date.now() + 1500;
     const frames = m.mode === "full_rate" ? ` · ${m.frames_video} video frames (live stream: ${m.frames_live})`
                                           : ` · ${m.frames_live} live frames`;
@@ -183,6 +237,7 @@ function onSignMessage(m) {
     if (m.empty) {
       const msg = m.message || "Please sign again slowly";
       setBadge("warn", msg);
+      addSignerNote(msg);
       addMessage("system", msg);
       return;
     }
@@ -194,6 +249,7 @@ function onSignMessage(m) {
   } else if (m.type === "ignored") {
     // too short to be a word: nothing to show
     unpinRecorder();
+    stopRecognising();
   } else if (m.type === "error") {
     showBanner("Server: " + m.message);
     setTimeout(() => showBanner(""), 5000);
@@ -212,6 +268,7 @@ async function startCamera() {
   video.srcObject = camStream;
   $("cam-placeholder").classList.add("hidden");
   state.camOn = true;
+  setSignerStatus("waiting");
   $("btn-cam").textContent = "Stop camera"; $("btn-cam").classList.add("stop");
   signSock.open();
   const interval = 1000 / 20;        // ~20 fps (overlay + start/stop only)
@@ -356,10 +413,12 @@ function stopCamera() {
   $("cam-placeholder").classList.remove("hidden");
   $("btn-cam").textContent = "Start camera"; $("btn-cam").classList.remove("stop");
   setBadge("idle", "Camera is off");
+  setSignerStatus("off");
 }
 
 // ------------------------------------------------------------------ speaking the signer's words
 function speakSigner(text) {
+  state.spoken.push(text);
   Speech.speak(text,
     () => { state.speaking = true; speechSock.send(JSON.stringify({ type: "mute", value: true })); },
     () => { setTimeout(() => { state.speaking = false;
@@ -379,20 +438,25 @@ const speechSock = new ReconnectingSocket("/ws/speech", {
 });
 
 const finished = new Set();
+// The bottom caption bar and the speaker panel show ONLY the speaker's words
+// (grey italic partial text first, then the final text).
 function setCaption(text, kind) {
-  const c = $("caption");
-  c.innerHTML = "";
-  const s = document.createElement("span");
-  s.className = kind + (kind === "final" ? " fade" : ""); s.textContent = text;
-  c.appendChild(s);
+  for (const c of [$("caption"), $("speaker-live")]) {
+    c.innerHTML = "";
+    const s = document.createElement("span");
+    s.className = kind + (kind === "final" ? " fade" : ""); s.textContent = text;
+    c.appendChild(s);
+  }
 }
 function onSpeechMessage(m) {
   if (m.type === "speech_start") {
+    setSpeakerStatus("transcribing");
     setCaption("…", "partial");
   } else if (m.type === "partial") {
-    if (!finished.has(m.id)) setCaption(m.text, "partial");
+    if (!finished.has(m.id)) { setSpeakerStatus("transcribing"); setCaption(m.text, "partial"); }
   } else if (m.type === "final") {
     finished.add(m.id);
+    if (state.micOn) setSpeakerStatus("listening");
     state.finals.push(m);
     $("latency").textContent = `speech → caption ${m.latency_ms} ms (${m.audio_s}s audio)`;
     if (!m.text) return;
@@ -436,6 +500,7 @@ async function startMic() {
   }
   speechSock.open();
   state.micOn = true;
+  setSpeakerStatus("listening");
   $("btn-mic").textContent = "Stop mic"; $("btn-mic").classList.add("stop");
 }
 
@@ -443,6 +508,7 @@ function stopMic() {
   if (micStream) micStream.getTracks().forEach(t => t.stop());
   if (audioCtx) audioCtx.close();
   micStream = null; audioCtx = null; state.micOn = false;
+  setSpeakerStatus("off");
   speechSock.close();
   $("btn-mic").textContent = "Start mic"; $("btn-mic").classList.remove("stop");
 }
@@ -785,4 +851,7 @@ async function init() {
   startMic();
 }
 window.addEventListener("error", e => { console.error(e); });
+// for the end-to-end tests (same functions the server messages go through)
+window.onSpeechMessage = onSpeechMessage;
+window.onSignMessage = onSignMessage;
 init();

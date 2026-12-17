@@ -9,6 +9,13 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 ## [Unreleased]
 
 ### Added
+- **Demo: the two people are clearly separated.** Green **Signer (ISL)** panel (✋, camera,
+  "Recognised words" list, **🔊 Speak again**, status line Waiting / Recording / Recognising) and
+  blue **Speaker (voice)** panel (🎤, big live captions: grey partial then final, status line
+  Listening / Transcribing). Conversation: signer bubbles left in green, speaker bubbles right in
+  blue, each with name and time. The bottom caption bar is labelled **"Speaker says:"** and only
+  ever shows the speaker. Plain buttons are now violet so they match neither person.
+  Browser tests: `tests/test_demo_e2e_ui.py`.
 - **iSign keypoints**: `python -m src.data.extract_keypoints --source isign` extracts the kept
   iSign clips into `data/keypoints/isign_fs/` with the same MediaPipe settings and 54 points,
   only inside the automatic segments +-1 s (merged; `--margin`, `--full-clips`), with a fresh

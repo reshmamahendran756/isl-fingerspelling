@@ -17,6 +17,7 @@
     <span id="model-info" class="chip" title="What is running on this laptop (all offline)">…</span>
     <span id="conn-sign" class="chip off" title="Sign connection">● Sign</span>
     <span id="conn-speech" class="chip off" title="Speech connection">● Speech</span>
+    <a class="chip link" href="/alphabet" id="alphabet-link" title="How each letter is fingerspelled (ISL-FS examples)">🔤 Alphabet</a>
     <a class="chip link" href="/clips" id="clips-link">Backup: test clips</a>
     <button id="btn-settings" class="chip link hidden" title="Settings">⚙ Settings</button>
   </div>
@@ -25,23 +26,32 @@
 <div id="banner" class="banner hidden" role="alert"></div>
 <div id="audio-hint" class="banner info">🔊 Click anywhere on the page once to turn on voice output (Chrome needs one click).</div>
 
+<!-- Left = the SIGNER (green), middle = the conversation, right = the SPEAKER (blue).
+     Signer messages are on the left of the conversation, speaker messages on the right. -->
 <main class="layout">
-  <section class="panel cam-panel">
+  <section class="panel person signer-panel" id="signer-panel" aria-label="Signer (ISL)">
+    <div class="person-head">
+      <h2><span class="person-icon" aria-hidden="true">✋</span> Signer (ISL)</h2>
+      <div id="signer-status" class="status waiting" role="status"><span class="dot"></span><span id="signer-status-text">Waiting</span></div>
+    </div>
     <div class="stage" id="stage">
       <video id="video" autoplay muted playsinline></video>
       <canvas id="overlay"></canvas>
       <div id="cam-placeholder" class="cam-placeholder">Camera is off</div>
     </div>
-    <div id="badge" class="badge idle">Show your hands</div>
+    <div id="badge" class="badge idle">Raise your hands to fingerspell</div>
     <div id="quality" class="quality hidden">
       <span>Hand tracking</span><div class="meter"><div id="quality-bar"></div></div>
       <span id="quality-warn" class="warn hidden">Move to better light</span>
     </div>
+    <div class="words-head">
+      <span>Recognised words</span>
+      <button id="btn-speak-again" class="btn small signer-btn" disabled title="Say the last recognised word aloud again">🔊 Speak again</button>
+    </div>
+    <div id="signer-words" class="signer-words" aria-live="polite"><span class="words-empty">Nothing recognised yet</span></div>
     <div class="controls">
       <button id="btn-cam" class="btn">Start camera</button>
-      <button id="btn-mic" class="btn">Start mic</button>
       <button id="btn-rec" class="btn ghost" title="Backup if the automatic start does not trigger">● Record sign</button>
-      <button id="btn-ptt" class="btn ghost" title="Backup if speech is not detected: hold while speaking">🎤 Hold to talk</button>
       <button id="btn-upload" class="btn ghost hidden" title="Recognise every fingerspelled word in a video file (mp4, webm, mov; up to 60 s)">⬆ Upload video</button>
       <input id="upload-input" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" hidden>
       <span class="stats" id="stats">–</span>
@@ -54,13 +64,28 @@
       <h2>Conversation</h2>
       <button id="btn-download" class="btn small hidden">Download .txt</button>
     </div>
+    <div class="chat-legend"><span class="lg signer">✋ Signer</span><span class="lg speaker">Speaker 🎤</span></div>
     <div id="chat" class="chat" aria-live="polite">
       <div class="chat-empty" id="chat-empty">Fingerspell a name to the camera, or speak to the microphone.</div>
+    </div>
+  </section>
+
+  <section class="panel person speaker-panel" id="speaker-panel" aria-label="Speaker (voice)">
+    <div class="person-head">
+      <h2><span class="person-icon" aria-hidden="true">🎤</span> Speaker (voice)</h2>
+      <div id="speaker-status" class="status off" role="status"><span class="dot"></span><span id="speaker-status-text">Mic off</span></div>
+    </div>
+    <div class="live-label">Live captions</div>
+    <div id="speaker-live" class="speaker-live" aria-live="polite"><span class="caption-hint">Speak to the microphone: your words appear here</span></div>
+    <div class="controls">
+      <button id="btn-mic" class="btn speaker-btn">Start mic</button>
+      <button id="btn-ptt" class="btn ghost" title="Backup if speech is not detected: hold while speaking">🎤 Hold to talk</button>
     </div>
   </section>
 </main>
 
 <footer class="caption-bar">
+  <div class="caption-label">🎤 Speaker says:</div>
   <div id="caption" class="caption"><span class="caption-hint">Live captions of the speaker appear here</span></div>
   <div class="latency" id="latency"></div>
 </footer>

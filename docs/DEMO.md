@@ -19,10 +19,10 @@
 | Time | Who | What to do / say |
 |---|---|---|
 | 0:00 | Presenter | "At a bank or hospital counter, a Deaf person and a clerk who does not sign need to exchange names and short answers. India has very few certified ISL interpreters, so we built a two-way assistant that runs on an ordinary laptop, offline." |
-| 0:20 | Presenter | Point at the screen: left = camera with hand tracking, right = conversation, bottom = big captions for the Deaf person. |
+| 0:20 | Presenter | Point at the screen: **left, green = the Signer** (camera with hand tracking, recognised words, status Waiting / Recording / Recognising), **right, blue = the Speaker** (live captions, status Listening / Transcribing), middle = the conversation (signer bubbles left in green, speaker bubbles right in blue), bottom = big **"Speaker says:"** captions for the Deaf person. |
 | 0:30 | Signer | Tap quick phrase **"I am deaf, please speak clearly"** → the laptop says it aloud. |
 | 0:45 | Clerk | Speaks: *"Hello, what is your name?"* → grey live caption, then the white final caption at the bottom + chat bubble. |
-| 1:05 | Signer | Raise both hands above the elbows and fingerspell a short name **slowly** (e.g. a name that the model recognised in rehearsal). Lower the hands when done. Badge: Recording → Recognising (a few seconds: every frame is processed) → ✓ name. The name is spoken aloud; letters appear coloured by confidence. |
+| 1:05 | Signer | Raise both hands above the elbows and fingerspell a short name **slowly** (e.g. a name that the model recognised in rehearsal). Lower the hands when done. Signer status: Recording → Recognising (a few seconds: every frame is processed) → Waiting; the name appears big under "Recognised words" and in a green bubble, and is spoken aloud (letters coloured by confidence). **🔊 Speak again** repeats it. |
 | 1:30 | Presenter | If the name is slightly wrong: show **"Did you mean …?"** and tap *Yes*. Say honestly: "Live accuracy on new signers is our ongoing research; this model was trained on 3 news interpreters." |
 | 1:50 | Clerk | Speaks: *"Please wait at counter three."* → caption. Signer taps **Thank you**. |
 | 2:10 | Presenter | **⬆ Upload video** → choose a short recording of a signed name (mp4/webm/mov, ≤ 60 s) → progress bar → the video plays with the hand skeleton, each word appears as "Signer (video)" and is spoken. (Or open **/clips** → pick a ★ clip.) |
