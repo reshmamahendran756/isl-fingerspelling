@@ -107,6 +107,52 @@ laptop (an extreme case). Written by `python -m tools.compare_live_modes`.
 **Vocabulary mode** results are not accuracy: with a short list the answer is always a
 list word. It is a demo aid, labelled "Vocabulary mode" in the app.
 
+## 4c. Overnight 2026-12-18: spelling LM, TTA, signer framing (chosen on ISL-FS VALIDATION)
+All choices below use the standard split's **validation** set only (101 clips, ~1,390
+letters: 0.001 CER ≈ 1.4 letters, so small differences are noise). Model = epoch-84 demo model.
+
+**Character LM + shallow fusion** (`tools/compare_decoding.py`, `results/lm/decoding_epoch84_val.json`;
+grid: 3 LM variants × α {0.1, 0.2, 0.3, 0.5, 0.7, 1.0} × β {0, 0.5, 1, 2, 3}):
+
+| Decoding (val) | CER | Exact words |
+|---|---|---|
+| greedy | 0.0396 | – |
+| beam 10 | 0.0405 | 69/101 |
+| beam 10 + LM "all" (ISL-FS train + iSign + names/places), α 0.7, β 2 (**chosen**) | **0.0315** | 75/101 |
+| best with the ISL-FS-train-only LM (α 0.3, β 1) | 0.036 | – |
+
+The whole region α 0.5–0.7, β 1–3 of the "all" LM gives 0.0315–0.0342 (not a lucky point).
+LM text sources and overlap with val/test: `results/lm/corpus_stats.json` (16/101 val texts
+occur verbatim in the iSign labels, 20/101 in ISL-FS train).
+
+**Test-time augmentation** (speeds 0.9/1.0/1.1; `results/lm/decoding_epoch84_tta_*_val.json`):
+
+| TTA (val) | greedy | beam | beam + LM (α 0.7, β 2) |
+|---|---|---|---|
+| none | 0.0396 | 0.0405 | **0.0315** |
+| mean of log-probabilities | 0.0432 | 0.0396 | 0.0351 |
+| mean of probabilities | 0.0405 | 0.0378 | 0.0387 |
+
+TTA costs 30 → 80 ms per clip but is worse together with the LM → **off**.
+
+**Signer framing** (`tools/eval_framing.py`, `results/framing/val_framing.md`): validation videos
+shrunk onto a grey 1280x720 canvas (signer height = scale × 720 px), Holistic on every frame,
+beam search without LM.
+
+| Signer height (val) | No crop | Crop (zoom ≥ 1.25) | Crop only if zoom ≥ 3 (**chosen**) |
+|---|---|---|---|
+| 1.0 (desk) | 0.0414 | 0.0423 | 0.0414 (no clip cropped) |
+| 0.5 | 0.0405 | 0.0369 | 0.0369 |
+| 0.3 (far) | 0.0432 | 0.0396 | 0.0396 |
+
+A hand was found in 99.9 % of frames in every condition. Original ISL-FS clips are never
+cropped (1/101 would zoom 1.26 < 3).
+
+**iSign keypoint quality filter** (`results/isign_fs/keypoint_quality.md`): a hand is missing in
+7.65 % (300 px clips) / 8.81 % (larger) of iSign segment frames vs 6.28 % for ISL-FS. Filter
+"a hand missing in ≤ 40 % of frames": 97.3 % of iSign segments pass, 99.5 % of ISL-FS videos
+would; 252 of the 9,156 training segments dropped.
+
 ## 5. Speed
 | Measure | Value | Source |
 |---|---|---|

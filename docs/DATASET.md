@@ -69,6 +69,18 @@ per file: `frame_idx` (original frame number of each row; use it with `fps` to c
 stored in the file (a clip can hold several words; signers come from face clustering).
 `--full-clips` processes every frame instead.
 
+**Extraction finished (2026-12-18, 00:13)**: 7,682 clip files, 0 failed. 19 files left empty by
+a power cut on 2026-12-17 were deleted and extracted again (19/19 in 44 s). All 9,156 usable
+segments (7,680 clips; `results/isign_fs/segments_summary.json`) have keypoints.
+
+**Keypoint quality** (`python -m tools.isign_keypoint_quality` → `results/isign_fs/keypoint_quality.md`,
+frames inside the segments only): a hand is missing in 7.65 % of the frames of the 300x300 px
+clips, 8.81 % of the larger ones and 6.28 % for ISL-FS. **Quality filter for training**
+(`data.isign_max_missing_pct: 40`, `isign_missing_kind: any`): a segment is dropped if one of
+the two hands is missing in more than 40 % of its frames. 99.5 % of ISL-FS videos would pass
+this filter, so it only removes clips worse than nearly all of ISL-FS. Training set
+(`configs/finetune_isign.yaml`): 252 of 9,156 segments dropped, **8,904 kept**.
+
 **Leak check, part 1: source video** (`tools/isign_fs_manifest.py`). A clip is excluded
 if its source video is in val or test of ANY split file (`data/splits/*.json`). This is
 stricter than a time-range check: every time range of such a video is dropped.
