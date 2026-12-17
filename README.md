@@ -107,6 +107,14 @@ python -m src.data.download              # -> data/raw/isl_fs/ + data/raw/isl_fs
 python -m src.data.inspect_dataset       # statistics -> results/dataset_summary/
 python -m src.data.make_splits           # splits + leak check -> data/splits/ (already committed)
 ```
+Optional extra data: 7,682 iSign clips with automatically found fingerspelling (4.59 GB,
+CC BY-NC-SA 4.0, gated: accept the terms on Hugging Face and run `hf auth login` first).
+Only the needed clips are read out of the remote 58 GB zip (see docs/DATASET.md):
+```bash
+python -m tools.isign_fs_manifest        # clip list + source-video leak check -> data/raw/isign_fs/manifest.csv
+python -m tools.isign_fetch_clips --list-only   # size check
+nohup python -m tools.isign_fetch_clips --workers 4 > /dev/null 2>&1 &   # resumable; log: logs/isign_fs_download.log
+```
 
 ### 3. Extract keypoints
 ```bash

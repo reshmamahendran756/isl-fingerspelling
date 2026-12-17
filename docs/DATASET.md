@@ -10,6 +10,8 @@ caches and trained weights (all derived from it) are **never committed** to this
 |---|---|---|
 | ISL-FS videos + original annotations (1.8 GB) | Hugging Face `salik2610/ISL-Fingerspelling` ([project page](https://kirandevraj.github.io/ISL-Fingerspelling/)) | no → `data/raw/isl_fs/` |
 | Official CSV/JSON: updated transcripts, signer split, letter boundaries (ISL-FS-Dense) | Hugging Face `kirandevraj/ISL-Fingerspelling` | no → `data/raw/isl_fs_official/` |
+| iSign: extra weakly labelled fingerspelling clips (7,682 of 127,237 clips, 4.59 GB) | Hugging Face `Exploration-Lab/iSign` (gated: accept terms + `hf auth login`), **CC BY-NC-SA 4.0** | no → `data/raw/isign_fs/` |
+| Which iSign clips hold fingerspelling (automatic segments) | Hugging Face `kirandevraj/ISL-Fingerspelling` (`automatic_segments_*.csv`) | no → `data/raw/isl_fs_official/` |
 | MediaPipe keypoints we extract | `python -m src.data.extract_keypoints` | no → `data/keypoints/isl_fs/` |
 | Our split definitions + signer ids | `python -m src.data.make_splits` | **yes** → `data/splits/` |
 | Name list for "Did you mean …?" (hand-written, not from ISL-FS) | `data/names.txt` | **yes** |
@@ -17,6 +19,51 @@ caches and trained weights (all derived from it) are **never committed** to this
 
 Download: `python -m src.data.download` (videos + official files) or
 `python -m src.data.download --official-only` (CSV/JSON only).
+
+## iSign extra clips (downloaded 2026-12-17)
+**Why.** ISL-FS has only 1,308 labelled segments. The ISL-FS authors found ~11,700 more
+fingerspelling segments automatically inside the iSign corpus (Joshi et al., ACL Findings
+2024), with a word label only (no letter timing): 79% / 71% exact in their manual check.
+We use them as extra, weakly labelled training data. **Training with them is not started.**
+
+**Licence: CC BY-NC-SA 4.0** (non-commercial, attribution, **share-alike**). Share-alike
+means anything we publish that is derived from iSign (keypoints, weights trained with these
+clips) must be shared under the same CC BY-NC-SA 4.0 licence. We do not publish the clips.
+
+**What was downloaded** (`data/raw/isign_fs/`, git-ignored):
+- `meta/`: the 3 iSign CSVs (`iSign_v1.1.csv` 127,237 clips with sentence text,
+  `word-presence-…`, `word-description-…`), ~10 MB.
+- `videos/`: only the clips we keep, read straight out of the remote 58 GB video zip with
+  HTTP range requests (`tools/isign_fetch_clips.py`); the zip is never joined or extracted,
+  the 170 GB pose files are not downloaded.
+- `manifest.csv` (`python -m tools.isign_fs_manifest`): one row per needed clip, its
+  source video, per-split leak flags and `exclude`.
+
+**Numbers** (`results/isign_fs/manifest_summary.json`, `results/isign_fs/fetch_test.md`):
+| | |
+|---|---|
+| Clips with automatic fingerspelling segments | 9,584 (detection 6,589, sliding window 6,347, both 3,352); all 9,584 ids exist in `iSign_v1.1.csv` |
+| Source YouTube videos | 2,905; **397 of them are ISL-FS videos** (of 499) |
+| Excluded by the video leak check | 1,902 clips (every one of the 397 videos is in val/test of some split) |
+| **Kept** | **7,682 clips**, 2,508 videos, 5,721 detection + 5,401 sliding-window segments, **4.59 GB** |
+| Video format (first 45 clips) | mostly 300×300 px (31/45), others ~650×720; 29.97 fps; mean 11.6 s per clip |
+
+Clip size is much smaller than ISL-FS (~950×1040), so hand keypoints may be less reliable.
+
+**Leak check, part 1: source video** (`tools/isign_fs_manifest.py`). A clip is excluded
+if its source video is in val or test of ANY split file (`data/splits/*.json`). This is
+stricter than a time-range check: every time range of such a video is dropped.
+Flagged per split: standard 167 (all from val; 0 from test), official_signer and fold 3
+870, fold 1 762, fold 2 665.
+
+**Leak check, part 2: signer (planned, decided 2026-12-17, not yet done).** iSign shows the
+same news interpreters, so the video check is not enough for the signer-independent splits:
+- label every kept clip by signer with face clustering (`tools/label_signers.py`), match
+  the clusters to signer_00/01/02 with our ISL-FS face embeddings; a cluster that matches
+  none is a NEW signer (report how many signers and clips);
+- `standard` may use all kept clips; folds 1-3 and `official_signer` drop the clips of the
+  fold's test signer, and drop every clip whose signer label is unsure;
+- a leak check fails if any training clip has the test signer.
 
 ## ISL-FS in numbers (`results/dataset_summary/summary.md`)
 - 1,308 segments from 499 source YouTube videos, 70.85 minutes in total.

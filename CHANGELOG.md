@@ -9,6 +9,15 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 ## [Unreleased]
 
 ### Added
+- **iSign extra clips (data only, no training yet).** `tools/isign_fs_manifest.py` lists the
+  9,584 iSign clips with the ISL-FS authors' automatic fingerspelling segments and removes
+  every clip whose source video is in val/test of any split (1,902 removed, 7,682 kept);
+  `tools/isign_fetch_clips.py` reads only those clips (4.59 GB) out of the remote 58 GB
+  iSign zip with HTTP range requests (two part files treated as one virtual file; Plan B:
+  local parts), with resume, CRC check, 4 parallel workers, a 15 GB free-disk guard and a
+  log in `logs/isign_fs_download.log`. Test: 45 clips, 1.4 MB/s with 4 workers
+  (`results/isign_fs/fetch_test.md`). Licence CC BY-NC-SA 4.0 (docs/DATASET.md,
+  DATA_LICENSE.md). Tests: `tests/test_isign_tools.py`.
 - **Full-frame-rate live recognition** (demo app): the browser records the camera at 30 fps
   (MediaRecorder webm, rolling buffer of 2 recorders); when a word ends, that time range is
   uploaded to `/api/recognize_segment` and MediaPipe runs on EVERY frame (same settings as

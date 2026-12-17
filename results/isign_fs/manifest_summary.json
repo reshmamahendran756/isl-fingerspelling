@@ -1,0 +1,22 @@
+{
+  "clips_needed_total": 9584,
+  "clips_detection": 6589,
+  "clips_sliding_window": 6347,
+  "clips_in_both": 3352,
+  "source_videos": 2905,
+  "source_videos_also_in_isl_fs": 397,
+  "clips_from_isl_fs_videos": 1902,
+  "clips_flagged_per_split": {
+    "official_signer": 870,
+    "signer_independent_fold1": 762,
+    "signer_independent_fold2": 665,
+    "signer_independent_fold3": 870,
+    "standard": 167
+  },
+  "clips_excluded": 1902,
+  "clips_kept": 7682,
+  "source_videos_kept": 2508,
+  "detection_segments_kept": 5721,
+  "sliding_window_segments_kept": 5401,
+  "clips_missing_from_isign_csv": 0
+}

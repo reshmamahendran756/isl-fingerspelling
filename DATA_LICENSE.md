@@ -6,6 +6,7 @@ This repository has **two** licences:
 |---|---|
 | Our source code (`src/`, `app/`, `tools/`, `scripts/`, `tests/`, `configs/`, notebooks) | **MIT** ([LICENSE](LICENSE)) |
 | The ISL-FS dataset and **everything derived from it** | **CC BY-NC 4.0** (non-commercial research use only) |
+| The iSign clips (`data/raw/isign_fs/`) and **everything derived from them** | **CC BY-NC-SA 4.0** (non-commercial, **share-alike**: derived material we publish must use the same licence) |
 
 ## What counts as "derived from ISL-FS"
 - the videos and annotations (`data/raw/`)
