@@ -97,13 +97,14 @@ def main(args):
                             key=lambda r: (r["cer"], r["alpha"], r["beta"]))
     best = res["beam_lm"][0] if res["beam_lm"] else None
     res["best_lm"] = best
-    if args.save_hyps:
-        res["hyps"] = {"uid": [u for u, _, _ in clips], "reference": refs, "beam": rows[0]["hyps"]}
-        if best:
-            hb = next(r for r in rows[1:] if all(r[k] == best[k] for k in ("lm", "alpha", "beta")))
-            res["hyps"]["beam_lm_best"] = hb["hyps"]
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"decoding_{args.tag}_{args.split}.json"
+    if args.save_hyps:          # per-clip texts: a separate file that stays local (.gitignore)
+        hyps = {"uid": [u for u, _, _ in clips], "reference": refs, "beam": rows[0]["hyps"]}
+        if best:
+            hb = next(r for r in rows[1:] if all(r[k] == best[k] for k in ("lm", "alpha", "beta")))
+            hyps["beam_lm_best"] = hb["hyps"]
+        json.dump(hyps, open(out.with_name(out.stem + "_hyps.json"), "w"), indent=1)
     json.dump(res, open(out, "w"), indent=1)
     print(f"{args.tag} {args.split} tta={speeds}: greedy {res['greedy']['cer']:.4f}  beam {res['beam']['cer']:.4f}"
           + (f"  best LM {best['lm']} a={best['alpha']} b={best['beta']}: {best['cer']:.4f}" if best else "")

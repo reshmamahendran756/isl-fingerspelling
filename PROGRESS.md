@@ -9,16 +9,16 @@ Status: todo / doing / done / failed / skipped
 
 | Step | Status | Notes |
 |---|---|---|
-| A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | doing | code committed; val grid running (logs/lm_grid_epoch84.log) |
+| A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | done | LM all a 0.7 b 2: val beam 0.0405 → 0.0315; default on for base |
 | A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | doing | code committed (off); val run pending (tools/eval_framing.py) |
 | A3 webcam 1280x720@30 request + log real resolution | done | fake cam gives 640x480 (logged); fallbacks 640x480, any |
-| A4 TTA speed 0.9/1.0/1.1 (keep only if val CER better and < 6 s) | todo | |
+| A4 TTA speed 0.9/1.0/1.1 (keep only if val CER better and < 6 s) | done | epoch 84: off (worse with LM); re-checked for the fine-tuned model in D |
 | A5 model dropdown + top-bar model name; Firefox note "Use Chrome…" | done | e2e test passes; Firefox note not browser-tested (no Firefox in Playwright) |
 | B0 wait for iSign extraction (pid 8422; check every 10 min) | todo | |
 | B1 delete 0-byte npz, re-extract missing, final count | todo | |
 | B2 quality filter (hands missing > 40 %?) | todo | |
 | C fine-tune epoch-84 on ISL-FS + iSign (w 0.5, lambda 0.3), thread benchmark, ends ≤ 05:30 | todo | |
-| C' tune LM alpha/beta on val with epoch-84 | todo | |
+| C' tune LM alpha/beta on val with epoch-84 | done | done early (A1) |
 | D compare on VAL (model × LM × TTA), pick default, TEST table | todo | |
 | D install models/demo_model_isign.pt, restart server, full e2e, tag night-done | todo | |
 | E MORNING.md | todo | |

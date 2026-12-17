@@ -31,6 +31,19 @@
   (data.isign_max_missing_pct). Dry run on the clips extracted so far (allow_missing): 6,795
   segments with keypoints, filter 40 % drops 184; epoch-84 weights load (only frame_out new);
   1 thread under full load: 3.0 s/batch, 239 batches → ~12 min/epoch.
+- 23:16 A1 LM grid done (epoch 84, ISL-FS VAL, 101 clips): beam 0.0405 (69 exact) → best
+  0.0315 (77 exact) with LM "all" (a 0.5 b 2 / a 0.7 b 2 / a 0.7 b 3 tie; islfs_isign a 0.7
+  b 3 also 0.0315). The region a 0.5–0.7, b 1–3 of "all" is 0.0315–0.0342 everywhere →
+  robust, not a lucky point. ISL-FS-train-only LM is worse (best 0.036): the names lists
+  help. DECISION: LM "all", alpha 0.7, beta 2.0 (tie broken by the steadier grid
+  neighbourhood). Decode time with LM ~0.36 s/clip (beam alone ~0.33 s). File:
+  results/lm/decoding_epoch84_val.json.
+- 23:25 A4 TTA (epoch 84, VAL): no TTA greedy 0.0396 / beam 0.0405 / LM(0.7,2) 0.0315;
+  TTA log-prob mean 0.0432 / 0.0396 / 0.0351; TTA prob mean 0.0405 / 0.0378 / 0.0387.
+  Model time 30 → 80 ms per clip (far below the 6 s limit). DECISION: TTA OFF (with the LM,
+  which is the setup that matters, it is worse). Base model default = LM on (a 0.7, b 2).
+  Check: e2e uploads (3 test clips) + vocabulary + model dropdown pass with the LM on.
+  Started tools/eval_framing.py (2 workers, scales 1.0 / 0.5 / 0.3).
 
 ---
 

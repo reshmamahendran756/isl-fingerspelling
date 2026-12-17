@@ -1,0 +1,69 @@
+{
+ "sources": {
+  "isl_fs_train": 895,
+  "isign": 3991,
+  "names": 13031
+ },
+ "names_parts": {
+  "wikidata_given_names": 3615,
+  "wikidata_family_names": 3340,
+  "geonames_places": 6620,
+  "demo_names_txt": 225
+ },
+ "overlap": {
+  "val": {
+   "isl_fs_train": {
+    "texts_verbatim": 20,
+    "n_texts": 101,
+    "words_verbatim": 59,
+    "n_words": 176
+   },
+   "isign": {
+    "texts_verbatim": 16,
+    "n_texts": 101,
+    "words_verbatim": 66,
+    "n_words": 176
+   },
+   "names": {
+    "texts_verbatim": 9,
+    "n_texts": 101,
+    "words_verbatim": 96,
+    "n_words": 176
+   }
+  },
+  "test": {
+   "isl_fs_train": {
+    "texts_verbatim": 22,
+    "n_texts": 202,
+    "words_verbatim": 98,
+    "n_words": 341
+   },
+   "isign": {
+    "texts_verbatim": 23,
+    "n_texts": 202,
+    "words_verbatim": 103,
+    "n_words": 341
+   },
+   "names": {
+    "texts_verbatim": 17,
+    "n_texts": 202,
+    "words_verbatim": 177,
+    "n_words": 341
+   }
+  }
+ },
+ "perplexity": {
+  "islfs": {
+   "train": 2.648,
+   "val": 10.799
+  },
+  "islfs_isign": {
+   "train": 3.195,
+   "val": 8.656
+  },
+  "all": {
+   "train": 4.115,
+   "val": 8.44
+  }
+ }
+}

@@ -19,8 +19,8 @@ model:
       checkpoint: models/demo_model.pt
       config: models/demo_config.yaml
       lm: data/lm/char_lm_all.json
-      lm_alpha: 0.0
-      lm_beta: 0.0
+      lm_alpha: 0.7       # ISL-FS val: beam CER 0.0405 -> 0.0315 (results/lm/decoding_epoch84_val.json)
+      lm_beta: 2.0
       tta_speeds: [1.0]
       tta_mode: logprob
     isign:

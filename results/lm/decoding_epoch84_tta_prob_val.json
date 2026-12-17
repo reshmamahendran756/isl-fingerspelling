@@ -1,0 +1,80 @@
+{
+ "model": "models/demo_model.pt",
+ "config": "models/demo_config.yaml",
+ "split": "val",
+ "tta_speeds": [
+  0.9,
+  1.0,
+  1.1
+ ],
+ "tta_mode": "prob",
+ "n_clips": 101,
+ "model_ms_per_clip": 81.4,
+ "greedy": {
+  "cer": 0.040467625899280574
+ },
+ "beam": {
+  "lm": null,
+  "cer": 0.03776978417266187,
+  "exact": 70,
+  "decode_ms_per_clip": 424.4
+ },
+ "beam_lm": [
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 2.0,
+   "cer": 0.03327338129496403,
+   "exact": 74,
+   "decode_ms_per_clip": 460.4
+  },
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 1.0,
+   "cer": 0.03507194244604316,
+   "exact": 74,
+   "decode_ms_per_clip": 364.4
+  },
+  {
+   "lm": "all",
+   "alpha": 0.5,
+   "beta": 3.0,
+   "cer": 0.03597122302158273,
+   "exact": 72,
+   "decode_ms_per_clip": 559.5
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 2.0,
+   "cer": 0.03866906474820144,
+   "exact": 72,
+   "decode_ms_per_clip": 592.9
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 3.0,
+   "cer": 0.040467625899280574,
+   "exact": 71,
+   "decode_ms_per_clip": 303.2
+  },
+  {
+   "lm": "all",
+   "alpha": 0.7,
+   "beta": 1.0,
+   "cer": 0.045863309352517985,
+   "exact": 69,
+   "decode_ms_per_clip": 360.6
+  }
+ ],
+ "best_lm": {
+  "lm": "all",
+  "alpha": 0.5,
+  "beta": 2.0,
+  "cer": 0.03327338129496403,
+  "exact": 74,
+  "decode_ms_per_clip": 460.4
+ }
+}

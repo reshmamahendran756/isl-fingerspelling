@@ -44,6 +44,10 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   rates, filter table incl. 40 %).
 
 ### Changed (overnight)
+- **Spelling LM on by default for the base model** (`model.choices.base`: LM "all", α 0.7,
+  β 2.0), chosen on ISL-FS VALIDATION only: beam CER 0.0405 → 0.0315, exact words 69 → 75 of
+  101 (`results/lm/decoding_epoch84_val.json`). TTA stays off: with the LM it was worse on
+  validation (0.0351 log-prob mean, 0.0387 prob mean; `results/lm/decoding_epoch84_tta_*_val.json`).
 - `configs/demo.yaml`: `model.checkpoint/config` replaced by `model.default` + `model.choices`
   (old configs still work: one choice "base").
 
