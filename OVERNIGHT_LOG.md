@@ -86,6 +86,14 @@
   errors, vocabulary, model dropdown, far signer) and all 5 of tests/test_demo_e2e_ui.py (two
   panels, recording status, alphabet, browser overlay + fallback). Fine-tune epochs 8-11 val
   CER 0.0495 / 0.0432 / 0.0450 / 0.0441 (start 0.0396).
+- 01:41 C stopped by itself after epoch 12 (my bug): "bad epochs" were counted from the best
+  epoch (= epoch 0, the start), so at min_epochs 12 the count was already 12 > patience 8 →
+  early stop + test of best.pt (= still the epoch-0 weights; the fine-tune had not beaten
+  0.0396 greedy yet: epochs 9-12 0.0432 / 0.0450 / 0.0441 / 0.0423, still improving). The
+  written test CER is of the unchanged epoch-84 weights; NOT read, NOT used (file renamed to
+  metrics_stopped_epoch12_by_patience_bug.json, local only). FIX: train.patience_after_min_epochs
+  (fine-tune only; baseline configs unchanged): only epochs after min_epochs count. Resumed
+  from last.pt (epoch 12) with a fresh wrapper at 01:43. ~10 min lost.
 
 ---
 

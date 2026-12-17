@@ -313,7 +313,14 @@ def main(args) -> bool:
         # stopping may only start after `min_epochs`
         if state["epoch"] >= max_epochs:
             return False
-        return state["epoch"] < tc.get("min_epochs", 0) or state["bad_epochs"] < tc["patience"]
+        min_ep = tc.get("min_epochs", 0)
+        if state["epoch"] < min_ep:
+            return True
+        if tc.get("patience_after_min_epochs", False):
+            # fine-tuning: only epochs after min_epochs count as "bad" (otherwise a model that
+            # is still recovering towards its starting score stops right at min_epochs)
+            return state["epoch"] - max(state["best_epoch"], min_ep) < tc["patience"]
+        return state["bad_epochs"] < tc["patience"]
 
     while keep_going():
         last_secs = state["log"][-1].get("seconds_total", 0) if state["log"] else 0

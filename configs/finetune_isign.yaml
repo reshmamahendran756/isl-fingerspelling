@@ -20,7 +20,8 @@ train:
   min_epochs: 12                 # fine-tuning first gets WORSE (new data, new frame head):
                                  # epochs 1-2 val CER 0.057 / 0.048 vs 0.040 at the start, so
                                  # early stopping may only start after 12 epochs (~75 min)
-  patience: 8                    # early stopping on ISL-FS validation CER
+  patience: 8                    # early stopping on ISL-FS validation CER ...
+  patience_after_min_epochs: true  # ... counting only epochs after min_epochs (fix 01:41)
   lr_patience: 2                 # halve the lr after 3 epochs without a better val CER ...
   lr_schedule_start: 0           # ... counted from the first epoch (not from min_epochs)
   max_epochs: 60
