@@ -1,90 +1,78 @@
-# MORNING.md – read this first (overnight run 2026-12-16 22:17 → 2026-12-17 ~00:30)
+# Good morning: overnight result (2026-12-18)
 
-## Is it running?
-**Yes.** The demo server was left running in the background (with a watchdog that restarts it
-after a crash):
+Full log: `OVERNIGHT_LOG.md`. Checklist: `PROGRESS.md`. Tags: `night-start` (63fbac7, before) and
+`night-done` (after). Everything is committed locally and **nothing is pushed**.
 
-- **Open in Chrome: http://localhost:8000** (backup page: http://localhost:8000/clips)
-- **Click once anywhere on the page.** Chrome only allows voice output (and sometimes the
-  microphone) after one click; a blue hint says so.
-- Check: `curl -s localhost:8000/api/health` → `"ok": true, "model_epoch": 84`
-- Restart: `bash scripts/run_demo.sh`   ·   Stop: `bash scripts/run_demo.sh stop`
-- Log: `logs/demo_server.log`
+## 1. Is the server running?
+Yes, at **http://localhost:8000** (open it in **Chrome**). The backup page is http://localhost:8000/clips.
+It was started at 03:45 with `bash scripts/run_demo.sh`. A watchdog restarts the server if it
+crashes; the log is `logs/demo_server.log`. Quick check:
+`curl -s localhost:8000/api/health` should show `"model_key":"isign"` and `"lm":true`.
 
-## What works (all tested in a real Chromium with a fake webcam/mic, see below)
-- **Signer → text → speech:** hands raised above the elbows for 5 frames → recording starts;
-  hands down for 0.8 s / still for 1 s / 8 s max → stops → resampled to 30 fps → model + beam
-  search → chat bubble (letters appear one by one, coloured by confidence) → spoken aloud.
-  Same MediaPipe settings, 54 points and preprocessing as training (`src/infer.py` imports it).
-- **Speaker → captions:** mic → webrtcvad → faster-whisper **base** int8 → grey partial
-  captions, white final caption (40 px bar) + chat bubble. Mic is muted while the app speaks.
-- **/clips** backup page: test-set video plays, is recognised through the same pipeline,
-  true vs predicted shown + spoken. The 5 ★ clips are pre-computed at start (instant).
-- Extras (all on, each with a flag in `configs/demo.yaml → features`): letter reveal, "Did
-  you mean …?" (data/names.txt), quick phrases, tracking-quality meter + light warning,
-  transcript .txt download, settings panel (voice, rate, caption size, theme, thresholds).
-- Robustness: camera/mic permission messages, WebSocket auto-reconnect, "No hands seen /
-  Please sign again slowly", server errors as a banner, **● Record sign** and **🎤 Hold to
-  talk** backup buttons, server watchdog, works with **no network** (tested).
+## 2. Accuracy: old default vs new default (ISL-FS `standard` split)
+Every choice was made on the **validation** set (`results/overnight/val_comparison.md`).
+The test set was run **once**, after the choice (`results/overnight/test_old_vs_new.md`).
 
-## The model: test CERs (standard split, 202 test clips, 1 seed, laptop CPU)
-| Checkpoint | Greedy CER | Beam CER | Source |
-|---|---|---|---|
-| epoch 32 (start of the night) | 0.0651 | 0.0629 | `results/demo_model_eval/epoch32.json` |
-| **epoch 84 (final; early stopping at epoch 104)** — now the demo model | **0.0332** | **0.0332** | `results/demo_model_eval/final.json` |
+| | Model | Decoding | Val CER (beam) | **Test CER greedy** | **Test CER beam** | Exact words (test) |
+|---|---|---|---|---|---|---|
+| old default | epoch 84 (ISL-FS only) | beam 10 | 0.0405 | 0.0332 | 0.0332 | 146/202 |
+| **new default** | ISL-FS + iSign fine-tune, epoch 30 | beam 10 + spelling LM (α 0.3, β 2) | **0.0270** | **0.0252** | **0.0204** | **162/202** |
 
-Training resumed at 22:20 and stopped by itself (early stopping, patience 20) at about 00:00.
-This is a single-seed MLP-BiLSTM **demo** model; the paper still needs 3 seeds + signer folds.
+Letter accuracy on test (beam) went from 96.7 % to 98.0 %. Both parts help. These two rows
+are for information only and were not used to choose: epoch 84 + LM gives 0.0306, and the
+fine-tune without the LM gives 0.0252.
+⚠️ These are one seed on the standard split, with the same 3 signers in train and test.
+This is **not** a result on new signers.
 
-## End-to-end test results (`python -m pytest tests/test_demo_e2e.py -v`, 8 tests)
-| Test | Normal run 00:21 · offline run 00:24 (`results/demo_tests/e2e_results.json` = offline run) |
-|---|---|
-| Live sign, raebareli | ✓ "raebareli" · ✓ "raebareli" |
-| Live sign, antigua | "antiggua" · "antiggua" (pipeline ✓, 1 extra letter) |
-| Live sign, pragyan | ✓ "pragyan" · "pragan" (pipeline ✓) |
-| Speech captions (TTS sentence) | ✓ "Hello, your token number is 25. Please wait at counter 3." (caption 1.9 s · 3.4 s after speech end) |
-| /clips page | ✓ (video plays, recognised) |
-| Record button + Hold-to-talk + empty result | ✓ ("No hands seen – please sign again slowly") |
-| UI extras (name correction, quick phrases, light warning, download, settings) | ✓ |
-| No external URLs in the app | ✓ |
-All unit tests: `python -m pytest tests -q` → **79 passed**. Offline (no network at all):
-`bash scripts/test_offline.sh` → **8 passed**. Screenshots: `results/demo_tests/*.png` (local only).
-Soak test (5 min, clip looping as webcam, final model): **48/48** exactly right, memory flat.
+## 3. What is ON
+- **Model:** "ISL-FS + iSign (fine-tuned, epoch 30)", file `models/demo_model_isign.pt`.
+  - It was fine-tuned from epoch 84 on ISL-FS train plus 8,904 iSign segments (weight 0.5, frame loss 0.3).
+  - The run took 38 epochs (176 min) and stopped early; the best epoch is 30.
+  - The old model is still available: ⚙ Settings → Sign model → "Base (ISL-FS, epoch 84)". The choice lasts until the next restart.
+- **Spelling LM:** ON for both models (character 5-gram from ISL-FS train, iSign and Indian names/places).
+  - Fine-tuned model: α 0.3, β 2. Base model: α 0.7, β 2.
+- **Signer framing crop:** ON, but only when the signer is small in the frame (zoom ≥ 3).
+  - A normal desk webcam is not cropped.
+  - On validation, a signer at half height went from 0.0405 to 0.0369, and a far signer (30 % height) from 0.0432 to 0.0396.
+- **Webcam** asks for 1280x720@30, then 640x480, then anything. The real resolution is logged ("webcam: WxH at fps").
+- **TTA (0.9/1.0/1.1 speeds):** OFF. It was worse with the LM on validation for both models (fine-tune 0.0288 vs 0.0270).
 
-## What failed or was changed / disabled
-- **Whisper small** was tried (fast enough alone: 0.35× real time) but the caption delay in
-  the app was 14.8 s → kept **base** (`speech.whisper_model`).
-- **Hindi captions are not verified**: only a robotic espeak Hindi voice was available, and
-  Whisper base did not recognise it. English works.
-- **Live accuracy depends on free CPU:** with training + non-stop speech running, the same
-  clip was right only 17/97 times; with the CPU free 48/48. Frame-rate simulation: beam
-  CER 0.079 @30 fps → 0.096 @10 fps. Close other programs during the demo.
-- Live results vary a little between runs (frame timing), e.g. antigua → "antiggua".
-- Headless Chromium has no browser voices, so the tests used the server voice (pyttsx3);
-  your real Chrome should use its own voices (en-IN if installed).
-- Side effect fixed: installing FastAPI had upgraded starlette to 1.x (breaks the Streamlit
-  labelling tool); now fastapi 0.163.2 + starlette 0.52.1 as `requirements.txt` wants.
-- The ISL-FS mp4 files use a codec Chrome cannot play → /clips serves WebM copies
-  (`data/cache/clips_webm/`, not committed).
-- Nothing was tested with a **real webcam, a real microphone or a real person**: that is
-  the first thing to do.
+## 4. What failed or needed a fix overnight (all fixed; details in OVERNIGHT_LOG.md)
+- **Fine-tune early stopping was too strict.** It caused 3 stops or restarts:
+  - min_epochs/patience were changed;
+  - the LR scheduler was frozen until min_epochs, so `lr_schedule_start` was added;
+  - "bad epochs" were counted from epoch 0, so `patience_after_min_epochs` was added.
+  - The run resumed from `last.pt` each time; about 10–20 min were lost in total.
+  - The test numbers the run printed at the epoch-12 stop belonged to the unchanged starting weights. They were not used (renamed, kept local).
+- **The Firefox note** ("Use Chrome for smooth hand tracking") is not browser-tested, because there is no Firefox in Playwright here.
+- **The live low-fps fallback** still varies from run to run (e.g. "praguan", "aebareli"). The default full-frame-rate path gave the exact words in the tests.
+- **Fake webcam resolution:** it gives 640x480, so the 1280x720 request is only tested through its fallback.
 
-## The 3 things to check first
-1. **Real webcam + yourself:** open http://localhost:8000, click once, raise both hands
-   and fingerspell a short name slowly, then drop your hands. Does the badge go Recording →
-   Recognising → ✓, and do you hear the name? (If it never starts: Settings ⚙ → lower
-   "Frames with raised hand to start", or use ● Record sign.)
-2. **Real microphone:** say a sentence. Grey caption while speaking, white one ~2-3 s after
-   you stop? Does it caption the app's own voice? (It should not.) If the VAD misbehaves:
-   🎤 Hold to talk.
-3. **/clips page** in your Chrome: click a ★ clip → the video plays and the name is spoken.
-   This is the fallback for the demo, so make sure it works on the presentation laptop.
+## 5. iSign (Hugging Face) data
+- **Files:** 7,682 iSign clip keypoint files, 0 empty, 0 failed. 19 zero-byte files were deleted and re-extracted.
+- **Segments:** all 9,156 usable fingerspelling segments have keypoints; handedness check 99.3 %.
+- **Quality filter** (drop a segment if a hand is missing in > 40 % of its frames):
+  - 252 dropped, **8,904 kept**, so the train set is 994 ISL-FS + 8,904 iSign = 9,898;
+  - a hand is missing in 7.65 % / 8.81 % of iSign frames, vs 6.28 % for ISL-FS.
 
-## Where things are
-- `OVERNIGHT_LOG.md` (every decision/problem, in time order), `PROGRESS.md` (checklist),
-  `docs/DEMO.md` (3-minute script, best clips, tuning, backup plan), `docs/PITCH.md` (pitch + real numbers).
-- Code: `app/` (server + pages), `src/infer.py`, `configs/demo.yaml`, `scripts/run_demo.sh`,
-  `tests/test_demo_unit.py`, `tests/test_demo_e2e.py`, `tools/` (e2e media, eval, soak, live sim).
-- Git tags: `demo-ready-core` (Part A), `demo-ready` (final). Nothing was pushed.
-- Models (not in git): `models/demo_model.pt` (= `final_best.pt`), `epoch32_best.pt`,
-  `models/whisper/` (base + small).
+## 6. Check these 3 things first in Chrome
+1. **Top bar:** it shows "ISL-FS + iSign (fine-tuned, epoch 30)" with "LM".
+   - Allow the camera, then look in `logs/demo_server.log` for the line `webcam: ... (asked 1280x720@30)`. It shows the real resolution of your webcam.
+2. **Sign a name slowly** (e.g. raebareli or pragyan): the word appears in the Signer panel and is spoken aloud.
+   - Then ⚙ Settings → Sign model → Base and sign it again to compare.
+   - Switch back to the fine-tuned model afterwards.
+3. **Upload a video and test the other panel:**
+   - Upload a video (also try one where you stand far from the camera; the log line `signer framing: (x, y, w, h)` means it was cropped).
+   - Open the **/alphabet** page.
+   - Speak one sentence and check that the caption appears in the Speaker panel.
+
+## 7. Commands
+Restart the demo (or start it after a reboot):
+```bash
+bash scripts/run_demo.sh          # stop: bash scripts/run_demo.sh stop
+```
+Push (I did not push anything):
+```bash
+git push origin main
+git push origin night-start night-done
+```

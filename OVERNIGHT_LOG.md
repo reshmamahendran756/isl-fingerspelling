@@ -125,6 +125,8 @@
   (230 s), offline (scripts/test_offline.sh) 16/16. Uploads raebareli / antigua / pragyan exact,
   vocabulary rwanda, far signer cropped + exact. Live low-fps fallback words still vary per run
   (e.g. "aebareli", "praguan"): those use the few live frames; full-rate results were exact.
+- 03:58 E MORNING.md written (replaces the 2026-12-16 one; old text in git history 94420c9).
+  Unit tests 101 pass, safety check clean. Tag night-done on this commit. Server left running.
 
 ---
 

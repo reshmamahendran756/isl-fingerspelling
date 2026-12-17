@@ -20,5 +20,5 @@ Status: todo / doing / done / failed / skipped
 | C fine-tune epoch-84 on ISL-FS + iSign (w 0.5, lambda 0.3), thread benchmark, ends ≤ 05:30 | done | best epoch 30, val greedy 0.0351 (start 0.0396); ended 03:38 |
 | C' tune LM alpha/beta on val with epoch-84 | done | done early (A1) |
 | D compare on VAL (model × LM × TTA), pick default, TEST table | done | fine-tune + LM: val 0.0270; TEST beam 0.0332 → 0.0204 |
-| D install models/demo_model_isign.pt, restart server, full e2e, tag night-done | todo | |
-| E MORNING.md | todo | |
+| D install models/demo_model_isign.pt, restart server, full e2e, tag night-done | done | server :8000 restarted 03:45; e2e 16+5 and offline 16 pass |
+| E MORNING.md | done | replaces the 2026-12-16 one (still in git history, 94420c9) |

@@ -51,6 +51,7 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   rates, filter table incl. 40 %).
 
 ### Changed (overnight)
+- MORNING.md: summary of the 2026-12-18 overnight run (replaces the 2026-12-16 one).
 - `/api/health` `model_source` now reads the note of the ACTIVE model
   (`models/<checkpoint>_source.txt`), not always the epoch-84 note.
 - **New default demo model: ISL-FS + iSign fine-tune (epoch 30) + spelling LM (α 0.3, β 2.0),
