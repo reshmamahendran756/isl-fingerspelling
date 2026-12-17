@@ -1,0 +1,22 @@
+# Two-hand Conformer trained on BOTH datasets (prepared 2026-12-17; NOT trained yet).
+#   train = ISL-FS train + the kept iSign segments (weight 0.5 each)
+#   val / test = ISL-FS only (unchanged), so the numbers compare with twohand_conformer.yaml
+# Split "standard" only: the signer folds stop with an error until the iSign clips have
+# signer labels (docs/DATASET.md, "Leak check, part 2").
+# Frame loss: lambda 0.3 on the ISL-FS clips (iSign has no frame-level letters; its frames
+# are skipped by the frame loss and only get the CTC loss).
+#
+#   python -m src.train --config configs/train_both.yaml --split standard --seed 0
+base: configs/twohand_conformer.yaml
+
+data:
+  use_isign: true
+  isign_weight: 0.5
+  isign_allow_missing: false   # all 7,682 clips' keypoints must exist (copy data/keypoints/isign_fs)
+
+train:
+  frame_loss_weight: 0.3
+
+out:
+  results_dir: results/runs/train_both
+  ckpt_dir: checkpoints/train_both

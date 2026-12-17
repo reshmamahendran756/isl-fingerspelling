@@ -8,7 +8,9 @@
         batch["mask"]     (B, T_max, 54) bool    which keypoints are present
         batch["y"]        (B, L_max) long        label ids (0-padded; 0 is never a label)
         batch["y_lens"]   (B,)  long             real label lengths
-        batch["text"], batch["uid"]              lists of strings
+        batch["text"], batch["uid"], batch["source"]   lists of strings ("isl_fs" / "isign")
+        batch["weight"]   (B,) float             loss weight per sample (1 for ISL-FS,
+                                                 data.isign_weight for iSign)
         batch["frame_y"]  (B, T_max) long        only if data.letter_labels is true: one
                                                  letter id per frame, -100 = no label
                                                  (see src/data/letter_labels.py)
@@ -18,6 +20,16 @@ all videos and saved in data/cache/preprocessed/isl_fs_<fingerprint>.npz. The
 fingerprint covers the preprocessing settings AND the code of preprocess.py, so a change
 in either makes a new cache instead of silently using stale data. Features (and
 augmentations for training) are computed on the fly from the cached keypoints: cheap.
+
+Second source, iSign (off by default; src/data/isign.py):
+    data.use_isign: true      add the kept iSign segments to the TRAIN part only
+                              (val and test stay ISL-FS only). Split 'standard' only for now:
+                              the signer folds are refused until iSign has signer labels.
+    data.isign_weight: 0.5    an iSign sample counts this much in the loss (weakly labelled)
+    data.isign_allow_missing: false   true = use only clips whose keypoints exist (while
+                              the extraction is still running); false = stop if any are missing
+The iSign segments get their own cache (data/cache/preprocessed/isign_fs_<fingerprint>.npz),
+made with the SAME preprocessing.
 """
 import hashlib
 import inspect
@@ -31,7 +43,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
-from src.data import preprocess
+from src.data import isign, preprocess
 from src.data import letter_labels
 from src.data.augment import augment_features, augment_keypoints
 from src.data.preprocess import PreprocessConfig, clean_and_normalize, frame_features
@@ -43,6 +55,73 @@ def cache_path(cfg: dict, pcfg: PreprocessConfig) -> Path:
     key = json.dumps(pcfg.as_dict(), sort_keys=True) + inspect.getsource(preprocess)
     digest = hashlib.sha1(key.encode()).hexdigest()[:10]
     return Path(cfg["data"]["cache_dir"]) / f"isl_fs_{digest}.npz"
+
+
+def isign_cache_path(cfg: dict, pcfg: PreprocessConfig, segments: pd.DataFrame) -> Path:
+    """Like cache_path, but the fingerprint also covers the list of iSign segments (uid +
+    times), so new keypoint files or other segments make a new cache."""
+    key = (json.dumps(pcfg.as_dict(), sort_keys=True) + inspect.getsource(preprocess)
+           + segments[["uid", "start_sec", "end_sec"]].to_csv(index=False))
+    digest = hashlib.sha1(key.encode()).hexdigest()[:10]
+    return Path(cfg["data"]["cache_dir"]) / f"isign_fs_{digest}.npz"
+
+
+def usable_file(path: Path) -> bool:
+    """The keypoint file exists and is not empty."""
+    return path.exists() and path.stat().st_size > 0
+
+
+def isign_segments_with_keypoints(cfg: dict) -> pd.DataFrame:
+    """The usable iSign segments (src/data/isign.py) whose clip has a keypoint file.
+    Stops if files are missing, unless data.isign_allow_missing is true."""
+    segs, counts = isign.load_segments(cfg)
+    kp_dir = isign.data_path(cfg, "isign_keypoint_dir")
+    # a 0-byte file is NOT finished (a power cut on 2026-12-17 left 19 such files): delete
+    # it and run the extraction again, which redoes only the missing clips
+    have = segs["clip_uid"].map(lambda c: usable_file(kp_dir / f"{c}.npz"))
+    if not have.all():
+        n_miss = int(segs.loc[~have, "clip_uid"].nunique())
+        msg = (f"iSign keypoints missing or empty for {n_miss} of {segs['clip_uid'].nunique()} "
+               f"clips in {kp_dir} (is `python -m src.data.extract_keypoints --source isign` "
+               "finished? delete 0-byte files, then run it again)")
+        if not cfg["data"].get("isign_allow_missing", False):
+            raise FileNotFoundError(msg + ". Set data.isign_allow_missing: true to use only the "
+                                    "finished clips.")
+        print("WARNING:", msg, "-> using only the finished clips")
+    print(f"iSign segments: {counts} -> with keypoints: {int(have.sum())}")
+    return segs[have].reset_index(drop=True)
+
+
+def build_isign_cache(cfg: dict, pcfg: PreprocessConfig, segments: pd.DataFrame) -> Path:
+    """Cut every iSign segment out of its clip file, clean + normalise it like ISL-FS, save."""
+    out = isign_cache_path(cfg, pcfg, segments)
+    if out.exists():
+        return out
+    arrays, stats = {}, []
+    kp_dir = isign.data_path(cfg, "isign_keypoint_dir")
+    for clip, group in tqdm(segments.groupby("clip_uid"), desc="iSign preprocessing (once)"):
+        try:
+            d = dict(np.load(kp_dir / f"{clip}.npz"))
+        except (OSError, ValueError, EOFError) as e:      # broken file (e.g. still being written)
+            if not cfg["data"].get("isign_allow_missing", False):
+                raise RuntimeError(f"cannot read {kp_dir / clip}.npz ({e}); delete it and run the "
+                                   "iSign keypoint extraction again") from e
+            print(f"WARNING: skipped unreadable {clip}.npz ({type(e).__name__})")
+            stats.extend({"uid": u, "frames": 0} for u in group["uid"])
+            continue
+        for r in group.itertuples():
+            seg = isign.cut_segment(d, r.start_sec, r.end_sec)
+            if len(seg["kp"]) == 0:                     # no frame inside the segment times
+                stats.append({"uid": r.uid, "frames": 0})
+                continue
+            coords, mask, s = clean_and_normalize(seg, pcfg)
+            arrays[f"{r.uid}|coords"] = coords
+            arrays[f"{r.uid}|mask"] = mask
+            stats.append({"uid": r.uid, "frames": len(coords), **s})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out, **arrays)
+    pd.DataFrame(stats).to_csv(out.with_suffix(".stats.csv"), index=False)
+    return out
 
 
 def build_cache(cfg: dict, pcfg: PreprocessConfig) -> Path:
@@ -77,7 +156,8 @@ def load_cache(path: Path) -> dict:
 
 
 class ISLFSDataset(Dataset):
-    """One part ("train", "val" or "test") of a split json file."""
+    """One part ("train", "val" or "test") of a split json file. With data.use_isign the
+    train part also gets the iSign segments (see the module docstring)."""
 
     def __init__(self, cfg: dict, part: str, augment: bool = False, uids: list | None = None):
         self.cfg = cfg
@@ -85,7 +165,7 @@ class ISLFSDataset(Dataset):
         self.augment = augment
         self.aug_cfg = cfg.get("augment", {})
         split = json.load(open(cfg["data"]["split_file"]))
-        self.uids = uids if uids is not None else split[part]
+        self.uids = list(uids if uids is not None else split[part])
         if augment:
             assert part == "train", "augmentation is for the training set only"
 
@@ -99,6 +179,8 @@ class ISLFSDataset(Dataset):
         self.text = {u: clean_text(texts[u]) for u in self.uids}
         self.labels = {u: encode(texts[u]) for u in self.uids}
         self._features = {}                       # feature cache for the un-augmented case
+        self.source = {u: "isl_fs" for u in self.uids}
+        self.weight = {u: 1.0 for u in self.uids}
 
         # optional frame-level letter labels (off by default; nothing trains on them yet)
         self.letters = None
@@ -107,6 +189,36 @@ class ISLFSDataset(Dataset):
                 cfg["data"].get("letter_labels_file", letter_labels.DEFAULT_PATH))
             self.letters = {u: letter_labels.frame_targets(ann[u], len(self.cache[u][0]))
                             for u in self.uids}
+
+        # second source (after the letter labels: iSign has none, its frames get IGNORE)
+        self.isign_counts = {}
+        if cfg["data"].get("use_isign", False) and part == "train" and uids is None:
+            self._add_isign(split)
+
+    def _add_isign(self, split: dict) -> None:
+        """Add the kept iSign segments to the training set (same preprocessing + cleaning)."""
+        isign.require_split_allowed(split.get("name", Path(self.cfg["data"]["split_file"]).stem))
+        segs = isign_segments_with_keypoints(self.cfg)
+        isign.check_no_leak_isign(split, segs)
+        cache = load_cache(build_isign_cache(self.cfg, self.pcfg, segs))
+        w = float(self.cfg["data"].get("isign_weight", 0.5))
+        too_short = no_frames = 0
+        for r in segs.itertuples():
+            if r.uid not in cache:
+                no_frames += 1
+                continue
+            label = encode(r.text)
+            if len(cache[r.uid][0]) < ctc_min_frames(label):   # CTC cannot fit the label
+                too_short += 1
+                continue
+            self.cache[r.uid] = cache[r.uid]
+            self.uids.append(r.uid)
+            self.text[r.uid], self.labels[r.uid] = r.text, label
+            self.source[r.uid], self.weight[r.uid] = "isign", w
+        self.isign_counts = {"segments_used": sum(s == "isign" for s in self.source.values()),
+                             "dropped_no_frames": no_frames, "dropped_too_short": too_short,
+                             "weight": w}
+        print(f"iSign added to train: {self.isign_counts}")
 
     def __len__(self):
         return len(self.uids)
@@ -127,10 +239,14 @@ class ISLFSDataset(Dataset):
                 self._features[uid] = frame_features(coords, mask, self.pcfg)
             feats = self._features[uid]
         item = {"x": torch.from_numpy(feats), "mask": torch.from_numpy(mask.astype(bool)),
-                "y": torch.tensor(label, dtype=torch.long), "text": self.text[uid], "uid": uid}
+                "y": torch.tensor(label, dtype=torch.long), "text": self.text[uid], "uid": uid,
+                "source": self.source[uid], "weight": self.weight[uid]}
         if self.letters is not None:
-            # the speed augmentation may have changed the number of frames
-            item["frame_y"] = torch.from_numpy(letter_labels.resample_targets(self.letters[uid], len(feats)))
+            if uid in self.letters:
+                # the speed augmentation may have changed the number of frames
+                item["frame_y"] = torch.from_numpy(letter_labels.resample_targets(self.letters[uid], len(feats)))
+            else:                   # iSign: no frame-level letters -> every frame is ignored
+                item["frame_y"] = torch.full((len(feats),), letter_labels.IGNORE, dtype=torch.long)
         return item
 
     @property
@@ -152,7 +268,9 @@ def collate(batch: list[dict]) -> dict:
         mask[i, :len(b["mask"])] = b["mask"]
         y[i, :len(b["y"])] = b["y"]
     out = {"x": x, "x_lens": x_lens, "mask": mask, "y": y, "y_lens": y_lens,
-           "text": [b["text"] for b in batch], "uid": [b["uid"] for b in batch]}
+           "text": [b["text"] for b in batch], "uid": [b["uid"] for b in batch],
+           "source": [b.get("source", "isl_fs") for b in batch],
+           "weight": torch.tensor([float(b.get("weight", 1.0)) for b in batch])}
     if "frame_y" in batch[0]:
         frame_y = torch.full((B, T), letter_labels.IGNORE, dtype=torch.long)
         for i, b in enumerate(batch):

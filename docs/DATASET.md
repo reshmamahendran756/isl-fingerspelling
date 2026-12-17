@@ -84,6 +84,21 @@ same news interpreters, so the video check is not enough for the signer-independ
   fold's test signer, and drop every clip whose signer label is unsure;
 - a leak check fails if any training clip has the test signer.
 
+**Training on both datasets (code ready 2026-12-17, not trained):** `data.use_isign: true`
+(`configs/train_both.yaml`) adds the iSign segments to the TRAIN set of split `standard`;
+validation and test stay ISL-FS only. The signer folds and `official_signer` stop with an
+error until the signer labels above exist. One iSign segment = one row of the detection or
+sliding-window list. Label: detection → `matched_word` (the word from the sentence
+transcript; "Name (initials:ab)" → "ab"), sliding window → `word`; never the detector's own
+`transcription` (a model guess). Same `clean_text`, digit segments dropped. A segment found by
+both methods (same clip, same text, overlapping times) is kept once (detection). Frames: the
+rows of the clip's keypoint file whose time `frame_idx / fps` is inside start..end; then the
+same preprocessing as ISL-FS, cached in `data/cache/preprocessed/isign_fs_<fingerprint>.npz`.
+Counts (`python -m src.data.isign` → `results/isign_fs/segments_summary.json`): 15,312 segments in the two lists → 11,122 in kept clips → 3 with
+digits dropped → 1,963 duplicates dropped → **9,156 segments from 7,680 clips**. Weight in the
+loss: `data.isign_weight` (0.5). A 0-byte keypoint file counts as missing: the power cut on
+2026-12-17 left 19 such files (delete them and run the extraction again after it finishes).
+
 ## ISL-FS in numbers (`results/dataset_summary/summary.md`)
 - 1,308 segments from 499 source YouTube videos, 70.85 minutes in total.
 - 13,724 letters; 10.49 ± 3.76 letters per segment; 3.25 ± 1.41 s per segment.

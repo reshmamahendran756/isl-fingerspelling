@@ -23,6 +23,11 @@ What happens:
   4. Test: load best.pt, decode the test set with greedy AND beam search, save
      metrics.json, predictions.csv, log.csv, config.yaml, run_info.json in
      results/runs/<model>/<split>/seed<k>/.
+
+  Optional second source, iSign (data.use_isign, default false; src/data/isign.py): extra
+     weakly labelled segments in the TRAIN set only. Each sample's CTC loss is multiplied by
+     its weight (1 for ISL-FS, data.isign_weight for iSign) before averaging over the batch.
+     The frame loss only sees ISL-FS frames (iSign has no letter annotations).
 """
 import argparse
 import json
@@ -35,7 +40,8 @@ import pandas as pd
 import torch
 import yaml
 
-from src.data.dataset import ISLFSDataset, make_loader
+from src.data import isign
+from src.data.dataset import ISLFSDataset, isign_segments_with_keypoints, make_loader
 from src.data.make_splits import check_no_leak
 from src.data.text import BLANK, NUM_CLASSES
 from src.evaluate import predict, scores
@@ -75,6 +81,11 @@ def leak_check(cfg: dict) -> None:
     labels = pd.read_csv(cfg["data"]["signer_labels"])
     signers = dict(zip(labels["uid"], labels["signer"])) if "test_signer" in split else None
     check_no_leak(split, labels, signers)
+    if cfg["data"].get("use_isign", False):
+        # the second source: allowed split, no val/test source video, no uid clash
+        isign.require_split_allowed(split.get("name", Path(cfg["data"]["split_file"]).stem))
+        videos = dict(zip(labels["uid"], labels["video_id"]))
+        isign.check_no_leak_isign(split, isign_segments_with_keypoints(cfg), videos)
 
 
 def make_datasets(cfg: dict):
@@ -82,6 +93,8 @@ def make_datasets(cfg: dict):
     "ours" (src/data/dataset.py, our preprocessing + features) or "handreader"
     (src/baselines/handreader_kp.py, HandReader's own preprocessing and augmentation)."""
     fmt = cfg["data"].get("format", "ours")
+    if cfg["data"].get("use_isign", False) and fmt != "ours":
+        raise ValueError("data.use_isign works only with data.format 'ours'")
     if fmt == "ours":
         cls = ISLFSDataset
     elif fmt == "handreader":
@@ -134,6 +147,33 @@ def setup_frame_loss(cfg: dict) -> float:
     return lam
 
 
+def weighted_ctc(ctc, lp, batch, x_lens, device):
+    """CTC loss with one weight per sample (batch["weight"]: 1 for ISL-FS, isign_weight for
+    iSign). With all weights 1 this equals the plain `ctc(...)` (same reduction)."""
+    y, y_lens = batch["y"].to(device), batch["y_lens"].to(device)
+    w = batch.get("weight")
+    if w is None or bool((w == 1).all()):
+        return ctc(lp.transpose(0, 1), y, x_lens, y_lens)           # CTCLoss wants (T, B, C)
+    per = torch.nn.functional.ctc_loss(lp.transpose(0, 1), y, x_lens, y_lens, blank=ctc.blank,
+                                       reduction="none", zero_infinity=ctc.zero_infinity)
+    w = w.to(per.device)
+    if ctc.reduction == "mean":       # PyTorch's "mean": divide by label length, then batch mean
+        return (w * per / y_lens.clamp(min=1)).mean()
+    if ctc.reduction == "sum":
+        return (w * per).sum()
+    raise ValueError(f"unsupported ctc reduction {ctc.reduction}")
+
+
+def frame_loss(frame_logits, frame_y):
+    """Cross-entropy over frames that have a letter; 0 if the batch has none (e.g. only
+    iSign samples), instead of NaN."""
+    frame_y = frame_y.reshape(-1)
+    if not bool((frame_y != -100).any()):
+        return frame_logits.sum() * 0.0
+    return torch.nn.functional.cross_entropy(frame_logits.reshape(-1, frame_logits.shape[-1]),
+                                             frame_y, ignore_index=-100)
+
+
 def train_one_epoch(model, loader, opt, ctc, device, grad_clip, frame_loss_weight: float = 0.0):
     """One pass over the training set. Returns (mean total loss, mean CTC loss,
     mean frame loss); the frame loss is 0 when frame_loss_weight is 0."""
@@ -145,14 +185,11 @@ def train_one_epoch(model, loader, opt, ctc, device, grad_clip, frame_loss_weigh
             lp, frame_logits = model(x, x_lens, return_frame=True)        # (B, T, C) each
         else:
             lp = model(x, x_lens)                                        # (B, T, C)
-        # CTCLoss wants (T, B, C)
-        loss_ctc = ctc(lp.transpose(0, 1), batch["y"].to(device), x_lens, batch["y_lens"].to(device))
+        loss_ctc = weighted_ctc(ctc, lp, batch, x_lens, device)
         loss_frame = torch.zeros((), device=lp.device)
         if frame_loss_weight > 0:
-            # one letter per frame; -100 (no label, padding) is skipped
-            loss_frame = torch.nn.functional.cross_entropy(
-                frame_logits.reshape(-1, frame_logits.shape[-1]),
-                batch["frame_y"].to(device).reshape(-1), ignore_index=-100)
+            # one letter per frame; -100 (no label: padding, iSign frames) is skipped
+            loss_frame = frame_loss(frame_logits, batch["frame_y"].to(device))
         loss = loss_ctc + frame_loss_weight * loss_frame
         opt.zero_grad()
         loss.backward()

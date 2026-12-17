@@ -13,6 +13,9 @@
 #                          ISL-FS is CC BY-NC 4.0: keep this PRIVATE, never share it publicly.
 #   handreader.tgz         the HandReader code (Apache-2.0) at the tested commit, so the
 #                          notebook needs no internet.
+#   isign_data.tgz         OPTIONAL, only for configs/train_both.yaml: our iSign keypoints
+#                          (data/keypoints/isign_fs), the clip manifest and the two automatic
+#                          segment lists. iSign is CC BY-NC-SA 4.0: keep it PRIVATE too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -37,6 +40,15 @@ if [ -d baselines/HandReader ]; then
   tar -czf colab_upload/handreader.tgz --exclude=__pycache__ --exclude=.git baselines/HandReader
 else
   echo "baselines/HandReader not found: HandReader-KP will not run (see README)"
+fi
+if [ -d data/keypoints/isign_fs ]; then
+  n=$(find data/keypoints/isign_fs -name '*.npz' ! -name '*.tmp.npz' -size +0 | wc -l)
+  [ "$n" -eq 7682 ] || echo "WARNING: only $n of 7,682 iSign keypoint files are non-empty (extraction not finished? 0-byte files: delete, run it again)"
+  tar -czf colab_upload/isign_data.tgz data/keypoints/isign_fs data/raw/isign_fs/manifest.csv \
+      data/raw/isl_fs_official/automatic_segments_detection.csv \
+      data/raw/isl_fs_official/automatic_segments_sliding_window.csv
+else
+  echo "data/keypoints/isign_fs not found: isign_data.tgz skipped (only needed for train_both)"
 fi
 ls -lh colab_upload/
 echo "commit in bundle: $(git rev-parse --short HEAD)"

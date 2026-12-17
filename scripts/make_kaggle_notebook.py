@@ -16,7 +16,11 @@ What this notebook does (one session = at most about 11 hours of training):
    Fold 3 (test signer_02) holds exactly the same clips as the official signer split, so
    it is run once and reported as both.
 5. trains **HandReader-KP**: 1 seed on standard and fold 3 (= official_signer) = 2 runs
-6. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
+6. **both datasets** (`configs/train_both.yaml`, OFF by default: `RUN_BOTH = False`): our
+   two-hand Conformer on ISL-FS train + the kept iSign segments (weight 0.5), frame loss
+   lambda 0.3 on the ISL-FS clips; split standard only, 3 seeds. Needs the 4th upload
+   `isign_data.tgz`. Validation and test stay ISL-FS only.
+7. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
    `/kaggle/working/results_for_laptop.zip`
 
 It stops by itself (between two epochs) before the 12-hour Kaggle limit. Then run it again
@@ -33,6 +37,7 @@ WORK = '/kaggle/working'     # kept after the session: checkpoints, results, log
 REPO = '/tmp/isl-fingerspelling'   # code + data (not kept; rebuilt every session)
 RUN_MLP = True
 RUN_HANDREADER = True
+RUN_BOTH = False             # ISL-FS + iSign (configs/train_both.yaml): only after the users' OK
 
 def hours_left():
     """Hours of the budget still left (never below 0.05, so a run can at least save)."""
@@ -55,12 +60,14 @@ def find(name, kind='f'):
 bundle = find('isl.bundle')
 data_tgz = find('isl_fs_data.tgz')
 hr_tgz = find('handreader.tgz')
+isign_tgz = find('isign_data.tgz')   # optional: only for RUN_BOTH
 # Kaggle sometimes unpacks .tgz files on upload: then look for the unpacked folders
 data_dir = None if data_tgz else find('keypoints', 'd')
 hr_dir = None if hr_tgz else find('HandReader', 'd')
 print('bundle  :', bundle)
 print('data    :', data_tgz or data_dir)
 print('handrdr :', hr_tgz or hr_dir)
+print('iSign   :', isign_tgz)
 assert bundle, 'isl.bundle not found: did you add your dataset (Add Input)?'
 assert data_tgz or data_dir, 'isl_fs_data.tgz not found'
 ''')
@@ -78,6 +85,9 @@ if hr_tgz:
     sh(f'tar -xzf {hr_tgz} -C {REPO}')
 elif hr_dir:
     sh(f'mkdir -p {REPO}/baselines && cp -r {hr_dir} {REPO}/baselines/')
+if isign_tgz:
+    sh(f'tar -xzf {isign_tgz} -C {REPO}')
+    sh('ls data/keypoints/isign_fs | wc -l')  # expect 7682
 sh('ls data/keypoints/isl_fs | wc -l')      # expect 1308
 sh('ls data/raw/isl_fs_official')
 ''')
@@ -145,11 +155,27 @@ else:
     print('HandReader skipped (switched off, code missing, or no time left)')
 ''')
 md('''
+## Both datasets: ISL-FS + iSign (configs/train_both.yaml), standard split, 3 seeds
+Train = ISL-FS train + kept iSign segments (each iSign sample counts 0.5 in the loss); frame
+loss lambda 0.3 on ISL-FS clips only; validation and test = ISL-FS only. The signer folds are
+refused until the iSign signer labels exist.
+''')
+code('''
+if RUN_BOTH and hours_left() > 0.1:
+    assert isign_tgz, 'isign_data.tgz not found (bash scripts/pack_for_colab.sh on the laptop)'
+    sh(f'python -u -m src.run_experiments --config configs/train_both.yaml --splits standard '
+       f'--seeds 0 1 2 --hours {hours_left():.2f} 2>&1 | tee -a logs/train_both_kaggle.log '
+       f'| (grep --line-buffered -E "=====|iSign|epoch .*\\\\*|cer_|time limit|Error" || true)')
+else:
+    print('train_both skipped (RUN_BOTH = False, or no time left)')
+''')
+md('''
 ## Results table + one zip file to download
 ''')
 code('''
 os.makedirs(f'{WORK}/results', exist_ok=True)
-for name, model in [('baseline_mlp', 'mlp_bilstm'), ('handreader_kp', 'handreader_kp')]:
+for name, model in [('baseline_mlp', 'mlp_bilstm'), ('handreader_kp', 'handreader_kp'),
+                    ('train_both', 'twohand_conformer_both')]:
     if os.path.isdir(f'results/runs/{name}'):
         sh(f'python -m src.aggregate_results --runs results/runs/{name} --model {model} '
            f'--out {WORK}/results/baselines.csv')

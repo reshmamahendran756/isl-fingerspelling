@@ -163,6 +163,7 @@ python -m tools.eval_checkpoint --help   # evaluate any checkpoint on a test spl
 # HandReader-KP: git clone https://github.com/ai-forever/HandReader baselines/HandReader (commit 77d390d)
 python -m src.train --config configs/handreader_kp.yaml --split standard --seed 0 --resume
 python -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 --resume  # not run yet
+python -m src.train --config configs/train_both.yaml --split standard --seed 0 --resume  # ISL-FS + iSign; not run yet
 # demo checks
 python -m src.infer --n 10               # model on 10 test videos (MediaPipe on the mp4)
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER

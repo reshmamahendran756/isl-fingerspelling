@@ -111,6 +111,16 @@ timeout. Every run writes `log.csv`, `metrics.json`, `predictions.csv`, `config.
 (only `metrics.json` and `run_info.json` are in git). Seeds are set in `src/utils/seed.py`. A **leak check** asserts
 that no test signer / test video is in training and that `data/realworld/` is never used.
 
+**Second source, iSign** (`data.use_isign`, off by default; `src/data/isign.py`,
+`configs/train_both.yaml`; prepared 2026-12-17, not trained yet). The TRAIN set gets the kept
+iSign segments (cut out of each clip's keypoints by the segment times, then the same
+preprocessing and text cleaning); validation and test stay ISL-FS only. Every sample has a
+`source` ("isl_fs" / "isign") and a loss weight: CTC per sample × weight (1 for ISL-FS,
+`data.isign_weight` = 0.5 for iSign), then averaged. The frame loss only uses ISL-FS frames
+(iSign frames are -100 = ignored; a batch with no labelled frame gives 0, not NaN). The leak
+check covers both sources (no iSign segment from a val/test source video, no uid clash) and
+refuses the signer-independent splits until the iSign clips have signer labels.
+
 ## 7. The demo app (`app/`, settings in `configs/demo.yaml`)
 
 ```mermaid

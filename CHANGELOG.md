@@ -8,6 +8,20 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
+### Added (training data, code only: nothing trained)
+- **iSign as a second training source** (`src/data/isign.py`, `data.use_isign`, default off;
+  `data.isign_weight` 0.5). Train = ISL-FS train + 9,156 kept iSign segments (from 7,680 clips);
+  validation and test stay ISL-FS only. Same preprocessing and `clean_text`; each sample has a
+  `source` field and a loss weight (per-sample weighted CTC in `src/train.py`). The frame loss
+  skips iSign frames and returns 0 (not NaN) for a batch without labelled frames. Leak check
+  covers both sources; signer folds / `official_signer` are refused with a clear message until
+  the iSign signer labels exist. Missing or 0-byte keypoint files stop the run unless
+  `data.isign_allow_missing: true`.
+- `configs/train_both.yaml` (two-hand Conformer, iSign weight 0.5, frame loss lambda 0.3 on
+  ISL-FS clips). Kaggle notebook (`scripts/make_kaggle_notebook.py`, `RUN_BOTH = False`) and
+  Colab notebook got an optional "both datasets" section; `scripts/pack_for_colab.sh` makes the
+  optional `isign_data.tgz`. Tests: `tests/test_isign_dataset.py`.
+
 ### Changed
 - **Upload is easy to find:** the button is now a big green dashed button inside the Signer panel,
   "⬆ Upload a signing video → get text and speech" (was a small "Upload video" next to Record).

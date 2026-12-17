@@ -1,0 +1,16 @@
+{
+ "segments_in_csvs": 15312,
+ "after_manifest_exclude": 11122,
+ "dropped_digits": 3,
+ "dropped_empty_text": 0,
+ "dropped_duplicate_det_sw": 1963,
+ "segments_kept": 9156,
+ "clips_kept": 7680,
+ "clips_with_keypoints": 2815,
+ "clips_with_empty_file": 19,
+ "segments_by_method": {
+  "det": 5718,
+  "sw": 3438
+ },
+ "letters_total": 40420
+}
