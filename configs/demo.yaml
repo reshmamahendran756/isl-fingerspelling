@@ -69,10 +69,14 @@ sign:                     # webcam -> keypoints -> recording state machine
   # Signer framing (src/framing.py): before Holistic, crop each recorded word / uploaded video
   # to the signer's upper body so it is framed like ISL-FS (one stable box per clip, from
   # MediaPipe Pose on `framing_frames` frames). Only when it zooms in >= framing_min_zoom.
-  # Default decided on ISL-FS VALIDATION (results/framing/val_framing.md).
-  framing: false
+  # Decided on ISL-FS VALIDATION (results/framing/val_framing.md, simulated far-away signer on
+  # a 1280x720 canvas; beam CER no crop -> crop): desk distance 0.0414 -> unchanged (no clip
+  # zooms >= 3), half size 0.0405 -> 0.0369, 0.3 size 0.0432 -> 0.0396. With min_zoom 1.25
+  # the desk-distance clips were cropped too and got slightly worse (0.0423), so the crop is
+  # used only when the person is small (zoom >= 3; any value 2.55-3.58 gave the same).
+  framing: true
   framing_frames: 5
-  framing_min_zoom: 1.25
+  framing_min_zoom: 3.0
   recorder_bitrate: 2500000
 
 speech:                   # microphone -> VAD -> Whisper

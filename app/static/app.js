@@ -956,7 +956,7 @@ async function showUploadResults(j) {
   up.results = j.results;
   $("upload-download").classList.remove("hidden");
   state.uploads.push({ name: up.file.name, job: up.job, results: j.results, overlayFrames: up.overlay.length,
-                       duration_s: j.duration_s });
+                       duration_s: j.duration_s, crop: j.crop || null });
 }
 
 function drawUploadOverlay() {

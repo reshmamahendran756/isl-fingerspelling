@@ -46,6 +46,12 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   rates, filter table incl. 40 %).
 
 ### Changed (overnight)
+- **Signer framing on by default** (`sign.framing: true`, `framing_min_zoom: 3.0`), chosen on
+  ISL-FS VALIDATION (`results/framing/val_framing.md`, simulated far-away signer on a 1280x720
+  canvas; beam CER without → with crop): half size 0.0405 → 0.0369, 0.3 size 0.0432 → 0.0396,
+  desk distance unchanged (0.0414; with min_zoom 1.25 it was 0.0423, slightly worse, hence 3.0).
+  Original ISL-FS clips are never cropped. One Pose model kept for the process; sampling with
+  `grab()`; ~0.6 s per clip when warm. e2e test `test_upload_far_signer_uses_framing`.
 - **Spelling LM on by default for the base model** (`model.choices.base`: LM "all", α 0.7,
   β 2.0), chosen on ISL-FS VALIDATION only: beam CER 0.0405 → 0.0315, exact words 69 → 75 of
   101 (`results/lm/decoding_epoch84_val.json`). TTA stays off: with the LM it was worse on

@@ -10,7 +10,7 @@ Status: todo / doing / done / failed / skipped
 | Step | Status | Notes |
 |---|---|---|
 | A1 char n-gram LM (ISL-FS train + iSign + names/places), shallow fusion alpha/beta | done | LM all a 0.7 b 2: val beam 0.0405 → 0.0315; default on for base |
-| A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | doing | code committed (off); val run pending (tools/eval_framing.py) |
+| A2 signer framing crop (pose → upper-body crop, stable per clip), padded-canvas validation | done | ON, min_zoom 3 (val: far 0.0405→0.0369, 0.0432→0.0396; desk unchanged) |
 | A3 webcam 1280x720@30 request + log real resolution | done | fake cam gives 640x480 (logged); fallbacks 640x480, any |
 | A4 TTA speed 0.9/1.0/1.1 (keep only if val CER better and < 6 s) | done | epoch 84: off (worse with LM); re-checked for the fine-tuned model in D |
 | A5 model dropdown + top-bar model name; Firefox note "Use Chrome…" | done | e2e test passes; Firefox note not browser-tested (no Firefox in Playwright) |

@@ -65,6 +65,17 @@
   stopped at epoch 6 before it can recover. DECISION: min_epochs 12, patience 8 (schedule
   only, still selected on VAL CER); killed after epoch 3 was saved and resumed (attempt 2).
   Epoch time 4.6-6.3 min.
+- 00:50 A2 framing validation done (73 min, results/framing/val_framing.md; beam, no LM):
+  scale 1.0 no crop 0.0414 / crop 0.0423; 0.5: 0.0405 / 0.0369; 0.3: 0.0432 / 0.0396. Hands
+  found in 99.9 % of frames in every condition (MediaPipe is robust; the crop helps tracking
+  quality, not detection). Crop hurt a little at desk distance (zoom ~2.1) → threshold sweep on
+  the per-clip results (VAL): min_zoom 2.55–3.58 keeps desk distance unchanged (0 clips
+  cropped) and keeps both far-away gains; originals untouched (only 1/101 had zoom ≥ 1.25,
+  at 1.26). DECISION: framing ON, min_zoom 3.0. Caveat: far-away signer is simulated
+  (shrunk clips on grey), gains are ~5 letters of ~1,390. New e2e test: far clip (scale 0.35)
+  is cropped and still "raebareli"; the normal clip is not cropped. Cost ~0.6 s per clip warm
+  (one Pose model reused, grab() sampling).
+- 00:51 C: epochs 4-5 val CER 0.0522 / 0.0504 (start 0.0396).
 
 ---
 

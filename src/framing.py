@@ -20,9 +20,11 @@ What
     Holistic then runs on the cropped frames; keypoints are mapped back to FULL-frame
     coordinates (uncrop_keypoints), so overlays and everything downstream are unchanged.
 
-Switch: configs/demo.yaml -> sign.framing (on only if it helped on ISL-FS validation,
-results/framing/).
+Switch: configs/demo.yaml -> sign.framing (on since 2026-12-18 with min_zoom 3.0: it helped on
+ISL-FS validation for a far-away signer and changed nothing at desk distance; results/framing/).
 """
+import threading
+
 import numpy as np
 
 ISLFS_FRAMING = {"shoulder_frac": 0.526, "mid_x": 0.504, "mid_y": 0.46, "aspect": 1.18}
@@ -71,15 +73,19 @@ class ShoulderFinder:
         self.pose.close()
 
 
+_shared = {"finder": None, "lock": threading.Lock()}
+
+
 def signer_box(frames, min_zoom: float = 1.25):
-    """A few BGR frames of one clip -> one crop box (median shoulders) or None."""
+    """A few BGR frames of one clip -> one crop box (median shoulders) or None.
+    One Pose model is kept for the whole process (loading it takes ~0.5 s); a lock makes
+    it safe to call from several threads."""
     if not frames:
         return None
-    finder = ShoulderFinder()
-    try:
-        found = [s for s in (finder(f) for f in frames) if s is not None]
-    finally:
-        finder.close()
+    with _shared["lock"]:
+        if _shared["finder"] is None:
+            _shared["finder"] = ShoulderFinder()
+        found = [s for s in (_shared["finder"](f) for f in frames) if s is not None]
     if not found:
         return None
     ls = np.median([s[0] for s in found], axis=0)
@@ -101,15 +107,16 @@ def sample_frames(path: str, t_range=None, n: int = 5) -> list:
     out, last_t, i = [], -1.0, 0
     try:
         while targets:
-            ok, frame = cap.read()
-            if not ok:
+            if not cap.grab():                         # grab = no colour conversion (faster)
                 break
             t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
             if not t > last_t:
                 t = last_t + 1 / 30.0 if i else 0.0
             last_t, i = t, i + 1
             if t >= targets[0]:
-                out.append(frame)
+                ok, frame = cap.retrieve()
+                if ok:
+                    out.append(frame)
                 targets.pop(0)
     finally:
         cap.release()

@@ -500,3 +500,38 @@ def test_model_dropdown_and_camera_report(server, media):
     assert h["model_key"] == models["active"]
     assert h["camera"].get("width") == cam["width"] and cam["width"], (h["camera"], cam)
     RESULTS["model_dropdown"] = {"choices": models["choices"], "camera_in_test": cam}
+
+
+def test_upload_far_signer_uses_framing(server, media):
+    """Signer framing (sign.framing): a test clip shrunk onto a 1280x720 canvas (person far
+    from the camera, like tools/eval_framing.py at scale 0.35) is uploaded; the server must
+    crop to the signer (job.crop set) and still recognise the word. A normal ISL-FS clip
+    (large signer) must NOT be cropped."""
+    import cv2
+    from playwright.sync_api import sync_playwright
+    from tools.eval_framing import iter_frames, to_canvas
+    cfg = json.load(urllib.request.urlopen(URL + "/api/config", timeout=5))["sign"]
+    if not cfg.get("framing"):
+        pytest.skip("sign.framing is off")
+    uid = SIGN_UIDS[0]
+    far = MEDIA / f"far_{uid}.mp4"
+    if not far.exists():
+        src = ROOT / "data/raw/isl_fs/videos" / f"{uid}.mp4"
+        w = cv2.VideoWriter(str(far), cv2.VideoWriter_fourcc(*"mp4v"), 29.97, (1280, 720))
+        for f in iter_frames(src):
+            w.write(to_canvas(f, 0.35))
+        w.release()
+    with sync_playwright() as p:
+        b = launch(p, media["blank_video"], media["silent_wav"])
+        page, errors = open_page(b)
+        page.wait_for_selector("#btn-upload", state="visible", timeout=10000)
+        r_far = _upload(page, far)
+        r_near = _upload(page, ROOT / "data/raw/isl_fs/videos" / f"{uid}.mp4")
+        b.close()
+    assert r_far and not r_far.get("error"), r_far
+    assert r_far["crop"], "far-away signer was not cropped"
+    assert not r_near["crop"], "a large signer must not be cropped"
+    pred = " ".join(x["text"] for x in r_far["results"] if not x["empty"])
+    RESULTS["upload_far_signer"] = {"uid": uid, "scale": 0.35, "crop": r_far["crop"], "predicted": pred,
+                                    "predicted_near": " ".join(x["text"] for x in r_near["results"] if not x["empty"])}
+    assert pred, "nothing recognised for the far-away signer"
