@@ -1,0 +1,126 @@
+{
+ "time": "2026-12-18T09:25:46",
+ "command": "src/train.py --config configs/baseline_mlp_laptop.yaml --split signer_independent_fold3 --seed 0 --threads 2 --resume --deadline 1797566100 --finish-at-deadline",
+ "git": {
+  "commit": "9249a299e684a896921b4f6d419b0a3a37a5e05b",
+  "uncommitted_changes": false
+ },
+ "python": "3.11.16",
+ "torch": "2.15.0+cpu",
+ "device": "cpu",
+ "config": {
+  "data": {
+   "keypoint_dir": "data/keypoints/isl_fs",
+   "annotations": "data/raw/isl_fs_official/fingerspelling_annotations_updated.csv",
+   "signer_labels": "data/splits/signer_labels.csv",
+   "split_file": "data/splits/signer_independent_fold3.json",
+   "cache_dir": "data/cache/preprocessed",
+   "letter_labels": false,
+   "letter_labels_file": "data/raw/isl_fs_official/letter_annotations.json",
+   "use_isign": false,
+   "isign_weight": 0.5,
+   "isign_allow_missing": false,
+   "isign_max_missing_pct": null,
+   "isign_missing_kind": "any",
+   "isign_keypoint_dir": "data/keypoints/isign_fs",
+   "isign_manifest": "data/raw/isign_fs/manifest.csv"
+  },
+  "preprocess": {
+   "swap_fix": false,
+   "interpolate": false,
+   "max_gap": 5,
+   "normalize": true,
+   "use_z": false,
+   "two_hand_features": false,
+   "velocity": true
+  },
+  "augment": {
+   "speed": {
+    "p": 0.5,
+    "min": 0.7,
+    "max": 1.3
+   },
+   "rotate": {
+    "p": 0.5,
+    "max_deg": 15
+   },
+   "scale": {
+    "p": 0.5,
+    "min": 0.8,
+    "max": 1.2
+   },
+   "shift": {
+    "p": 0.5,
+    "max": 0.1
+   },
+   "jitter": {
+    "p": 0.5,
+    "std": 0.01
+   },
+   "mirror": {
+    "p": 0.5
+   },
+   "hand_dropout": {
+    "p": 0.0,
+    "min_len": 5,
+    "max_len": 15,
+    "p_right": 0.75
+   },
+   "time_mask": {
+    "p": 0.5,
+    "max_spans": 2,
+    "max_frac": 0.1
+   }
+  },
+  "train": {
+   "frame_loss_weight": 0.0,
+   "batch_size": 32,
+   "lr": 0.001,
+   "weight_decay": 0.0001,
+   "grad_clip": 1.0,
+   "max_epochs": 150,
+   "patience": 20,
+   "min_epochs": 30,
+   "lr_patience": 8,
+   "lr_factor": 0.5,
+   "num_workers": 0,
+   "beam_width": 10
+  },
+  "seed": 0,
+  "model": {
+   "name": "mlp_bilstm",
+   "mlp_dim": 256,
+   "mlp_layers": 2,
+   "lstm_hidden": 192,
+   "lstm_layers": 2,
+   "dropout": 0.3
+  },
+  "out": {
+   "results_dir": "results/runs/baseline_mlp_laptop",
+   "ckpt_dir": "checkpoints/baseline_mlp_laptop"
+  },
+  "run": {
+   "split": "signer_independent_fold3",
+   "results_dir": "results/runs/baseline_mlp_laptop/signer_independent_fold3/seed0",
+   "ckpt_dir": "checkpoints/baseline_mlp_laptop/signer_independent_fold3/seed0"
+  }
+ },
+ "metrics": {
+  "split": "signer_independent_fold3",
+  "seed": 0,
+  "cer_greedy": 0.0933602347762289,
+  "letter_acc_greedy": 0.9066397652237711,
+  "cer_beam": 0.09024211298606016,
+  "letter_acc_beam": 0.9097578870139398,
+  "best_epoch": 69,
+  "best_val_cer_greedy": 0.054336468129571575,
+  "epochs_run": 75,
+  "n_params": 1712668,
+  "n_train": 712,
+  "n_val": 89,
+  "n_test": 496,
+  "train_minutes": 73.1,
+  "test_seconds": 55.5,
+  "device": "cpu"
+ }
+}

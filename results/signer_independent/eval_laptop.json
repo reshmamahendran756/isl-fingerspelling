@@ -1,0 +1,69 @@
+{
+ "where": "laptop",
+ "seed": 0,
+ "lm": {
+  "alpha": 0.7,
+  "beta": 2.0,
+  "source": "results/overnight/val_comparison.json (epoch84, no TTA)"
+ },
+ "beam_width": 10,
+ "runs": {
+  "base (word CTC)|standard": {
+   "variant": "base (word CTC)",
+   "split": "standard",
+   "run": "results/runs/baseline_mlp_laptop/standard/seed0",
+   "best_epoch": 84,
+   "epochs_run": 104,
+   "stopped_by": "early stopping",
+   "best_val_cer_greedy": 0.039568345323741004,
+   "train_minutes": 140.2,
+   "n_train": 994,
+   "greedy": {
+    "cer": 0.033215234720992026,
+    "exact": 147,
+    "n": 202
+   },
+   "beam": {
+    "cer": 0.033215234720992026,
+    "exact": 146,
+    "n": 202
+   },
+   "beam_lm": {
+    "cer": 0.030558015943312665,
+    "exact": 148,
+    "n": 202
+   }
+  },
+  "base (word CTC)|signer_independent_fold3": {
+   "variant": "base (word CTC)",
+   "split": "signer_independent_fold3",
+   "run": "results/runs/baseline_mlp_laptop/signer_independent_fold3/seed0",
+   "best_epoch": 69,
+   "epochs_run": 75,
+   "stopped_by": "time budget",
+   "best_val_cer_greedy": 0.054336468129571575,
+   "train_minutes": 73.1,
+   "n_train": 712,
+   "greedy": {
+    "cer": 0.09354365370506236,
+    "exact": 190,
+    "n": 496
+   },
+   "beam": {
+    "cer": 0.09042553191489362,
+    "exact": 194,
+    "n": 496
+   },
+   "beam_lm": {
+    "cer": 0.07318415260454879,
+    "exact": 257,
+    "n": 496
+   }
+  }
+ },
+ "mean_over_folds": {},
+ "published": {
+  "standard": 0.051,
+  "signer_independent_fold3": 0.143
+ }
+}

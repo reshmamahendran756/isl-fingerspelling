@@ -22,13 +22,14 @@ only `metrics.json` and `run_info.json` of each run are in git).
 
 > **Important:** the `standard` split uses the **same 3 signers in train and test**
 > (different videos). This is **not** a result on new signers, and it is a **single seed**:
-> the paper needs mean ± std over 3 seeds. Signer-independent results are not run yet.
+> the paper needs mean ± std over 3 seeds. Signer-independent: only fold 3 (= official_signer), 1 seed, section 4e.
 
 ### Planned (not run yet)
 | Model | standard (3 seeds) | signer-independent (mean of 3 folds × 3 seeds) | real-world |
 |---|---|---|---|
 | MLP-BiLSTM (GPU, `configs/baseline_mlp.yaml`) | not run yet | not run yet | not run yet |
-| MLP-BiLSTM base + frame loss 0.3, seed 0 (`configs/baseline_mlp_frameloss.yaml`) | – | prepared, not run yet (`tools/eval_signer_folds.py`) | – |
+| MLP-BiLSTM base, seed 0, laptop | 0.0332 (beam) | official_signer = fold 3: 0.0904 beam, 0.0732 beam + LM (section 4e); folds 1, 2 not run yet | not run yet |
+| MLP-BiLSTM base + frame loss 0.3, seed 0 (`configs/baseline_mlp_frameloss.yaml`) | – | prepared, not run yet | – |
 | HandReader-KP | not run yet | fold 3 / official_signer: not run yet | not run yet |
 | Two-hand Conformer (ours) | not run yet | not run yet | not run yet |
 
@@ -182,6 +183,36 @@ loss 0.3 on ISL-FS clips, lr 2e-4 with plateau halving, laptop CPU, 2 threads):
 Information only (after the choice): epoch 84 + its LM 0.0306; fine-tune without LM 0.0252 —
 both the iSign fine-tune and the LM help. Same 3 signers in train and test (standard split),
 1 seed: not a new-signer result.
+
+## 4e. Signer-independent: official signer split (= fold 3), ISL-FS only (2026-12-18)
+MLP-BiLSTM, base config (= the epoch-84 model's settings, word-level CTC only), seed 0,
+trained from scratch on the laptop CPU with a **time budget** (08:12–09:25): stopped after
+epoch 75, best epoch 69 on the fold's validation CER (0.0543; val = held-out videos of the
+two TRAINING signers), so it had **not converged** (val was still improving). Test = all 496
+clips of signer_02, never seen in training. LM: α 0.7, β 2.0 from STANDARD validation; the
+fold's LM uses only the fold's train texts + iSign labels + public names.
+(`results/signer_independent/summary_laptop.md`, `eval_laptop.json`;
+run: `results/runs/baseline_mlp_laptop/signer_independent_fold3/seed0/metrics.json`.)
+
+| Split | Test clips | Greedy CER (exact) | Beam CER (exact) | Beam + LM CER (exact) |
+|---|---|---|---|---|
+| **official_signer = fold 3** (test signer_02, unseen) | 496 | 0.0935 (190) | 0.0904 (194) | **0.0732** (257) |
+| standard (same 3 signers in train and test) | 202 | 0.0332 (147) | 0.0332 (146) | 0.0306 (148) |
+| *Published ISL-FS-Dense keypoint MLP-BiLSTM, official signer split* | *498* | *14.3 % (decoding not stated)* | | |
+
+- New signer vs seen signers: beam CER 0.0332 → 0.0904 (2.7× the errors).
+- Our fold-3 number is LOWER than the published 14.3 %, but the set-ups differ: they used
+  frame-level letter labels + word labels (we: word CTC only), RTMPose keypoints (we:
+  MediaPipe), unknown layer sizes / training / decoding; we drop 2 digit clips (496 vs 498)
+  and collapse double spaces. One seed, and our run was cut by time (not converged).
+- The LM gain on fold 3 (0.0904 → 0.0732) is partly verbatim overlap: of the 496 test
+  texts, 68 appear in the iSign labels, 55 in the fold's train texts, 49 in the name lists
+  (`results/lm/corpus_stats_signer_independent_fold3.json`).
+- `metrics.json` of the run (batched test inside training) says greedy 0.0934 / beam 0.0902;
+  the table uses the evaluation tool (clip by clip, same as the demo); difference ≈ 1 letter.
+- **Not run yet:** folds 1 and 2 (so no mean over 3 folds), the frame-loss λ 0.3 variant,
+  3 seeds. Estimated ~3 h laptop CPU for folds 1+2 (`bash scripts/run_signer_folds.sh`, which
+  skips the finished fold 3) or the Kaggle notebook (`RUN_SIGNER_FOLDS`).
 
 ## 5. Speed
 | Measure | Value | Source |

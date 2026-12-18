@@ -8,7 +8,12 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
-### Added (signer-independent evaluation, ISL-FS only: prepared, not run yet)
+### Added (signer-independent evaluation, ISL-FS only)
+- **Result: official signer split (= fold 3)**, MLP-BiLSTM base, seed 0, laptop, cut by a
+  time budget after 75 epochs (best 69): test CER greedy 0.0935 / beam 0.0904 / beam + LM
+  0.0732 (496 clips of the unseen signer_02); standard 0.0332 / 0.0332 / 0.0306.
+  `results/signer_independent/summary_laptop.md`. Folds 1-2, frame-loss variant: not run yet.
+  (3 folds in parallel were tried first: each epoch 2.5-3.5x slower, no gain; stopped.)
 - `tools/eval_signer_folds.py`: test table for signer folds 1-3 (+ the mean, + the standard
   split): greedy, beam 10, beam 10 + spelling LM with α 0.7 β 2.0 from STANDARD validation
   (never tuned on test). Fold 3 is reported as official_signer too. Checked on the standard

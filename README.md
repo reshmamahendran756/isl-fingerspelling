@@ -89,13 +89,16 @@ Real numbers only, each from a file in `results/`. All tables: [docs/RESULTS.md]
 | MLP-BiLSTM (baseline, epoch 84) | `standard` | 202 | 1 | 0.0332 | 0.0332 | 96.7% | `results/runs/baseline_mlp_laptop/standard/seed0/metrics.json`, `results/demo_model_eval/final.json` |
 | + iSign fine-tune (epoch 30; **demo default**) | `standard` | 202 | 1 | 0.0252 | 0.0252 | 97.5% | `results/runs/finetune_isign/standard/seed0/metrics.json` |
 | + spelling LM (α 0.3, β 2) | `standard` | 202 | 1 | – | **0.0204** | **98.0%** | `results/overnight/test_old_vs_new.md` |
+| MLP-BiLSTM base (new signer, from scratch, time-capped at 75 epochs) | `official_signer` (= fold 3) | 496 | 1 | 0.0935 | 0.0904 (0.0732 + LM) | 91.0% | `results/signer_independent/summary_laptop.md` |
 
 Exact words (beam): 146/202 → 162/202 with fine-tune + LM. Every choice was made on the
 validation set (`results/overnight/val_comparison.md`); test was run once afterwards.
 
 > ⚠️ The `standard` split (the official ISL-FS split by video) has the **same 3 signers in
 > train and test**. This is **not** a new-signer result, and it is one seed (the paper
-> will report mean ± std over 3 seeds). Signer-independent and real-world results: **not run yet**.
+> will report mean ± std over 3 seeds). New signer: only the official signer split (= fold 3)
+> so far, 1 seed, cut by time (published ISL-FS-Dense: 14.3 %, different set-up; see
+> docs/RESULTS.md 4e). Folds 1-2 and real-world results: **not run yet**.
 
 Live pipeline (same model, standard test clips): 7/10 exact on test videos run through
 MediaPipe (`results/demo_infer/final/summary.json`); a clip looped for 5 min as the webcam

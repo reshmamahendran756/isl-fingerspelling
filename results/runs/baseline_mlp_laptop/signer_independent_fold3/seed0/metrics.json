@@ -1,0 +1,18 @@
+{
+ "split": "signer_independent_fold3",
+ "seed": 0,
+ "cer_greedy": 0.0933602347762289,
+ "letter_acc_greedy": 0.9066397652237711,
+ "cer_beam": 0.09024211298606016,
+ "letter_acc_beam": 0.9097578870139398,
+ "best_epoch": 69,
+ "best_val_cer_greedy": 0.054336468129571575,
+ "epochs_run": 75,
+ "n_params": 1712668,
+ "n_train": 712,
+ "n_val": 89,
+ "n_test": 496,
+ "train_minutes": 73.1,
+ "test_seconds": 55.5,
+ "device": "cpu"
+}
