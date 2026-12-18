@@ -28,6 +28,7 @@ only `metrics.json` and `run_info.json` of each run are in git).
 | Model | standard (3 seeds) | signer-independent (mean of 3 folds × 3 seeds) | real-world |
 |---|---|---|---|
 | MLP-BiLSTM (GPU, `configs/baseline_mlp.yaml`) | not run yet | not run yet | not run yet |
+| MLP-BiLSTM base + frame loss 0.3, seed 0 (`configs/baseline_mlp_frameloss.yaml`) | – | prepared, not run yet (`tools/eval_signer_folds.py`) | – |
 | HandReader-KP | not run yet | fold 3 / official_signer: not run yet | not run yet |
 | Two-hand Conformer (ours) | not run yet | not run yet | not run yet |
 

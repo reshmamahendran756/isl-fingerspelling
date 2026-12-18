@@ -108,6 +108,9 @@ been run yet** (`results/phase5_summary.md`).
   search ranks texts by log P_ctc + α·log P_lm + β·length, plus α·log P_lm(end of text).
   α, β and the LM variant are tuned on ISL-FS VALIDATION only (`tools/compare_decoding.py`).
   Without an LM (or α = β = 0) the search is exactly the plain beam search.
+  For the signer folds, each fold uses an LM built from ITS train texts only
+  (`--split <fold>`; the standard train set contains every fold's test signer), with
+  the α, β chosen on standard validation (`tools/eval_signer_folds.py`).
 - **Test-time augmentation (optional)** (`src/infer.model_log_probs`): the clip is also run
   at 0.9x and 1.1x speed (same time resampling as the training augmentation); the outputs
   are stretched back to the original length and their probabilities averaged.

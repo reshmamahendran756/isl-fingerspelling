@@ -12,15 +12,21 @@ What this notebook does (one session = at most about 11 hours of training):
 2. if you attached the output of an earlier run of this notebook: copies its checkpoints back, so
    unfinished runs **resume** and finished ones are skipped
 3. measures the time per epoch of our Phase 5 model (2 epochs only, nothing is trained or kept)
-4. trains **MLP-BiLSTM**: 4 splits (standard, signer folds 1-3) × 3 seeds = 12 runs.
+4. **signer-independent evaluation** (`RUN_SIGNER_FOLDS = True`, the default now): MLP-BiLSTM
+   with the base config (= the epoch-84 demo model's settings) on signer folds 3, 1, 2
+   (fold 3 = official_signer), seed 0; then the same + frame loss 0.3
+   (`configs/baseline_mlp_frameloss.yaml`); then the table with greedy / beam / beam + LM
+   (`tools/eval_signer_folds.py --where kaggle`, needs the fold LMs packed in `isl_fs_data.tgz`).
+   ISL-FS only. Each run's time per epoch is in the log.
+5. (`RUN_MLP`, off by default) trains **MLP-BiLSTM**: 4 splits (standard, signer folds 1-3) × 3 seeds = 12 runs.
    Fold 3 (test signer_02) holds exactly the same clips as the official signer split, so
    it is run once and reported as both.
-5. trains **HandReader-KP**: 1 seed on standard and fold 3 (= official_signer) = 2 runs
-6. **both datasets** (`configs/train_both.yaml`, OFF by default: `RUN_BOTH = False`): our
+6. (`RUN_HANDREADER`, off by default) trains **HandReader-KP**: 1 seed on standard and fold 3 (= official_signer) = 2 runs
+7. **both datasets** (`configs/train_both.yaml`, OFF by default: `RUN_BOTH = False`): our
    two-hand Conformer on ISL-FS train + the kept iSign segments (weight 0.5), frame loss
    lambda 0.3 on the ISL-FS clips; split standard only, 3 seeds. Needs the 4th upload
    `isign_data.tgz`. Validation and test stay ISL-FS only.
-7. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
+8. writes everything to `/kaggle/working/` (the only folder Kaggle keeps), and packs
    `/kaggle/working/results_for_laptop.zip`
 
 It stops by itself (between two epochs) before the 12-hour Kaggle limit. Then run it again
@@ -35,8 +41,10 @@ START = time.time()
 HOURS = 11.0                 # training budget for this session (Kaggle stops GPU sessions at 12 h)
 WORK = '/kaggle/working'     # kept after the session: checkpoints, results, logs
 REPO = '/tmp/isl-fingerspelling'   # code + data (not kept; rebuilt every session)
-RUN_MLP = True
-RUN_HANDREADER = True
+RUN_SIGNER_FOLDS = True      # folds 3, 1, 2 x seed 0: base, then + frame loss 0.3, then the table
+RUN_FRAMELOSS = True         # the second variant (after the base runs)
+RUN_MLP = False              # the full plan (standard + folds x 3 seeds); seed-0 runs above are reused
+RUN_HANDREADER = False
 RUN_BOTH = False             # ISL-FS + iSign (configs/train_both.yaml): only after the users' OK
 
 def hours_left():
@@ -130,6 +138,32 @@ code('''
 if os.path.exists('configs/twohand_conformer.yaml'):
     sh('python -u -m src.train --config configs/twohand_conformer.yaml --split standard --seed 0 '
        '--time-epochs 2 2>&1 | tee logs/twohand_conformer_timing_kaggle.log | grep -E "epoch|seconds|Error"')
+''')
+md('''
+## Signer-independent evaluation (ISL-FS only): folds 3, 1, 2, seed 0
+Base config first (results/runs/baseline_mlp), then + frame loss 0.3
+(results/runs/baseline_mlp_frameloss). Finished runs are skipped, unfinished ones resume.
+''')
+code('''
+FOLDS = 'signer_independent_fold3 signer_independent_fold1 signer_independent_fold2'
+if RUN_SIGNER_FOLDS:
+    cfgs = ['configs/baseline_mlp.yaml'] + (['configs/baseline_mlp_frameloss.yaml'] if RUN_FRAMELOSS else [])
+    for cfg in cfgs:
+        if hours_left() > 0.1:
+            sh(f'python -u -m src.run_experiments --config {cfg} --splits {FOLDS} --seeds 0 '
+               f'--hours {hours_left():.2f} 2>&1 | tee -a logs/signer_folds_kaggle.log '
+               f'| (grep --line-buffered -E "=====|epoch .*\\\\*|cer_|time limit|Error" || true)')
+''')
+code('''
+# Table: greedy / beam / beam + spelling LM (alpha, beta from STANDARD validation; one LM per
+# fold built from that fold's train texts only). Uses the finished runs only.
+if RUN_SIGNER_FOLDS:
+    missing = [f for f in FOLDS.split() if not os.path.exists(f'data/lm/char_lm_all_{f}.json')]
+    assert not missing, f'fold LMs missing in isl_fs_data.tgz: {missing} (laptop: bash scripts/pack_for_colab.sh)'
+    sh('python -u -m tools.eval_signer_folds --where kaggle 2>&1 | grep -v "^[WI]0000"')
+    os.makedirs(f'{WORK}/results/signer_independent', exist_ok=True)
+    sh(f'cp results/signer_independent/eval_kaggle.json results/signer_independent/summary_kaggle.md '
+       f'{WORK}/results/signer_independent/')
 ''')
 md('''
 ## MLP-BiLSTM: standard + folds 1-3, 3 seeds each

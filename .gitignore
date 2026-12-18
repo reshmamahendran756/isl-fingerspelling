@@ -105,3 +105,5 @@ Thumbs.db
 # --- MediaPipe Tasks for JS (browser overlay), fetched by scripts/fetch_mediapipe_web.sh ---
 app/static/vendor/mediapipe/*
 !app/static/vendor/mediapipe/SHA256SUMS
+# per-clip texts of the signer-fold evaluation (transcripts stay local)
+results/signer_independent/*_hyps.json

@@ -21,7 +21,13 @@ Outputs (data/ is never committed; data/lm/SOURCES.md records what was used):
 
 Usage:
     python -m tools.build_char_lm --download     # fetch the public lists (once)
-    python -m tools.build_char_lm                # build the LMs
+    python -m tools.build_char_lm                # build the LMs (standard split)
+    python -m tools.build_char_lm --split signer_independent_fold1   # one LM for another split
+
+--split <name>: the "all" LM with isl_fs_train = the TRAIN transcripts of THAT split, written
+to data/lm/char_lm_all_<name>.json (+ results/lm/corpus_stats_<name>.json). Needed for the
+signer folds: the standard train set contains clips of every fold's test signer, so the
+standard LM would leak test words into the fold evaluation.
 """
 import argparse
 import csv
@@ -40,7 +46,6 @@ from src.utils.char_lm import CharNgramLM
 SRC_DIR = Path("data/lm/sources")
 OUT_DIR = Path("data/lm")
 ANN = "data/raw/isl_fs_official/fingerspelling_annotations_updated.csv"
-SPLIT = "data/splits/standard.json"
 UA = "isl-fs-research-script/1.0 (academic project)"   # generic, no personal details
 WIKIDATA_Q = ('SELECT ?name (COUNT(*) AS ?n) WHERE {{ ?p wdt:P27 wd:Q668 ; wdt:{prop} ?g . '
               '?g rdfs:label ?name . FILTER(LANG(?name) = "en") }} GROUP BY ?name '
@@ -94,12 +99,21 @@ def load_names() -> dict[str, list[str]]:
     return parts
 
 
+def split_texts(split: dict, ann) -> dict[str, list[str]]:
+    """Cleaned transcripts of each part of a split. The LM only ever uses "train"; the check
+    makes sure no val/test clip is in it (the split files are leak-checked too)."""
+    held_out = set(split["val"]) | set(split["test"])
+    assert not held_out & set(split["train"]), "a val/test clip is in the train list"
+    return {k: [clean_text(ann[u]) for u in split[k]] for k in ("train", "val", "test")}
+
+
 def main(args) -> None:
     if args.download:
         download()
-    split = json.load(open(SPLIT))
+    split_id = args.split or "standard"
+    split = json.load(open(f"data/splits/{split_id}.json"))
     ann = pd.read_csv(ANN).set_index("uid")["text"]
-    texts = {k: [clean_text(ann[u]) for u in split[k]] for k in ("train", "val", "test")}
+    texts = split_texts(split, ann)
     seg, _ = isign.load_segments({"data": {}})
     name_parts = load_names()
     sources = {"isl_fs_train": sorted(set(texts["train"])),
@@ -116,18 +130,25 @@ def main(args) -> None:
                   "words_verbatim": sum(w in {x for s in v for x in s.split()} for w in words),
                   "n_words": len(words)} for src, v in sources.items()}
 
-    for variant, weights in VARIANTS.items():
+    variants = VARIANTS if args.split is None else {"all": VARIANTS["all"]}
+    suffix = "" if args.split is None else f"_{split_id}"
+    stats["split"] = split_id
+    for variant, weights in variants.items():
         lm = CharNgramLM(args.order)
         for src, w in weights.items():
             lm.fit(sources[src], weight=w)
         ppl = {k: round(lm.perplexity(texts[k]), 3) for k in ("train", "val")}
-        lm.save(OUT_DIR / f"char_lm_{variant}.json",
-                meta={"order": args.order, "sources": weights, "perplexity": ppl})
+        lm.save(OUT_DIR / f"char_lm_{variant}{suffix}.json",
+                meta={"order": args.order, "sources": weights, "perplexity": ppl,
+                      "split": split_id})         # whose TRAIN texts are in it
         stats.setdefault("perplexity", {})[variant] = ppl
-        print(variant, ppl, flush=True)
+        print(variant + suffix, ppl, flush=True)
 
     Path("results/lm").mkdir(parents=True, exist_ok=True)
-    json.dump(stats, open("results/lm/corpus_stats.json", "w"), indent=1)
+    json.dump(stats, open(f"results/lm/corpus_stats{suffix}.json", "w"), indent=1)
+    if args.split is not None:      # SOURCES.md describes the standard build
+        print(json.dumps(stats, indent=1))
+        return
     (OUT_DIR / "SOURCES.md").write_text(
         "# Sources of the character LM (built by tools/build_char_lm.py)\n\n"
         f"- isl_fs_train: {stats['sources']['isl_fs_train']} distinct texts, ISL-FS standard TRAIN "
@@ -147,4 +168,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--download", action="store_true", help="fetch the public lists first")
     p.add_argument("--order", type=int, default=5)
+    p.add_argument("--split", default=None, help="build only the 'all' LM from THIS split's train texts")
     main(p.parse_args())

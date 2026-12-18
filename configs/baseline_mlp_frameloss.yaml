@@ -1,0 +1,12 @@
+# MLP-BiLSTM baseline + frame-level letter loss (lambda 0.3), the second variant of the
+# signer-independent evaluation. Everything else is exactly baseline_mlp.yaml.
+# loss = CTC + 0.3 * frame cross-entropy on the official letter labels (all ISL-FS clips have
+# them). Closest to the published ISL-FS-Dense set-up (frame + word labels).
+base: configs/baseline_mlp.yaml
+
+train:
+  frame_loss_weight: 0.3
+
+out:
+  results_dir: results/runs/baseline_mlp_frameloss
+  ckpt_dir: checkpoints/baseline_mlp_frameloss

@@ -1,0 +1,6 @@
+# baseline_mlp_frameloss.yaml run on the laptop CPU (only the output folders differ).
+base: configs/baseline_mlp_frameloss.yaml
+
+out:
+  results_dir: results/runs/baseline_mlp_frameloss_laptop
+  ckpt_dir: checkpoints/baseline_mlp_frameloss_laptop

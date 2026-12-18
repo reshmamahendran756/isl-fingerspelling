@@ -9,7 +9,8 @@
 #                          every run still logs the exact code version). COMMIT FIRST.
 #   isl_fs_data.tgz        our MediaPipe keypoints (~80 MB) + the ISL-FS text annotations,
 #                          including the official files the training uses (updated
-#                          transcripts, signer split, letter annotations). No videos.
+#                          transcripts, signer split, letter annotations) and the
+#                          character LMs (data/lm/char_lm_all*.json; signer folds). No videos.
 #                          ISL-FS is CC BY-NC 4.0: keep this PRIVATE, never share it publicly.
 #   handreader.tgz         the HandReader code (Apache-2.0) at the tested commit, so the
 #                          notebook needs no internet.
@@ -25,6 +26,10 @@ for f in data/raw/isl_fs_official/fingerspelling_annotations_updated.csv \
          data/raw/isl_fs_official/signer_split.csv data/raw/isl_fs_official/letter_annotations.json; do
   [ -f "$f" ] || { echo "missing $f: run  python -m src.data.download --official-only"; exit 1; }
 done
+for f in 1 2 3; do   # spelling LMs of the signer folds (tools/eval_signer_folds.py)
+  [ -f "data/lm/char_lm_all_signer_independent_fold$f.json" ] || \
+    .venv/bin/python -m tools.build_char_lm --split "signer_independent_fold$f"
+done
 mkdir -p colab_upload
 rm -f colab_upload/isl_fs_keypoints.tgz          # old name (before 2026-12-15)
 git bundle create colab_upload/isl.bundle --all
@@ -33,7 +38,9 @@ tar -czf colab_upload/isl_fs_data.tgz data/keypoints/isl_fs \
     data/raw/isl_fs_official/fingerspelling_annotations_updated.csv \
     data/raw/isl_fs_official/fingerspelling_annotations.csv \
     data/raw/isl_fs_official/split_info.csv data/raw/isl_fs_official/signer_split.csv \
-    data/raw/isl_fs_official/letter_annotations.json
+    data/raw/isl_fs_official/letter_annotations.json \
+    data/lm/char_lm_all_signer_independent_fold1.json data/lm/char_lm_all_signer_independent_fold2.json \
+    data/lm/char_lm_all_signer_independent_fold3.json data/lm/char_lm_all.json
 if [ -d baselines/HandReader ]; then
   [ "$(git -C baselines/HandReader rev-parse --short HEAD)" = "77d390d" ] || \
     echo "WARNING: baselines/HandReader is not at commit 77d390d"

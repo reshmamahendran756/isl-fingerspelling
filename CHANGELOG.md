@@ -8,6 +8,22 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
 
 ## [Unreleased]
 
+### Added (signer-independent evaluation, ISL-FS only: prepared, not run yet)
+- `tools/eval_signer_folds.py`: test table for signer folds 1-3 (+ the mean, + the standard
+  split): greedy, beam 10, beam 10 + spelling LM with α 0.7 β 2.0 from STANDARD validation
+  (never tuned on test). Fold 3 is reported as official_signer too. Checked on the standard
+  run: 0.0332 / 0.0332 / 0.0306, the same as before.
+- Per-split LM (`python -m tools.build_char_lm --split <fold>` → `data/lm/char_lm_all_<fold>.json`):
+  the standard train texts contain every fold's test signer, so each fold gets an LM from its
+  own train texts (+ iSign labels + names). The evaluation refuses an LM built for another
+  split. Overlap counts: `results/lm/corpus_stats_signer_independent_fold*.json`.
+- `configs/baseline_mlp_frameloss.yaml` (+ `_laptop`): the base config + frame loss λ 0.3.
+- `scripts/run_signer_folds.sh`: laptop background run (nohup; folds 3, 1, 2; base, then
+  frame loss; then the table; resumes with the same command; `stop`).
+- Kaggle notebook: `RUN_SIGNER_FOLDS` (default on) runs the same plan on a GPU and the
+  table; `RUN_MLP` / `RUN_HANDREADER` now default off. `pack_for_colab.sh` adds the LMs to
+  `isl_fs_data.tgz`.
+
 ### Added (overnight 2026-12-17 → 18: spelling-correction LM, TTA)
 - **Character n-gram language model** (`src/utils/char_lm.py`, pure Python, 5-gram,
   interpolated Witten-Bell) and **shallow fusion** in the CTC beam search

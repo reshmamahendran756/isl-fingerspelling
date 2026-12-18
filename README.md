@@ -185,6 +185,9 @@ python -m src.infer --n 10               # model on 10 test videos (MediaPipe on
 python -m tools.live_sim --n 20          # effect of the live frame rate on CER
 python -m tools.compare_live_modes --port 8000 --runs 2 [--cpu-load 12 --tag loaded]  # old vs full-rate live
 python -m tools.build_char_lm [--download]        # spelling LM (data/lm/), sources in data/lm/SOURCES.md
+python -m tools.build_char_lm --split signer_independent_fold1   # LM from one fold's train texts
+bash scripts/run_signer_folds.sh                  # signer folds 3,1,2 (base, + frame loss) on the laptop, background
+python -m tools.eval_signer_folds [--where kaggle]   # fold table: greedy / beam / beam + LM
 python -m tools.compare_decoding --model models/demo_model.pt --config models/demo_config.yaml \
     --tag epoch84 --lm all --alpha 0.5 0.7 --beta 1 2   # greedy / beam / beam+LM on validation
 python -m tools.eval_framing --workers 4           # signer framing on validation (far-away signer)
