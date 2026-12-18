@@ -21,6 +21,8 @@ Outputs: results/signer_independent/eval_<where>.json and summary_<where>.md
 import argparse
 import json
 import statistics
+
+import yaml
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -78,6 +80,17 @@ def _decode(job):
                           "n": len(refs)}, hyps
 
 
+def stop_reason(metrics: dict, train_cfg: dict) -> str:
+    """Why training ended: early stopping (patience epochs without a better val CER after
+    min_epochs), the max_epochs limit, or else the time budget (--deadline)."""
+    run, best = metrics["epochs_run"], metrics["best_epoch"]
+    if run >= train_cfg["max_epochs"]:
+        return "max epochs"
+    if run >= train_cfg.get("min_epochs", 0) and run - best >= train_cfg["patience"]:
+        return "early stopping"
+    return "time budget"
+
+
 def fmt(r: dict | None) -> str:
     return "–" if r is None else f"{r['cer']:.4f} ({r['exact']}/{r['n']})"
 
@@ -93,11 +106,13 @@ def main(args) -> None:
             if not (res_dir / "metrics.json").exists() or not ckpt.exists():
                 continue                         # not trained (yet), or not finished
             metrics = json.load(open(res_dir / "metrics.json"))
+            train_cfg = yaml.safe_load(open(res_dir / "config.yaml"))["train"]
             clips, _ = compute_log_probs(str(ckpt), str(res_dir / "config.yaml"), "test", (1.0,),
                                          threads=args.threads)
             key = f"{variant}|{split}"
             runs[key] = {"variant": variant, "split": split, "run": str(res_dir),
                          "best_epoch": metrics["best_epoch"], "epochs_run": metrics["epochs_run"],
+                         "stopped_by": stop_reason(metrics, train_cfg),
                          "best_val_cer_greedy": metrics["best_val_cer_greedy"],
                          "train_minutes": metrics.get("train_minutes"), "n_train": metrics.get("n_train"),
                          "uids": [u for u, _, _ in clips], "refs": [r for _, r, _ in clips]}
@@ -135,6 +150,10 @@ def main(args) -> None:
     print(table(out))
 
 
+def ep(r: dict) -> str:
+    return f"{r['best_epoch']} / {r['epochs_run']} ({r['stopped_by']})"
+
+
 def table(out: dict) -> str:
     """The markdown table: per fold, the mean of the 3 folds, and the standard split."""
     lm = out["lm"]
@@ -147,13 +166,13 @@ def table(out: dict) -> str:
         if not rows:
             continue
         lines += [f"## {variant}", "",
-                  "| Split | Test signer | Train clips | Best epoch | Greedy | Beam | Beam + LM |",
+                  "| Split | Test signer | Train clips | Best / run epochs (stopped by) | Greedy | Beam | Beam + LM |",
                   "|---|---|---|---|---|---|---|"]
         for split in FOLDS:
             r = out["runs"].get(f"{variant}|{split}")
             if r:
                 name = split.replace("signer_independent_", "") + (" (= official_signer)" if split.endswith("3") else "")
-                lines.append(f"| {name} | {TEST_SIGNER[split]} | {r['n_train']} | {r['best_epoch']} | "
+                lines.append(f"| {name} | {TEST_SIGNER[split]} | {r['n_train']} | {ep(r)} | "
                              f"{fmt(r.get('greedy'))} | {fmt(r.get('beam'))} | {fmt(r.get('beam_lm'))} |")
         m = out["mean_over_folds"].get(variant)
         if m:
@@ -161,7 +180,7 @@ def table(out: dict) -> str:
             lines.append(f"| **mean of 3 folds** | – | – | – | {cell('greedy')} | {cell('beam')} | {cell('beam_lm')} |")
         r = out["runs"].get(f"{variant}|standard")
         if r:
-            lines.append(f"| standard (same signers in train/test) | all 3 | {r['n_train']} | {r['best_epoch']} | "
+            lines.append(f"| standard (same signers in train/test) | all 3 | {r['n_train']} | {ep(r)} | "
                          f"{fmt(r.get('greedy'))} | {fmt(r.get('beam'))} | {fmt(r.get('beam_lm'))} |")
         lines.append("")
     lines += ["± = std over the 3 folds (1 seed each), not over seeds.", "",

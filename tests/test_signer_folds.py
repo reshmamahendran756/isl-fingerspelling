@@ -4,7 +4,7 @@ import pytest
 
 from src.utils.config import load_config
 from tools.build_char_lm import split_texts
-from tools.eval_signer_folds import FOLDS, check_lm_split
+from tools.eval_signer_folds import FOLDS, check_lm_split, stop_reason
 
 
 def test_split_texts_uses_only_the_given_parts():
@@ -33,3 +33,10 @@ def test_frameloss_configs_differ_from_the_base_only_in_the_loss():
         assert {k: v for k, v in fl["train"].items() if k != "frame_loss_weight"} == \
                {k: v for k, v in base["train"].items() if k != "frame_loss_weight"}
         assert fl["out"]["results_dir"] != base["out"]["results_dir"]
+
+
+def test_stop_reason():
+    cfg = {"max_epochs": 150, "min_epochs": 30, "patience": 20}
+    assert stop_reason({"epochs_run": 104, "best_epoch": 84}, cfg) == "early stopping"   # the epoch-84 run
+    assert stop_reason({"epochs_run": 76, "best_epoch": 70}, cfg) == "time budget"
+    assert stop_reason({"epochs_run": 150, "best_epoch": 149}, cfg) == "max epochs"

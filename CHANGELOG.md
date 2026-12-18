@@ -13,6 +13,8 @@ under **[Unreleased]** in the same commit (CLAUDE.md → Documentation sync rule
   split): greedy, beam 10, beam 10 + spelling LM with α 0.7 β 2.0 from STANDARD validation
   (never tuned on test). Fold 3 is reported as official_signer too. Checked on the standard
   run: 0.0332 / 0.0332 / 0.0306, the same as before.
+- The fold table shows best / run epochs and why training stopped (early stopping, max
+  epochs or the time budget), read from each run's config and metrics.
 - Per-split LM (`python -m tools.build_char_lm --split <fold>` → `data/lm/char_lm_all_<fold>.json`):
   the standard train texts contain every fold's test signer, so each fold gets an LM from its
   own train texts (+ iSign labels + names). The evaluation refuses an LM built for another
